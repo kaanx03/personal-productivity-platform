@@ -1,0 +1,9 @@
+# Prettier writes LF (see .prettierrc.json). Keep Git from rewriting it to CRLF
+# on Windows checkouts, so `pnpm format:check` stays stable across platforms.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.woff binary
+*.woff2 binary

@@ -1,0 +1,66 @@
+import { addDays, dkey } from './dates';
+import type { MealEntry, MealMap, WeightMap } from './types';
+
+/**
+ * Calories and weight.
+ *
+ * Both are logs, not habits: there is no streak and no ramp here. A day under target is
+ * not a green day and a day over it is not a red one — the number is the number, and the
+ * judgement is the user's.
+ */
+
+export const mealTotal = (entries: MealEntry[]): number =>
+  entries.reduce((sum, e) => sum + (Number.isFinite(e.kcal) ? e.kcal : 0), 0);
+
+export const mealsOn = (meals: MealMap, key: string): MealEntry[] => meals[key] ?? [];
+
+export const kcalOn = (meals: MealMap, key: string): number => mealTotal(mealsOn(meals, key));
+
+/** What is left of the day's allowance — negative once it is spent. */
+export const kcalLeft = (meals: MealMap, key: string, target: number): number =>
+  target - kcalOn(meals, key);
+
+export type WeightPoint = { key: string; date: Date; kg: number };
+
+/**
+ * The weigh-ins from the last `days` days, oldest first.
+ *
+ * Only the days actually weighed: nobody steps on a scale every morning, and carrying the
+ * last reading forward would draw a flat line through a week of not knowing.
+ */
+export function weightSeries(weights: WeightMap, today: Date, days = 30): WeightPoint[] {
+  const out: WeightPoint[] = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const date = addDays(today, -i);
+    const key = dkey(date);
+    const kg = weights[key];
+    if (typeof kg === 'number' && Number.isFinite(kg)) out.push({ key, date, kg });
+  }
+  return out;
+}
+
+export const latestWeight = (series: WeightPoint[]): WeightPoint | undefined =>
+  series[series.length - 1];
+
+/**
+ * How much the weight has moved across the series — last minus first.
+ *
+ * Undefined rather than zero when there is only one reading: "no change" and "nothing to
+ * compare against" are different answers, and the second one should not look like progress.
+ */
+export function weightChange(series: WeightPoint[]): number | undefined {
+  if (series.length < 2) return undefined;
+  return series[series.length - 1].kg - series[0].kg;
+}
+
+/** The range to plot, padded so a flat-ish series is not drawn as a jagged cliff. */
+export function weightBounds(series: WeightPoint[]): { min: number; max: number } {
+  if (!series.length) return { min: 0, max: 1 };
+  const values = series.map((p) => p.kg);
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  // At least a 2 kg window: a 300 g wobble across a month is noise, and stretching it to
+  // fill the card would turn noise into a story.
+  const pad = Math.max(1, (hi - lo) * 0.25);
+  return { min: lo - pad, max: hi + pad };
+}

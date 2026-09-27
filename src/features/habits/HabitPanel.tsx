@@ -1,0 +1,323 @@
+import { useState } from 'react';
+import { categoryImage, categoryThumb } from '../../assets/backgrounds';
+import { Button } from '../../components/ui/Button';
+import { Field, Segmented, TextInput } from '../../components/ui/Field';
+import { Icon } from '../../components/ui/Icon';
+import { Panel } from '../../components/ui/Panel';
+import { Stepper } from '../../components/ui/Stepper';
+import { WEEK } from '../../domain/dates';
+import { formatDuration, isTimeUnit } from '../../domain/duration';
+import {
+  CATEGORIES,
+  type Habit,
+  type HabitCategory,
+  type HabitType,
+  type Weekday,
+} from '../../domain/types';
+import { UNIT_PRESETS, presetFor, targetIncrement, type UnitPreset } from '../../domain/units';
+import type { HabitDraft } from '../../store/useAppStore';
+
+const D3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const CATEGORY_LABELS: Record<HabitCategory, string> = {
+  run: 'Running',
+  steps: 'Walking',
+  strength: 'Strength',
+  cycle: 'Cycling',
+  stretch: 'Stretching',
+  studying: 'Studying',
+  focus: 'Deep work',
+  reading: 'Reading',
+  journal: 'Journalling',
+  meditate: 'Meditation',
+  sleep: 'Sleep',
+  water: 'Water',
+  nutrition: 'Food',
+  default: 'Other',
+};
+
+/**
+ * Creating a habit, in the sheet that slides out of the button you pressed.
+ *
+ * The picture is chosen first and shown full width at the top, because it is what the
+ * card will look like — the choice is visual, so the control is visual. Numbers use the
+ * same Stepper as the cards, so a target is set the same way a value is logged.
+ */
+export function HabitPanel({
+  habit,
+  onSubmit,
+  onDelete,
+  onClose,
+}: {
+  habit: Habit | null;
+  onSubmit: (draft: HabitDraft) => void;
+  onDelete?: () => void;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(habit?.name ?? '');
+  const [type, setType] = useState<HabitType>(habit?.type ?? 'check');
+  const [target, setTarget] = useState(habit?.target ?? 10);
+  const [unit, setUnit] = useState(habit?.unit ?? '');
+  const [days, setDays] = useState<Weekday[]>(habit?.days ?? [0, 1, 2, 3, 4, 5, 6]);
+  const [category, setCategory] = useState<HabitCategory>(habit?.category ?? 'default');
+  const [touched, setTouched] = useState(false);
+
+  const nameError = touched && !name.trim() ? 'Give it a name.' : undefined;
+  const daysError = touched && !days.length ? 'Pick at least one day.' : undefined;
+  const preview = categoryImage(category);
+  const timeUnit = isTimeUnit(unit);
+
+  /**
+   * How much one press adds when the habit is logged. It follows from the unit — steps
+   * move by 500, time by a quarter hour — so the form never asks. It used to, and a
+   * field called "Step" sitting under a unit called "steps" read like a second unit
+   * had been picked. A unit nobody has a preset for moves by one.
+   */
+  const step = presetFor(unit)?.step ?? habit?.step ?? 1;
+
+  /**
+   * Picking a unit sets the shape of the goal, not just its label: a habit measured in
+   * steps wants a target of 10,000, one measured in time wants six hours. The number
+   * means something different in each — five kilometres is not five minutes — so the
+   * target follows the unit rather than carrying over, including when editing. Pressing
+   * the unit that is already selected changes nothing.
+   */
+  function applyUnitPreset(preset: UnitPreset) {
+    if (preset.unit === unit.trim().toLowerCase()) return;
+    setUnit(preset.unit);
+    setTarget(preset.target);
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setTouched(true);
+    if (!name.trim() || !days.length) return;
+    onSubmit({
+      name: name.trim(),
+      type,
+      target: type === 'check' ? 1 : Math.max(0.5, target),
+      unit: type === 'check' ? '' : unit.trim(),
+      step: type === 'check' ? 1 : Math.max(0.1, step),
+      days,
+      category,
+    });
+  }
+
+  return (
+    <Panel
+      title={habit ? 'Edit habit' : 'New habit'}
+      onClose={onClose}
+      footer={
+        <>
+          {onDelete ? (
+            <Button variant="ghost" className="mr-auto text-danger" onClick={onDelete}>
+              Delete
+            </Button>
+          ) : null}
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" form="habit-form" type="submit">
+            {habit ? 'Save' : 'Add habit'}
+          </Button>
+        </>
+      }
+    >
+      <form id="habit-form" onSubmit={submit} className="space-y-7">
+        {/* The card, previewed. Changing the picture changes this immediately. */}
+        <div className="relative h-32 rounded-md overflow-hidden bg-ink shrink-0">
+          {preview ? (
+            <img
+              key={preview}
+              src={preview}
+              alt=""
+              aria-hidden="true"
+              className="fade-in absolute inset-0 w-full h-full object-cover"
+              style={{ filter: 'saturate(0.6) brightness(0.78)' }}
+            />
+          ) : null}
+          <div
+            className="absolute inset-0"
+            aria-hidden="true"
+            style={{
+              background: 'linear-gradient(to top, rgba(10,11,14,0.88) 0%, rgba(10,11,14,0.2) 70%)',
+            }}
+          />
+          <p className="absolute bottom-4 left-4 right-4 font-sans text-title-sm text-white truncate">
+            {name.trim() || 'Your habit'}
+          </p>
+        </div>
+
+        <Field label="Picture">
+          {() => (
+            <div className="grid grid-cols-7 gap-1.5">
+              {CATEGORIES.map((c) => {
+                const img = categoryThumb(c);
+                const selected = category === c;
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={selected}
+                    aria-label={CATEGORY_LABELS[c]}
+                    title={CATEGORY_LABELS[c]}
+                    onClick={() => setCategory(c)}
+                    className="pressable relative aspect-square rounded-sm overflow-hidden bg-surface-sunken"
+                    style={{
+                      boxShadow: selected
+                        ? '0 0 0 2px #ffffff, 0 0 0 4px #18181b'
+                        : 'inset 0 0 0 1px rgba(22,23,27,0.08)',
+                    }}
+                  >
+                    {img ? (
+                      <img src={img} alt="" loading="lazy" className="w-full h-full object-cover" />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </Field>
+
+        <Field label="Name" error={nameError}>
+          {(id, describedBy) => (
+            <TextInput
+              id={id}
+              aria-describedby={describedBy}
+              invalid={Boolean(nameError)}
+              maxLength={40}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={() => setTouched(true)}
+              placeholder="Morning run"
+            />
+          )}
+        </Field>
+
+        <Field label="Goal">
+          {() => (
+            <Segmented
+              label="Goal type"
+              value={type}
+              onChange={setType}
+              options={[
+                { value: 'check', label: 'Just do it' },
+                { value: 'count', label: 'Hit a number' },
+              ]}
+            />
+          )}
+        </Field>
+
+        {/* Grows rather than jumping, so the sheet never snaps taller. */}
+        <div
+          className="grid transition-[grid-template-rows,opacity] duration-3 ease-out"
+          style={{
+            gridTemplateRows: type === 'count' ? '1fr' : '0fr',
+            opacity: type === 'count' ? 1 : 0,
+          }}
+        >
+          <div className="overflow-hidden">
+            <div className="space-y-7 pb-1">
+              {/* Units are chips, not a placeholder. A bare field reading "km" looks
+                  like a fixed choice — there is nothing to tell you hours are allowed.
+                  Picking one also sets a sensible target and step, so a six-hour study
+                  goal is two clicks rather than a thousand presses. */}
+              <Field label="Measured in" hint="Or type your own.">
+                {(id) => (
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap gap-1.5">
+                      {UNIT_PRESETS.map((p) => {
+                        const selected = unit.trim().toLowerCase() === p.unit;
+                        return (
+                          <button
+                            key={p.unit}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => applyUnitPreset(p)}
+                            className={`pressable h-8 px-3 rounded font-ui text-button-sm transition-colors duration-150 ease-out ${
+                              selected
+                                ? 'bg-action text-white'
+                                : 'bg-surface-sunken text-ink-3 hover:bg-action-soft hover:text-ink'
+                            }`}
+                          >
+                            {p.unit}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <TextInput
+                      id={id}
+                      value={unit}
+                      maxLength={12}
+                      onChange={(e) => setUnit(e.target.value)}
+                      placeholder="something else"
+                      aria-label="Unit"
+                    />
+                  </div>
+                )}
+              </Field>
+
+              {/* Target is the only number the form asks for. The logging step comes
+                  from the unit — a field called "Step" underneath a unit called "steps"
+                  read like a second unit had been picked. */}
+              <Field label="Target" hint="What counts as finished for one day.">
+                {() => (
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-center">
+                    <Stepper
+                      label="Target"
+                      value={target}
+                      step={targetIncrement(target, unit)}
+                      min={step}
+                      onChange={setTarget}
+                      format={timeUnit ? formatDuration : undefined}
+                      editUnit={timeUnit ? 'min' : undefined}
+                    />
+                    <span className="font-ui text-meta text-ink-4 whitespace-nowrap">
+                      {timeUnit ? 'per day' : unit.trim() || 'per day'}
+                    </span>
+                  </div>
+                )}
+              </Field>
+            </div>
+          </div>
+        </div>
+
+        <Field label="Days" error={daysError}>
+          {() => (
+            <div className="flex gap-1.5">
+              {WEEK.map((d) => {
+                const on = days.includes(d);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={on}
+                    aria-label={D3[d]}
+                    onClick={() => {
+                      setDays((prev) => (on ? prev.filter((x) => x !== d) : [...prev, d]));
+                      setTouched(true);
+                    }}
+                    className={`pressable flex-1 h-10 rounded font-ui text-button-sm ${
+                      on
+                        ? 'bg-action text-white'
+                        : 'bg-surface-sunken text-ink-3 hover:bg-action-soft hover:text-ink'
+                    }`}
+                  >
+                    {D3[d].slice(0, 1)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </Field>
+
+        {habit ? (
+          <p className="flex items-start gap-2 text-meta text-ink-4">
+            <Icon name="history" className="text-[15px] shrink-0 mt-px" />
+            Past days keep whatever you already logged; changes apply from today.
+          </p>
+        ) : null}
+      </form>
+    </Panel>
+  );
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, DAY, dkey, longDate, pkey, today, WEEK } from './dates';
+import { addDays, DAY, dkey, longDate, pkey, shortDate, timeOfDay, today, WEEK } from './dates';
 
 describe('dates', () => {
   it('formats a local calendar key', () => {
@@ -36,7 +36,26 @@ describe('dates', () => {
     expect(longDate(new Date(2026, 8, 26))).toBe('Saturday, 26 September');
   });
 
+  it('renders a compact date', () => {
+    expect(shortDate(new Date(2026, 8, 26).getTime())).toBe('26 Sep');
+  });
+
   it('has a day in milliseconds', () => {
     expect(DAY).toBe(24 * 60 * 60 * 1000);
+  });
+});
+
+describe('timeOfDay', () => {
+  it('picks the hero photo for each window', () => {
+    const at = (h: number) => timeOfDay(new Date(2026, 8, 26, h));
+    expect(at(5)).toBe('morning');
+    expect(at(7)).toBe('morning');
+    expect(at(8)).toBe('daytime');
+    expect(at(14)).toBe('daytime');
+    expect(at(15)).toBe('afternoon');
+    expect(at(18)).toBe('afternoon');
+    expect(at(19)).toBe('night');
+    expect(at(23)).toBe('night');
+    expect(at(4)).toBe('night');
   });
 });

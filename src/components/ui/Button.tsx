@@ -1,0 +1,175 @@
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { snappy } from '../../lib/motion';
+import { Icon } from './Icon';
+
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'onDark';
+export type ButtonSize = 'sm' | 'md' | 'lg';
+
+type Base = Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'onAnimationStart' | 'onDragStart' | 'onDragEnd' | 'onDrag'
+>;
+
+type ButtonProps = Base & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  /** Material Symbols glyph placed before the label. */
+  icon?: string;
+  /** Swaps the label for a spinner and blocks input, without changing width. */
+  loading?: boolean;
+  block?: boolean;
+  /**
+   * Whether the button rises a pixel under the pointer. On by default.
+   *
+   * Turn it off where the button sits in something that does not move with it — in the
+   * fixed header it read as the button coming loose from the bar rather than responding.
+   */
+  lift?: boolean;
+  children?: ReactNode;
+};
+
+/**
+ * One button, five voices.
+ *
+ * Only `primary` is solid ink: at most one per region, so the eye always finds the next
+ * action. Press and hover are springs rather than transitions, which means a rapid click
+ * does not queue up — the button picks up from wherever the last gesture left it.
+ */
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  {
+    variant = 'secondary',
+    size = 'md',
+    icon,
+    loading = false,
+    block = false,
+    lift = true,
+    className = '',
+    children,
+    disabled,
+    ...rest
+  },
+  ref,
+) {
+  const iconSize = size === 'lg' ? 'text-[18px]' : size === 'md' ? 'text-[16px]' : 'text-[15px]';
+  const off = disabled ?? loading;
+
+  return (
+    <motion.button
+      ref={ref}
+      disabled={off}
+      aria-busy={loading || undefined}
+      whileHover={off || !lift ? undefined : { y: -1 }}
+      whileTap={off ? undefined : { scale: 0.96, y: 0 }}
+      transition={snappy}
+      className={[
+        'relative inline-flex items-center justify-center gap-1.5 rounded select-none font-ui whitespace-nowrap',
+        'transition-colors duration-150 ease-out disabled:opacity-40 disabled:cursor-not-allowed',
+        SIZES[size],
+        VARIANTS[variant],
+        block ? 'w-full' : '',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      {...rest}
+    >
+      <motion.span
+        className="inline-flex items-center gap-1.5"
+        animate={{ opacity: loading ? 0 : 1 }}
+        transition={snappy}
+      >
+        {icon ? <Icon name={icon} className={iconSize} /> : null}
+        {children}
+      </motion.span>
+
+      <AnimatePresence>
+        {loading ? (
+          <motion.span
+            className="absolute inset-0 grid place-items-center"
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            transition={snappy}
+          >
+            <Spinner />
+          </motion.span>
+        ) : null}
+      </AnimatePresence>
+    </motion.button>
+  );
+});
+
+const SIZES: Record<ButtonSize, string> = {
+  sm: 'h-8 px-3 text-button-sm',
+  md: 'h-10 px-4 text-button',
+  lg: 'h-11 px-5 text-button',
+};
+
+const VARIANTS: Record<ButtonVariant, string> = {
+  primary: 'bg-action text-white hover:bg-action-hover shadow-raise',
+  secondary: 'bg-surface text-ink shadow-raise hover:bg-surface-hover',
+  ghost: 'bg-transparent text-ink-2 hover:bg-action-soft hover:text-ink',
+  danger: 'bg-danger text-white hover:brightness-110 shadow-raise',
+  onDark: 'on-dark bg-white/15 text-white hover:bg-white/25',
+};
+
+function Spinner() {
+  return (
+    <motion.svg
+      viewBox="0 0 16 16"
+      className="w-4 h-4"
+      aria-hidden="true"
+      animate={{ rotate: 360 }}
+      transition={{ duration: 0.75, repeat: Infinity, ease: 'linear' }}
+    >
+      <circle
+        cx="8"
+        cy="8"
+        r="6"
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity="0.25"
+        strokeWidth="2"
+      />
+      <path
+        d="M14 8a6 6 0 0 0-6-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </motion.svg>
+  );
+}
+
+/**
+ * Icon-only control. Square so a row of them aligns, and it always carries a label for
+ * screen readers because a glyph alone is not a name.
+ */
+export const IconButton = forwardRef<
+  HTMLButtonElement,
+  Base & { icon: string; label: string; variant?: ButtonVariant; size?: ButtonSize }
+>(function IconButton(
+  { icon, label, variant = 'ghost', size = 'md', className = '', disabled, ...rest },
+  ref,
+) {
+  const box = size === 'lg' ? 'h-11 w-11' : size === 'md' ? 'h-10 w-10' : 'h-8 w-8';
+  const glyph = size === 'lg' ? 'text-[20px]' : size === 'md' ? 'text-[18px]' : 'text-[16px]';
+
+  return (
+    <motion.button
+      ref={ref}
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      whileHover={disabled ? undefined : { y: -1 }}
+      whileTap={disabled ? undefined : { scale: 0.92, y: 0 }}
+      transition={snappy}
+      className={`inline-grid place-items-center rounded transition-colors duration-150 ease-out disabled:opacity-40 disabled:cursor-not-allowed ${box} ${VARIANTS[variant]} ${className}`}
+      {...rest}
+    >
+      <Icon name={icon} className={glyph} />
+    </motion.button>
+  );
+});

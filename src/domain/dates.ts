@@ -26,3 +26,17 @@ export const addDays = (d: Date, n: number): Date => addDaysFns(d, n);
 
 /** `Monday, 26 September` — the header date. */
 export const longDate = (d: Date): string => format(d, 'EEEE, d MMMM', { locale: enUS });
+
+/** `26 Sep` — compact date for lists. */
+export const shortDate = (ts: number): string => format(new Date(ts), 'd MMM', { locale: enUS });
+
+/** Which hero photograph the clock calls for. See images/README.md. */
+export type TimeOfDay = 'morning' | 'daytime' | 'afternoon' | 'night';
+
+export function timeOfDay(d: Date): TimeOfDay {
+  const h = d.getHours();
+  if (h >= 5 && h < 8) return 'morning';
+  if (h >= 8 && h < 15) return 'daytime';
+  if (h >= 15 && h < 19) return 'afternoon';
+  return 'night';
+}

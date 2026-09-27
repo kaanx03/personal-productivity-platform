@@ -1,37 +1,61 @@
-import { longDate, today } from '../domain/dates';
+import { motion } from 'motion/react';
+import { Button, IconButton } from '../components/ui/Button';
+import { snappy } from '../lib/motion';
 
 type HeaderProps = {
   onHome: () => void;
-  onSealDay: () => void;
+  onAddHabit: () => void;
+  onSettings: () => void;
 };
 
-export function Header({ onHome, onSealDay }: HeaderProps) {
+/**
+ * A single rule across the top: the mark, and the one action.
+ *
+ * With a single screen there is nothing to navigate between, so the header carries no
+ * tabs — only the thing you press to add a habit. It sits top right because the panel it
+ * opens travels in from the right edge, so the sheet appears to come out of the button.
+ */
+/**
+ * The header is opaque, not translucent-and-blurred.
+ *
+ * A sticky `backdrop-filter` re-blurs whatever is beneath it on every scroll frame; at
+ * 12px over a page of photographs it was the most expensive thing on the screen. Solid
+ * paper and a hairline separate it just as well.
+ */
+export function Header({ onHome, onAddHabit, onSettings }: HeaderProps) {
   return (
-    <header
-      className="bg-azure-deep text-on-primary sticky z-40 border-b border-white/10"
-      style={{ top: 'env(safe-area-inset-top, 0px)' }}
-    >
-      <div className="flex justify-between items-center gap-3 w-full px-4 md:px-8 h-14">
-        <button
+    <header className="sticky top-0 z-40 bg-canvas border-b border-hairline">
+      {/* Same container as `main`, so the mark sits directly above the first card. */}
+      <div className="h-16 w-full max-w-[1500px] mx-auto px-5 md:px-8 flex items-center gap-4">
+        <motion.button
           type="button"
           onClick={onHome}
-          className="text-[20px] tracking-tight text-surface-bright font-semibold flex items-center gap-2.5"
+          className="flex items-center gap-2.5 h-10 pr-2.5 rounded shrink-0"
+          aria-label="Aura"
+          whileHover={{ x: 1 }}
+          whileTap={{ scale: 0.97 }}
+          transition={snappy}
         >
-          <span className="w-2.5 h-2.5 circ bg-gold-leaf inline-block shadow-[0_0_8px_rgba(181,135,52,0.8)]" />
-          Aura
-        </button>
-        <span className="hidden md:inline text-azure-pale/70 text-body-sm">
-          {longDate(today())}
-        </span>
-        <button
-          type="button"
-          onClick={onSealDay}
-          className="bg-primary-container hover:bg-primary text-on-primary px-3 py-1.5 rounded text-label-md uppercase border border-gold-leaf/40 flex items-center gap-1.5 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2)] transition-colors"
-        >
-          <span className="text-gold-leaf text-xs">✦</span>
-          <span>Seal the Day</span>
-        </button>
+          <motion.span
+            className="w-2.5 h-2.5 rounded-full bg-ink"
+            whileHover={{ scale: 1.25 }}
+            transition={snappy}
+          />
+          <span className="font-display text-[19px] leading-none tracking-[-0.02em] text-ink">
+            Aura
+          </span>
+        </motion.button>
+
+        <div className="flex-1" />
+
+        <div className="flex items-center gap-2 shrink-0">
+          <IconButton icon="tune" label="Settings" size="md" onClick={onSettings} />
+          <Button variant="primary" icon="add" lift={false} onClick={onAddHabit}>
+            New habit
+          </Button>
+        </div>
       </div>
+      <div className="h-px bg-hairline" />
     </header>
   );
 }

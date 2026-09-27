@@ -1,0 +1,103 @@
+/**
+ * The focus timer's rules, with no clock and no React in them.
+ *
+ * A pomodoro is three phases on a loop: focus, a short break, and — every few rounds — a
+ * long one. Everything here is a pure function of the settings and the round count, so the
+ * only thing the component owns is "what time is it".
+ */
+
+export type PomodoroPhase = 'focus' | 'short' | 'long';
+
+export const PHASES: readonly PomodoroPhase[] = ['focus', 'short', 'long'];
+
+export const PHASE_LABEL: Record<PomodoroPhase, string> = {
+  focus: 'Focus',
+  short: 'Short break',
+  long: 'Long break',
+};
+
+export type TimerSettings = {
+  /** Minutes. */
+  focus: number;
+  short: number;
+  long: number;
+  /** A long break follows every this many focus sessions. */
+  interval: number;
+  /** Breaks start by themselves; coming back to focus is always a decision. */
+  autoStartBreaks: boolean;
+};
+
+export const DEFAULT_TIMER: TimerSettings = {
+  focus: 25,
+  short: 5,
+  long: 15,
+  interval: 4,
+  autoStartBreaks: true,
+};
+
+/**
+ * Bounds for the settings form. A timer is the one control where a typo has no visible
+ * consequence until much later, so the numbers are clamped rather than trusted.
+ */
+export const TIMER_LIMITS = {
+  focus: { min: 1, max: 180 },
+  short: { min: 1, max: 60 },
+  long: { min: 1, max: 90 },
+  interval: { min: 2, max: 12 },
+} as const;
+
+const clamp = (n: number, min: number, max: number): number =>
+  Math.min(max, Math.max(min, Math.round(n)));
+
+/** Anything read back from storage or typed into the form goes through this first. */
+export function clampSettings(s: TimerSettings): TimerSettings {
+  return {
+    focus: clamp(s.focus, TIMER_LIMITS.focus.min, TIMER_LIMITS.focus.max),
+    short: clamp(s.short, TIMER_LIMITS.short.min, TIMER_LIMITS.short.max),
+    long: clamp(s.long, TIMER_LIMITS.long.min, TIMER_LIMITS.long.max),
+    interval: clamp(s.interval, TIMER_LIMITS.interval.min, TIMER_LIMITS.interval.max),
+    autoStartBreaks: Boolean(s.autoStartBreaks),
+  };
+}
+
+export const phaseMinutes = (s: TimerSettings, p: PomodoroPhase): number =>
+  p === 'focus' ? s.focus : p === 'short' ? s.short : s.long;
+
+export const phaseMs = (s: TimerSettings, p: PomodoroPhase): number => phaseMinutes(s, p) * 60_000;
+
+/**
+ * What follows the phase that just ended.
+ *
+ * A break always hands back to focus. A focus session hands to the long break on every
+ * `interval`-th round and to a short one otherwise — `rounds` is the total finished, so
+ * the fourth, eighth and twelfth all earn the long one.
+ */
+export function nextPhase(phase: PomodoroPhase, rounds: number, interval: number): PomodoroPhase {
+  if (phase !== 'focus') return 'focus';
+  const every = Math.max(1, Math.round(interval));
+  return rounds > 0 && rounds % every === 0 ? 'long' : 'short';
+}
+
+/**
+ * `25:00`. Minutes never roll up into hours here — a ninety-minute session reads `90:00`
+ * and counts down through `84:07`, because that is the number being watched.
+ *
+ * Rounds up, so a timer that has just started shows its full length rather than one
+ * second less.
+ */
+export function clock(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+/** How far through a phase, 0–1. Used for the ring, which fills as the phase is spent. */
+export const phaseProgress = (totalMs: number, leftMs: number): number =>
+  totalMs <= 0 ? 0 : Math.min(1, Math.max(0, (totalMs - leftMs) / totalMs));
+
+/** Where this round sits in the cycle, 1-based — the dots under the timer. */
+export const roundInCycle = (rounds: number, interval: number): number => {
+  const every = Math.max(1, Math.round(interval));
+  return (rounds % every) + 1;
+};

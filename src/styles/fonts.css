@@ -1,0 +1,103 @@
+/**
+ * GT Standard — an optical-size superfamily. Three optical sizes plus a monospace, all at
+ * Standard width. Mixing widths is deliberately avoided; the optical sizes do the work
+ * that a single family would otherwise fake with weight alone.
+ *
+ *   L     display only — the one large headline per screen
+ *   M     UI voice — titles, body, navigation
+ *   S     small text — labels, metadata, buttons, table data
+ *   Mono  live counters, where digits change in place and must not jitter
+ *
+ * These are trial cuts with a reduced character set, and some glyphs outside basic Latin
+ * are *wrong* rather than missing — `ł` draws as a plain `l`, silently mangling the złoty
+ * symbol. A missing glyph falls back on its own; an incorrect one does not. So every face
+ * below declares a `unicode-range` covering basic Latin and the punctuation the UI uses,
+ * and anything beyond it resolves in Open Sans instead.
+ *
+ * The range deliberately excludes U+0100–017F (Latin Extended-A) and U+20A0–20BF
+ * (currency symbols).
+ */
+
+@font-face {
+  font-family: 'GT Standard L';
+  src: url('../assets/fonts/gt-l-300.otf') format('opentype');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+}
+@font-face {
+  font-family: 'GT Standard L';
+  src: url('../assets/fonts/gt-l-400.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+}
+
+@font-face {
+  font-family: 'GT Standard M';
+  src: url('../assets/fonts/gt-m-400.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+}
+@font-face {
+  font-family: 'GT Standard M';
+  src: url('../assets/fonts/gt-m-500.otf') format('opentype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+}
+@font-face {
+  font-family: 'GT Standard M';
+  src: url('../assets/fonts/gt-m-600.otf') format('opentype');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+}
+
+@font-face {
+  font-family: 'GT Standard S';
+  src: url('../assets/fonts/gt-s-400.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+}
+@font-face {
+  font-family: 'GT Standard S';
+  src: url('../assets/fonts/gt-s-500.otf') format('opentype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+}
+@font-face {
+  font-family: 'GT Standard S';
+  src: url('../assets/fonts/gt-s-600.otf') format('opentype');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+}
+
+@font-face {
+  font-family: 'GT Standard Mono';
+  src: url('../assets/fonts/gt-mono-400.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+}
+@font-face {
+  font-family: 'GT Standard Mono';
+  src: url('../assets/fonts/gt-mono-500.otf') format('opentype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+}

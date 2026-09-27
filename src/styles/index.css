@@ -1,37 +1,55 @@
-/* Fonts — local packages, no CDN (see ROADMAP stack table).
-   Only the latin + latin-ext subsets: the UI is English, and latin-ext covers
-   currency glyphs like 'zł'. The design uses weights 300–700 plus 400 italic. */
-@import '@fontsource/open-sans/latin-300.css';
+@import './fonts.css';
+/* Open Sans is the fallback face, not the UI face. Latin + latin-ext only. */
 @import '@fontsource/open-sans/latin-400.css';
 @import '@fontsource/open-sans/latin-500.css';
 @import '@fontsource/open-sans/latin-600.css';
-@import '@fontsource/open-sans/latin-700.css';
-@import '@fontsource/open-sans/latin-400-italic.css';
-@import '@fontsource/open-sans/latin-ext-300.css';
 @import '@fontsource/open-sans/latin-ext-400.css';
 @import '@fontsource/open-sans/latin-ext-500.css';
-@import '@fontsource/open-sans/latin-ext-600.css';
-@import '@fontsource/open-sans/latin-ext-700.css';
-@import '@fontsource/open-sans/latin-ext-400-italic.css';
 @import 'material-symbols/outlined.css';
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Everything below is ported verbatim from the <style> block in aura-design.html. */
+/* ─────────────────────────────────────────────────────────────
+   Motion
+
+   Four durations, four curves. `glide` is the long one and belongs to surfaces
+   that travel — the habit panel. `settle` overshoots and is only for
+   confirmations. Everything else uses `out`.
+   ───────────────────────────────────────────────────────────── */
+
+:root {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.25, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-settle: cubic-bezier(0.34, 1.26, 0.64, 1);
+  --ease-glide: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --dur-1: 110ms; /* hover, press — must feel instant */
+  --dur-2: 180ms; /* state change */
+  --dur-3: 260ms; /* enter, exit */
+  --dur-4: 420ms; /* progress */
+  --dur-panel: 480ms; /* the sliding panel */
+}
 
 @layer base {
+  html {
+    /* The gutter is reserved whether or not there is anything to scroll.
+       Opening a panel locks `body` overflow, which took the scrollbar away and let the
+       whole page widen by 11px — the layout visibly slid left on open and snapped back on
+       close. Holding the gutter open means locking scroll changes nothing. */
+    scrollbar-gutter: stable;
+  }
+
   html,
   body {
-    background: #f4ede2;
-    color: #1e1b15;
-    font-family:
-      'Open Sans',
-      system-ui,
-      -apple-system,
-      'Segoe UI',
-      sans-serif;
+    background: theme('colors.canvas');
+    color: theme('colors.ink');
+    font-family: theme('fontFamily.sans');
+    font-size: 14px;
+    line-height: 22px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   h1,
@@ -40,302 +58,281 @@
     text-wrap: balance;
   }
 
+  /* ── Focus ──
+     Keyboard only, one treatment, follows the element's own radius. Never an
+     outline, and never left behind after a mouse click. */
+  *:focus {
+    outline: none;
+  }
+
   :focus-visible {
-    outline: 2px solid #b58734;
-    outline-offset: 2px;
+    outline: none;
+    box-shadow: theme('boxShadow.focus');
+    border-radius: inherit;
+  }
+
+  .on-dark :focus-visible,
+  .on-dark:focus-visible {
+    box-shadow: theme('boxShadow.focus-dark');
+  }
+
+  /* ── except text fields ──
+     Per spec a text field matches `:focus-visible` even on a mouse click, because
+     typing is expected there. So the halo above would sit around any field the
+     moment you clicked into it — a dark ring parked on the form, which is the
+     browser-default look this product exists to avoid.
+
+     A field instead says "you are in me" the way a field should: it lifts out of
+     its well to white and takes a single hairline edge. Quiet, and still obvious. */
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    box-shadow:
+      inset 0 0 0 1px rgba(22, 23, 27, 0.22),
+      0 1px 2px rgba(22, 23, 27, 0.05);
+  }
+
+  .on-dark input:focus-visible,
+  .on-dark textarea:focus-visible {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+  }
+
+  /* ── No native spinners ──
+     A number field with little up/down arrows is a browser default, not a
+     control we designed. Values are changed with the Stepper; the field itself
+     is only ever a plain typed entry. */
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  /* Tailwind Forms adds its own ring; the halo above replaces it. */
+  [type='text'],
+  [type='number'],
+  textarea,
+  select {
+    --tw-ring-color: transparent;
+    --tw-ring-shadow: 0 0 #0000;
+  }
+
+  ::selection {
+    background: theme('colors.action.soft');
+    color: theme('colors.ink');
+  }
+
+  ::-webkit-scrollbar {
+    width: 11px;
+    height: 11px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(22, 23, 27, 0.14);
+    border: 3px solid theme('colors.canvas');
+    border-radius: 99px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(22, 23, 27, 0.26);
   }
 }
 
-[hidden] {
-  display: none !important;
-}
+@layer components {
+  /* ── Pressable ──
+     The shared interaction philosophy. Everything clickable responds with the
+     same weight and the same timing. */
+  .pressable {
+    transition:
+      background-color var(--dur-1) var(--ease-out),
+      color var(--dur-1) var(--ease-out),
+      box-shadow var(--dur-2) var(--ease-out),
+      transform var(--dur-1) var(--ease-out),
+      opacity var(--dur-1) var(--ease-out);
+  }
 
-.material-symbols-outlined {
-  font-family: 'Material Symbols Outlined';
-  font-variation-settings:
-    'FILL' 0,
-    'wght' 350,
-    'GRAD' 0,
-    'opsz' 24;
-  display: inline-block;
-  vertical-align: middle;
-  line-height: 1;
-  font-weight: normal;
-  font-style: normal;
-  letter-spacing: normal;
-  text-transform: none;
-  white-space: nowrap;
-  direction: ltr;
-  -webkit-font-smoothing: antialiased;
-}
+  .pressable:active:not(:disabled) {
+    transform: scale(0.97);
+    transition-duration: 60ms;
+  }
 
-.fill-icon {
-  font-variation-settings:
-    'FILL' 1,
-    'wght' 400,
-    'GRAD' 0,
-    'opsz' 24;
-}
+  .pressable:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
 
-.circ {
-  border-radius: 9999px;
-}
+  .lift {
+    transition:
+      box-shadow var(--dur-2) var(--ease-out),
+      transform var(--dur-2) var(--ease-out);
+  }
 
-.tnum {
-  font-variant-numeric: tabular-nums;
-}
+  .lift:hover {
+    transform: translateY(-3px);
+    box-shadow: theme('boxShadow.raise-hover');
+  }
 
-.celestial-grid {
-  background-size: 32px 32px;
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-}
+  /* ── Glass ──
+     `backdrop-filter` costs nothing while the page is still and a fortune the moment
+     anything animates above it: the compositor has to re-sample and re-blur what is
+     behind every filtered element, every frame. The panel's full-screen scrim does
+     exactly that. A sheet is open, the strip is behind a scrim, and nobody can see the
+     blur — so it is switched off for the duration. 409ms worst frame with it, 13ms
+     without. */
+  [data-sheet='open'] .glass {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
 
-.celestial-rings {
-  background-size:
-    auto,
-    auto,
-    auto,
-    32px 32px,
-    32px 32px;
-  background-image:
-    radial-gradient(
-      circle at 80% 40%,
-      rgba(255, 255, 255, 0.08) 0,
-      rgba(255, 255, 255, 0.08) 110px,
-      transparent 111px
-    ),
-    radial-gradient(
-      circle at 80% 40%,
-      rgba(255, 255, 255, 0.05) 0,
-      rgba(255, 255, 255, 0.05) 210px,
-      transparent 211px
-    ),
-    radial-gradient(
-      circle at 80% 40%,
-      rgba(255, 255, 255, 0.035) 0,
-      rgba(255, 255, 255, 0.035) 330px,
-      transparent 331px
-    ),
-    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-}
+  .figure {
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings:
+      'tnum' 1,
+      'lnum' 1;
+    letter-spacing: -0.012em;
+  }
 
-.orbit {
-  transform-box: view-box;
-  transform-origin: 210px 210px;
-  animation: spin 240s linear infinite;
-}
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
 
-.orbit.b {
-  animation-duration: 420s;
-  animation-direction: reverse;
-}
+  /* One icon family, one grade, one weight. Size is set per use. */
+  .material-symbols-outlined {
+    font-family: 'Material Symbols Outlined';
+    font-variation-settings:
+      'FILL' 0,
+      'wght' 350,
+      'GRAD' 0,
+      'opsz' 24;
+    display: inline-block;
+    vertical-align: middle;
+    line-height: 1;
+    font-weight: normal;
+    font-style: normal;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    direction: ltr;
+    -webkit-font-smoothing: antialiased;
+    transition: font-variation-settings var(--dur-2) var(--ease-out);
+  }
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+  .fill-icon {
+    font-variation-settings:
+      'FILL' 1,
+      'wght' 400,
+      'GRAD' 0,
+      'opsz' 24;
   }
 }
 
-/* motion */
-.view-in > * {
-  animation: rise 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+/* ─────────────────────────────────────────────────────────────
+   Entrances
+   ───────────────────────────────────────────────────────────── */
+
+.view-enter > * {
+  animation: rise var(--dur-4) var(--ease-out) both;
 }
-.view-in > *:nth-child(2) {
-  animation-delay: 0.05s;
+.view-enter > *:nth-child(2) {
+  animation-delay: 45ms;
 }
-.view-in > *:nth-child(3) {
-  animation-delay: 0.1s;
-}
-.view-in > *:nth-child(4) {
-  animation-delay: 0.15s;
-}
-.view-in > *:nth-child(5) {
-  animation-delay: 0.2s;
-}
-.view-in > *:nth-child(n + 6) {
-  animation-delay: 0.25s;
+.view-enter > *:nth-child(n + 3) {
+  animation-delay: 90ms;
 }
 
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
 }
 
-.bar {
-  transition: width 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+/* Cards arrive one after another, capped so a long wall does not cascade. */
+.card-enter {
+  animation: cardIn 380ms var(--ease-out) both;
 }
 
-.lift {
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+
+.fade-in {
+  animation: fadeIn var(--dur-3) var(--ease-out) both;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ── The panel ──
+   Enters from the right edge, top-aligned. Fast off the mark, long glide into
+   place: that asymmetry is what reads as a native sheet rather than a div that
+   appeared. */
+.panel-enter {
+  animation: panelIn var(--dur-panel) var(--ease-glide) both;
+}
+
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateX(28px) scale(0.98);
+  }
+}
+
+.scrim-enter {
+  animation: fadeIn var(--dur-3) var(--ease-out) both;
+}
+
+.bar-fill {
   transition:
-    transform 0.18s ease,
-    box-shadow 0.18s ease,
-    border-color 0.18s ease;
+    width var(--dur-4) var(--ease-out),
+    background-color var(--dur-4) var(--ease-out);
 }
 
-.lift:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px -8px rgba(19, 72, 130, 0.25);
+/* ─────────────────────────────────────────────────────────────
+   Reduced motion
+
+   Driven by `data-motion` on <html>, not by the media query directly.
+
+   Windows ships "Animation effects" off on many machines, which sets
+   `prefers-reduced-motion: reduce` system-wide. Keying off the query alone meant
+   the app looked frozen for someone who never knowingly asked for that. The
+   preference is now an explicit three-way choice (see lib/motionPref.ts) that
+   resolves the query when the user picks `system`, and `App` mirrors the result
+   onto this attribute so CSS and Motion always agree.
+   ───────────────────────────────────────────────────────────── */
+
+[data-motion='reduced'] {
+  --dur-1: 1ms;
+  --dur-2: 1ms;
+  --dur-3: 1ms;
+  --dur-4: 1ms;
+  --dur-panel: 1ms;
 }
 
-.pop {
-  animation: pop 0.6s ease;
+[data-motion='reduced'] *,
+[data-motion='reduced'] *::before,
+[data-motion='reduced'] *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  scroll-behavior: auto !important;
 }
 
-@keyframes pop {
-  0% {
-    box-shadow: 0 0 0 0 rgba(181, 135, 52, 0.55);
-    transform: scale(1);
-  }
-  35% {
-    box-shadow: 0 0 0 6px rgba(181, 135, 52, 0.18);
-    transform: scale(1.012);
-  }
-  100% {
-    box-shadow: 0 0 0 10px rgba(181, 135, 52, 0);
-    transform: scale(1);
-  }
-}
-
-.ring-arc {
-  transition: stroke-dashoffset 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-.view-in .ring-arc {
-  animation: ringIn 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-@keyframes ringIn {
-  from {
-    stroke-dashoffset: var(--c);
-  }
-}
-
-.view-in .seal-on {
-  animation: sealIn 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-@keyframes sealIn {
-  from {
-    transform: scale(0.6);
-    opacity: 0;
-  }
-}
-
-.m-back {
-  animation: fade 0.2s ease both;
-}
-
-.m-panel {
-  animation: modalIn 0.24s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes modalIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.985);
-  }
-}
-
-.tick-in {
-  animation: tickIn 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-@keyframes tickIn {
-  from {
-    transform: scale(0.5);
-  }
-}
-
-.breath-box {
-  position: relative;
-  width: 180px;
-  height: 180px;
-}
-
-.breath-dot {
-  position: absolute;
-  width: 14px;
-  height: 14px;
-  margin: -7px 0 0 -7px;
-  border-radius: 9999px;
-  background: #b58734;
-  box-shadow: 0 0 12px rgba(181, 135, 52, 0.9);
-  animation: trace 16s linear infinite;
-}
-
-@keyframes trace {
-  0% {
-    left: 0;
-    top: 100%;
-  }
-  25% {
-    left: 0;
-    top: 0;
-  }
-  50% {
-    left: 100%;
-    top: 0;
-  }
-  75% {
-    left: 100%;
-    top: 100%;
-  }
-  100% {
-    left: 0;
-    top: 100%;
-  }
-}
-
-.breath-fill {
-  position: absolute;
-  inset: 18px;
-  background: rgba(238, 245, 252, 0.14);
-  border: 1px solid rgba(238, 245, 252, 0.25);
-  animation: breathe 16s linear infinite;
-}
-
-@keyframes breathe {
-  0% {
-    transform: scale(0.45);
-  }
-  25% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1);
-  }
-  75% {
-    transform: scale(0.45);
-  }
-  100% {
-    transform: scale(0.45);
-  }
-}
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-.no-scrollbar {
-  scrollbar-width: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-  }
+[data-motion='reduced'] .pressable:active:not(:disabled),
+[data-motion='reduced'] .lift:hover {
+  transform: none;
 }
