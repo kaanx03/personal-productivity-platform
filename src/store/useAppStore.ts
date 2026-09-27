@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { dkey, today } from '../domain/dates';
 import { isRating } from '../domain/days';
-import { EXERCISE_LIBRARY, normalizeLift } from '../domain/gym';
+import { normalizeLift } from '../domain/gym';
 import { habitValue, isDone, normalizeValue } from '../domain/habits';
 import { cleanName } from '../domain/study';
 import type {
@@ -405,6 +405,3 @@ export const useAppStore = create<Store>()(
     },
   ),
 );
-
-/** The library, for code that needs a name for an id no longer in the list. */
-export const LIBRARY_BY_ID = new Map(EXERCISE_LIBRARY.map((e) => [e.id, e]));

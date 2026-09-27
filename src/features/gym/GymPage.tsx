@@ -2,39 +2,30 @@ import { memo, useState } from 'react';
 import { categoryImage } from '../../assets/backgrounds';
 import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
 import { dkey, longDate, today as todayFn } from '../../domain/dates';
-import { num } from '../../domain/format';
-import {
-  liftsOn,
-  matchProgram,
-  setsOf,
-  trainingWeek,
-  volumeOf,
-  weekVolume,
-} from '../../domain/gym';
+import { num, plural } from '../../domain/format';
+import { liftsOn, nextProgram, setsOf, trainingWeek, volumeOf, weekVolume } from '../../domain/gym';
 import { latestWeight, weightSeries } from '../../domain/nutrition';
 import { useAppStore } from '../../store/useAppStore';
 import { NutritionCard } from '../nutrition/NutritionCard';
 import { WeightCard } from '../nutrition/WeightCard';
 import { History } from './History';
-import { Programs } from './Programs';
 import { Progress } from './Progress';
-import { FREE, Workout } from './Workout';
+import { Workout } from './Workout';
 
 const D1 = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 /**
  * The Gym, on the night theme.
  *
- * Built around one job — log today's sets — with everything else beside it rather than in
- * front of it: the programs that feed the workout, the progress it adds up to, the history
- * of past sessions, and the body numbers. Plain type throughout; the page is dark, not
- * loud.
+ * Built around one card — the program, with today's sets logged into it — and everything
+ * else beside it rather than in front of it: the history of past sessions, the progress it
+ * adds up to, and the body numbers. Plain type throughout; the page is dark, not loud.
  *
  * Still the same system underneath: every neutral is inverted by `data-theme="night"`,
  * set by App while this page is open. And still no hue — progress on a lift is a signed
  * number, not a green one.
  */
-function GymPageInner({ onEditProgram }: { onEditProgram: (id: string | null) => void }) {
+function GymPageInner() {
   const lifts = useAppStore((s) => s.data.lifts);
   const programs = useAppStore((s) => s.data.programs);
   const exercises = useAppStore((s) => s.data.exercises);
@@ -44,18 +35,10 @@ function GymPageInner({ onEditProgram }: { onEditProgram: (id: string | null) =>
   const key = dkey(t);
   const today = liftsOn(lifts, key);
 
-  // Open on the program today's sets belong to, else the first one.
+  // Open on the day today's sets belong to, else the next one in the rotation.
   const [chosen, setChosen] = useState<string | null>(null);
-  const guessed =
-    matchProgram(
-      programs,
-      today.map((l) => l.exerciseId),
-    )?.id ??
-    programs[0]?.id ??
-    FREE;
-  const programId =
-    chosen && (chosen === FREE || programs.some((p) => p.id === chosen)) ? chosen : guessed;
-  const program = programs.find((p) => p.id === programId);
+  const program = programs.find((p) => p.id === chosen) ?? nextProgram(programs, lifts, key);
+  const programId = program?.id ?? null;
 
   const week = trainingWeek(lifts, t);
   const trained = week.filter((d) => d.trained).length;
@@ -99,7 +82,7 @@ function GymPageInner({ onEditProgram }: { onEditProgram: (id: string | null) =>
 
         <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-5">
           <HeroStat label="Today">
-            <AnimatedNumber value={setsOf(today)} step={1} format={(v) => `${num(v)} sets`} />
+            <AnimatedNumber value={setsOf(today)} step={1} format={(v) => plural(v, 'set')} />
           </HeroStat>
           <HeroStat label="Lifted today">
             <AnimatedNumber value={volumeOf(today)} step={10} format={(v) => `${num(v)} kg`} />
@@ -136,19 +119,8 @@ function GymPageInner({ onEditProgram }: { onEditProgram: (id: string | null) =>
           exercises={exercises}
           programId={programId}
           onProgram={setChosen}
-          onEditProgram={onEditProgram}
         />
-        <div className="space-y-5">
-          <Programs
-            programs={programs}
-            exercises={exercises}
-            lifts={lifts}
-            activeId={programId}
-            onPick={setChosen}
-            onEdit={onEditProgram}
-          />
-          <History lifts={lifts} programs={programs} exercises={exercises} />
-        </div>
+        <History lifts={lifts} programs={programs} exercises={exercises} />
       </div>
 
       <Progress lifts={lifts} exercises={exercises} />

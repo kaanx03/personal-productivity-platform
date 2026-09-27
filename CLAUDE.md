@@ -2,14 +2,14 @@
 
 ## Scope
 
-| Page / panel               | Does                                                                         |
-| -------------------------- | ---------------------------------------------------------------------------- |
-| **Study**                  | The focus timer, its week, and subjects → topics that collect focus time.    |
-| **Gym**                    | Night theme. Today's workout set by set, programs, history, progress, body.  |
-| **Mood**                   | Day ratings over 30/90 days and every journal entry.                         |
-| _New / edit habit_ (panel) | Slides in from the top right.                                                |
-| _Journal_ (panel)          | Rating + ~200 words. Yesterday's, if left open, cannot be dismissed.         |
-| _Program_ (panel)          | Name and ordered exercises; your own exercises join the library.             |
+| Page / panel               | Does                                                                          |
+| -------------------------- | ----------------------------------------------------------------------------- |
+| **Study**                  | The focus timer, its week, and subjects → topics that collect focus time.     |
+| **Gym**                    | Night theme. The program (days as tabs, set tables), history, progress, body. |
+| **Mood**                   | Day ratings over 30/90 days and every journal entry.                          |
+| _New / edit habit_ (panel) | Slides in from the top right.                                                 |
+| _Journal_ (panel)          | Rating + ~200 words. Yesterday's, if left open, cannot be dismissed.          |
+| _Add exercise_ (panel)     | Search + muscle filter; tick to add to the day; create your own inline.       |
 
 **Still removed — do not reintroduce:** quitting (quits, cravings, relapses, seals,
 currency), the Progress/calendar screen, the sidebar, and the separate Habits management
@@ -55,7 +55,7 @@ src/
 ├─ features/
 │  ├─ habits/           # TodayPage, DayHeader, HabitsView (the wall), HabitCard, HabitPanel
 │  ├─ focus/            # StudyPage = FocusTimer + FocusWeek + Topics; useFocusTimer
-│  ├─ gym/              # GymPage, Workout (set tables), Programs, History, Progress, ProgramPanel
+│  ├─ gym/              # GymPage, Workout (program days + set tables), ExercisePicker, History, Progress
 │  ├─ nutrition/        # NutritionCard (eaten/burned) + WeightCard — shown on Gym
 │  ├─ mood/             # MoodPage, CloseDayCard, JournalPanel, RatingPicker
 │  └─ settings/         # SettingsPanel
@@ -68,7 +68,7 @@ src/
 │  ├─ pomodoro.ts       # phases, clock, nextPhase, settings clamping
 │  ├─ focus.ts          # the focus week: weekStart, focusWeek, totals
 │  ├─ nutrition.ts      # meal and burn totals, net, weight series and bounds
-│  ├─ gym.ts            # library, e1RM, sessions, progress, sets, previous, history, matchProgram
+│  ├─ gym.ts            # library, templates, e1RM, sessions, sets, previous, history, rotation
 │  ├─ study.ts          # subjects from topics, status cycle
 │  ├─ days.ts           # ratings, word count, pendingDay, rating series and stats
 │  ├─ chart.ts          # smooth path + gridline scale, for the hand-drawn area chart
@@ -281,15 +281,22 @@ before `since`. The text being typed is kept as a draft in `localStorage` per da
 saved.
 
 **Gym.** Kept deliberately simple: no session to start or finish, no rest timer — whatever
-is logged today is today's workout. A program is an ordered list of exercise ids; picking
-one lists its exercises. Each exercise is a set table — set, _previous_ (the same set in
+is logged today is today's workout. The main card **is the program**: its days (a
+`Program` in the data is one day — "Upper", "Lower") are tabs, the chosen day's name is
+the heading and can be renamed in place, "Add day" names a new one, and an empty program
+offers one-press templates (`PROGRAM_TEMPLATES`: Upper / Lower, Push / Pull / Legs, Full
+body). The page opens on the day today's sets belong to, else the next day in rotation
+after the last one trained (`nextProgram`). Exercises are added with a large dashed
+"+ Add exercise" button — never a dropdown; the first version used one, it read as a text
+field and nobody found it — which opens a search + muscle-filter picker, the pattern Hevy
+and Strong use. Each exercise is a set table — set, _previous_ (the same set in
 the last session before today, `previousSession`), kg, reps — and the next set is already
 filled in from the one just logged. **One set is one line** (`sets: 1`); an older `3 × 8`
 line still reads back as three rows through `expandSets`. History names a day by the
 program it shares most exercises with (`matchProgram`). Progress leads with the heaviest
 weight per session and shows the Epley estimated 1RM beside it; changes are
 first-to-latest. A single session or a single weigh-in is drawn as a point with its value,
-never an empty box. Your own exercises can be deleted only until they have history.
+never an empty box. Your own exercises are created from the picker and join the library.
 
 **Study.** One topic can be _on_; `logFocus` credits its minutes to the day and to that
 topic. Marking a topic done stops the crediting.

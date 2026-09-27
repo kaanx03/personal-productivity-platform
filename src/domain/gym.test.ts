@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   EXERCISE_LIBRARY,
+  PROGRAM_TEMPLATES,
+  moveItem,
+  nextProgram,
   expandSets,
   matchProgram,
   previousSession,
@@ -246,5 +249,52 @@ describe('weekVolume', () => {
   it('sums the Monday-first week', () => {
     expect(weekVolume(lifts, new Date(2025, 8, 24))).toBe(4 * 8 * 75);
     expect(weekVolume(lifts, new Date(2025, 8, 30))).toBe(0);
+  });
+});
+
+describe('templates', () => {
+  it('only uses exercises from the library, and gives every day a name', () => {
+    const ids = new Set(EXERCISE_LIBRARY.map((e) => e.id));
+    for (const t of PROGRAM_TEMPLATES) {
+      for (const d of t.days) {
+        expect(d.name).not.toBe('');
+        for (const id of d.exerciseIds) expect(ids.has(id)).toBe(true);
+      }
+    }
+  });
+});
+
+describe('nextProgram', () => {
+  const upper = { id: 'u', name: 'Upper', exerciseIds: ['bench-press', 'barbell-row'] };
+  const lower = { id: 'l', name: 'Lower', exerciseIds: ['squat', 'leg-press'] };
+  const programs = [upper, lower];
+
+  it('opens on the day today already belongs to', () => {
+    const lifts = { '2025-09-24': [line('a', 'squat', 1, 5, 100)] };
+    expect(nextProgram(programs, lifts, '2025-09-24')?.id).toBe('l');
+  });
+
+  it('otherwise takes the day after the last one trained, wrapping round', () => {
+    expect(
+      nextProgram(programs, { '2025-09-22': [line('a', 'bench-press', 1, 5, 80)] }, '2025-09-24')
+        ?.id,
+    ).toBe('l');
+    expect(
+      nextProgram(programs, { '2025-09-22': [line('a', 'squat', 1, 5, 80)] }, '2025-09-24')?.id,
+    ).toBe('u');
+  });
+
+  it('starts at the first day with no history, and has nothing with no program', () => {
+    expect(nextProgram(programs, {}, '2025-09-24')?.id).toBe('u');
+    expect(nextProgram([], {}, '2025-09-24')).toBeUndefined();
+  });
+});
+
+describe('moveItem', () => {
+  it('swaps with a neighbour and ignores a move off either end', () => {
+    expect(moveItem(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c']);
+    expect(moveItem(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'c', 'b']);
+    expect(moveItem(['a', 'b'], 0, -1)).toEqual(['a', 'b']);
+    expect(moveItem(['a', 'b'], 1, 1)).toEqual(['a', 'b']);
   });
 });

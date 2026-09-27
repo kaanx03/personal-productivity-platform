@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Icon } from '../../components/ui/Icon';
 import { dkey, longDate, today as todayFn } from '../../domain/dates';
-import { num } from '../../domain/format';
+import { num, plural } from '../../domain/format';
 import { byExercise, expandSets, matchProgram, setLabel, workoutDays } from '../../domain/gym';
 import type { Exercise, LiftMap, Program } from '../../domain/types';
 import { smooth } from '../../lib/motion';
@@ -47,7 +47,7 @@ export function History({
                     </span>
                     <span className="block text-meta text-ink-3">
                       {d.exerciseIds.length} exercise{d.exerciseIds.length === 1 ? '' : 's'} ·{' '}
-                      {d.sets} sets · {num(d.volume)} kg
+                      {plural(d.sets, 'set')} · {num(d.volume)} kg
                     </span>
                   </span>
                   <motion.span

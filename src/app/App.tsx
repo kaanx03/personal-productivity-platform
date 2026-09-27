@@ -5,7 +5,6 @@ import { dkey, today as todayFn } from '../domain/dates';
 import { pendingDay } from '../domain/days';
 import type { DayRating, Habit } from '../domain/types';
 import { GymPage } from '../features/gym/GymPage';
-import { ProgramPanel } from '../features/gym/ProgramPanel';
 import { HabitPanel } from '../features/habits/HabitPanel';
 import { TodayPage } from '../features/habits/TodayPage';
 import { JournalPanel } from '../features/mood/JournalPanel';
@@ -22,7 +21,6 @@ type Sheet =
   | { kind: 'habit'; habit: Habit | null }
   | { kind: 'settings' }
   | { kind: 'journal'; dateKey: string; rating: DayRating | null; required: boolean }
-  | { kind: 'program'; programId: string | null }
   | null;
 
 export function App() {
@@ -43,10 +41,6 @@ export function App() {
   const openJournal = useCallback(
     (dateKey: string, rating: DayRating | null) =>
       setSheet({ kind: 'journal', dateKey, rating, required: false }),
-    [],
-  );
-  const openProgram = useCallback(
-    (programId: string | null) => setSheet({ kind: 'program', programId }),
     [],
   );
   const closeSheet = useCallback(() => setSheet(null), []);
@@ -127,7 +121,7 @@ export function App() {
               ) : view === 'study' ? (
                 <StudyPage onSettings={openSettings} />
               ) : view === 'gym' ? (
-                <GymPage onEditProgram={openProgram} />
+                <GymPage />
               ) : (
                 <MoodPage onWrite={openJournal} />
               )}
@@ -178,10 +172,6 @@ export function App() {
               required={sheet.required}
               onClose={closeSheet}
             />
-          ) : null}
-
-          {sheet?.kind === 'program' ? (
-            <ProgramPanel key="program" programId={sheet.programId} onClose={closeSheet} />
           ) : null}
         </AnimatePresence>
 
