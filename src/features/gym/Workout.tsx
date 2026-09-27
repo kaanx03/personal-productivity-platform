@@ -1,6 +1,6 @@
 import { forwardRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Button, IconButton } from '../../components/ui/Button';
+import { Button, ConfirmButton, IconButton } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { TextInput } from '../../components/ui/Field';
 import { Stepper } from '../../components/ui/Stepper';
@@ -94,7 +94,7 @@ export function Workout({
   }
 
   return (
-    <section className="rounded-lg bg-surface shadow-card" aria-label="Program">
+    <section className="rounded-md bg-surface shadow-card" aria-label="Program">
       {/* The days, as tabs. The surface slides between them — one thing moving. */}
       <div className="px-6 md:px-7 pt-5 flex flex-wrap items-center gap-1.5 border-b border-hairline pb-4">
         <span className="font-ui text-label uppercase text-ink-3 mr-2">Program</span>
@@ -246,7 +246,7 @@ function EmptyProgram({
 }) {
   const [naming, setNaming] = useState(false);
   return (
-    <section className="rounded-lg bg-surface shadow-card p-6 md:p-7" aria-label="Program">
+    <section className="rounded-md bg-surface shadow-card p-6 md:p-7" aria-label="Program">
       <p className="font-ui text-label uppercase text-ink-3">Program</p>
       <h2 className="mt-2 font-display text-display-sm text-ink">Build your program</h2>
       <p className="text-body-sm text-ink-3 mt-1.5 max-w-[56ch]">
@@ -368,9 +368,9 @@ function RenameDay({
       <Button variant="ghost" onClick={onCancel}>
         Cancel
       </Button>
-      <Button variant="ghost" icon="delete" className="text-danger" onClick={onDelete}>
+      <ConfirmButton confirm={`Yes, delete ${program.name}`} onConfirm={onDelete}>
         Delete day
-      </Button>
+      </ConfirmButton>
     </form>
   );
 }

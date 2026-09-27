@@ -35,7 +35,7 @@ export function Progress({ lifts, exercises }: { lifts: LiftMap; exercises: Exer
 
   if (!current) {
     return (
-      <section className="rounded-lg bg-surface shadow-card p-6" aria-label="Progress">
+      <section className="rounded-md bg-surface shadow-card p-6 md:p-7" aria-label="Progress">
         <h2 className="font-sans text-title-md text-ink">Progress</h2>
         <p className="mt-3 text-body-sm text-ink-3">
           Log a set and its progress starts here — every session, the heaviest weight, and how far
@@ -50,7 +50,7 @@ export function Progress({ lifts, exercises }: { lifts: LiftMap; exercises: Exer
   const recent = [...sessions].reverse().slice(0, 5);
 
   return (
-    <section className="rounded-lg bg-surface shadow-card p-6" aria-label="Progress">
+    <section className="rounded-md bg-surface shadow-card p-6 md:p-7" aria-label="Progress">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-sans text-title-md text-ink">Progress</h2>
         <div className="w-full sm:w-[280px]">

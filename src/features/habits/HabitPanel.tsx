@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { categoryImage, categoryThumb } from '../../assets/backgrounds';
-import { Button } from '../../components/ui/Button';
+import { Button, ConfirmButton } from '../../components/ui/Button';
 import { Field, Segmented, TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
 import { Panel } from '../../components/ui/Panel';
@@ -115,9 +115,9 @@ export function HabitPanel({
       footer={
         <>
           {onDelete ? (
-            <Button variant="ghost" className="mr-auto text-danger" onClick={onDelete}>
+            <ConfirmButton className="mr-auto" onConfirm={onDelete}>
               Delete
-            </Button>
+            </ConfirmButton>
           ) : null}
           <Button variant="ghost" onClick={onClose}>
             Cancel

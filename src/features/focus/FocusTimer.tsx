@@ -147,7 +147,7 @@ export function FocusTimer({ onSettings }: { onSettings: () => void }) {
       <button
         type="button"
         onClick={onSettings}
-        className="pressable mx-auto mt-4 inline-flex items-center gap-1.5 rounded px-2 py-1 font-ui text-meta text-ink-4 hover:text-ink-2"
+        className="pressable mx-auto mt-4 inline-flex items-center gap-1.5 h-8 rounded px-2.5 font-ui text-meta text-ink-3 hover:text-ink hover:bg-action-soft"
       >
         <Icon name="tune" className="text-[15px]" />
         Timer settings

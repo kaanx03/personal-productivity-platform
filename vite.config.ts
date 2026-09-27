@@ -25,6 +25,9 @@ export default defineConfig({
     // Domain logic is pure — no DOM needed.
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // Stylesheets are blanked in tests by default; the palette test reads this one's
+    // variables as text (`index.css?raw`), so it is let through.
+    css: { include: [/styles\/index\.css/] },
     coverage: {
       provider: 'v8',
       include: ['src/domain/**/*.ts'],

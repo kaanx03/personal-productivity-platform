@@ -21,10 +21,10 @@ type Step = {
 
 export const SCALE: readonly Step[] = [
   { band: 0, label: 'Not started', color: '#d9dade', on: '#16171b' },
-  { band: 1, label: 'Barely', color: '#d1544c', on: '#ffffff' },
+  { band: 1, label: 'Barely', color: '#c4473f', on: '#ffffff' },
   { band: 2, label: 'Started', color: '#e3883c', on: '#3d1f05' },
   { band: 3, label: 'Halfway', color: '#e8c249', on: '#3d2f05' },
-  { band: 4, label: 'Almost', color: '#55a45c', on: '#ffffff' },
+  { band: 4, label: 'Almost', color: '#55a45c', on: '#0e2412' },
   { band: 5, label: 'Done', color: '#2c6e4c', on: '#ffffff' },
 ];
 

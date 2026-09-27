@@ -25,7 +25,7 @@ export function History({
   const [open, setOpen] = useState<string | null>(null);
 
   return (
-    <section className="rounded-lg bg-surface shadow-card p-6" aria-label="Workout history">
+    <section className="rounded-md bg-surface shadow-card p-6 md:p-7" aria-label="Workout history">
       <h2 className="font-sans text-title-md text-ink">History</h2>
       {days.length ? (
         <ul className="mt-3">

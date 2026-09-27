@@ -175,7 +175,7 @@ export function Select<T extends string>({
         {icon ? <Icon name={icon} className="text-[17px] text-ink-3" /> : null}
         <span className="min-w-0 flex-1 truncate">{current?.label}</span>
         {current?.group ? (
-          <span className="font-ui text-meta text-ink-4 shrink-0">{current.group}</span>
+          <span className="font-ui text-meta text-ink-3 shrink-0">{current.group}</span>
         ) : null}
         <motion.span
           className="grid place-items-center text-ink-3"

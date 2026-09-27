@@ -72,12 +72,13 @@ src/
 │  ├─ study.ts          # subjects from topics, status cycle
 │  ├─ days.ts           # ratings, word count, pendingDay, rating series and stats
 │  ├─ chart.ts          # smooth path + gridline scale, for the hand-drawn area chart
+│  ├─ contrast.ts       # WCAG luminance and contrast — the palette is tested against it
 │  ├─ format.ts         # num, pct, plural, decimalsForStep
 │  └─ *.test.ts
 ├─ db/                  # (phase 3) migrations, client, repositories
 ├─ store/               # Zustand store (persisted) + seed data
 ├─ lib/                 # motion.ts (springs), timerPref, dailyPref, toast
-└─ styles/              # index.css (system), fonts.css (GT Standard faces)
+└─ styles/              # index.css (system), fonts.css (GT Standard faces), tokens.test.ts
 ```
 
 ## Rules
@@ -130,10 +131,32 @@ src/
     it measures its container and sets the viewBox to the real pixel size, so there is no
     non-uniform scale at all. The weight card and lift progress use it; the focus week is
     the one chart still on the old approach.
-16. **`html` holds `scrollbar-gutter: stable`.** A panel locks `body` overflow, which took
+16. **Every design passes the audit below before it ships.** See _Design checks_.
+17. **`html` holds `scrollbar-gutter: stable`.** A panel locks `body` overflow, which took
     the scrollbar away and let the page widen by 11px — everything slid left on open and
     snapped back on close. Reserving the gutter always means locking scroll changes
     nothing. Do not remove it, and do not "fix" a shift with padding instead.
+
+## Design checks
+
+- **Contrast is tested.** `styles/tokens.test.ts` reads the neutrals from `index.css` and
+  fails if any text token (`ink` … `ink-4`) drops under 4.5:1 on `canvas`, `surface` or
+  `surface-sunken`, in either theme, or if a ramp step's `on` colour does. Change a grey,
+  run `pnpm test`. Text on a photograph is measured by hand (see Photography).
+- **Focus always shows.** The `:focus-visible` halo is `!important`: a shadow utility or an
+  inline box-shadow used to replace it silently. Text fields keep their own hairline.
+- **Targets are at least 24×24px** (WCAG 2.5.8). Icon buttons are `h-8 w-8` or larger.
+- **One `h1` per page**; cards take `title-md`, sections `title-lg`.
+- **Cards are `rounded-md` with `p-6 md:p-7`**; heroes are `rounded-lg`. Grid gaps are
+  `gap-5`, page sections `space-y-section`.
+- **Destructive actions ask once** — `ConfirmButton`: the first press arms it in red, the
+  second does it, and it disarms after four seconds. Removing a single set does not ask.
+- **`Button` and `IconButton` default to `type="button"`.** Inside a form the browser's
+  default is submit, which made Cancel save and a dismissed name create a day.
+
+The page audit itself is a Playwright script run from a scratch directory — Playwright
+is not a project dependency. It walks every text node for contrast, every control for
+size and a name, checks overflow and headings, and tabs through each page for focus.
 
 ## Design system
 
@@ -176,6 +199,8 @@ one does; the range pushes Latin Extended and currency symbols to Open Sans.
   clinical. The hues are a few degrees toward yellow, barely there but consistent, which
   is what the eye reads as warmth. Nothing here is a colour; keep it that way.
 - `canvas` is warm off-white, `surface` is white, `surface-sunken` is the well for inputs.
+- The four inks step down in emphasis but never below AA: `ink-3` (#675f55) and `ink-4`
+  (#736b61) were once 4.4:1 and 2.5:1 and failed wherever they were used.
 - `action` is near-black and is the only thing that says "press this". **Never add an
   accent hue.**
 - `danger` is the single red, for destructive actions only.
@@ -212,7 +237,8 @@ instead of tweening nonsense. Figures that jump by a whole session go through
 
 ### Components
 
-`Button` / `IconButton` (five variants, loading and disabled), `Panel` (the top-right
+`Button` / `IconButton` (five variants, loading and disabled; `type="button"` unless told),
+`ConfirmButton` (two-step destructive action), `Panel` (the top-right
 sheet: focus trap, Escape, animated exit via `AnimatePresence`; `dismissible={false}` for
 a sheet that must be finished, `wide` for writing), `Stepper` (hold to repeat, click to
 type, `onSubmit` fires on Enter — **never a native number spinner**), `Select` (the

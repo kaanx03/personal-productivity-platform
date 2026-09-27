@@ -47,7 +47,10 @@ export function WeightCard() {
   }, [stored]);
 
   return (
-    <section className="rounded-lg bg-surface shadow-card p-6 flex flex-col" aria-label="Weight">
+    <section
+      className="rounded-md bg-surface shadow-card p-6 md:p-7 flex flex-col"
+      aria-label="Weight"
+    >
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-sans text-title-md text-ink">Weight</h2>
         <p className="font-ui text-meta text-ink-3">Last {WINDOW} days</p>

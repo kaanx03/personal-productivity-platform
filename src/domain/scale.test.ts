@@ -30,7 +30,7 @@ describe('scale', () => {
   });
 
   it('runs red at the bottom and deep green at the top', () => {
-    expect(scaleColor(0.1)).toBe('#d1544c');
+    expect(scaleColor(0.1)).toBe('#c4473f');
     expect(scaleColor(1)).toBe('#2c6e4c');
   });
 
