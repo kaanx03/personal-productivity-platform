@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
 import { Button } from '../../components/ui/Button';
@@ -10,6 +10,7 @@ import { num } from '../../domain/format';
 import { kcalOn, mealsOn } from '../../domain/nutrition';
 import { useDailyPref } from '../../lib/dailyPref';
 import { smooth, snappy } from '../../lib/motion';
+import { isReduced, useMotionPref } from '../../lib/motionPref';
 import { useAppStore } from '../../store/useAppStore';
 
 /** One press of the stepper: the granularity a label on a packet is written in. */
@@ -37,6 +38,22 @@ export function NutritionCard() {
 
   const [label, setLabel] = useState('');
   const [kcal, setKcal] = useState(400);
+
+  // The list is newest last and its box never grows, so a new entry lands below the fold
+  // once a few are logged. Follow it down — only on an add; a removal stays where it is.
+  const motionPref = useMotionPref((s) => s.pref);
+  const listRef = useRef<HTMLDivElement>(null);
+  const shown = useRef(entries.length);
+  useEffect(() => {
+    const list = listRef.current;
+    if (list && entries.length > shown.current) {
+      list.scrollTo({
+        top: list.scrollHeight,
+        behavior: isReduced(motionPref) ? 'auto' : 'smooth',
+      });
+    }
+    shown.current = entries.length;
+  }, [entries.length, motionPref]);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -114,48 +131,56 @@ export function NutritionCard() {
       </form>
 
       {/* The day's entries, newest last, in the order they were eaten.
-          The list scrolls inside a fixed height rather than growing the card: a day with
-          nine entries was pushing this card — and the weight card beside it, which the
-          grid stretches to match — down the page. */}
-      <div className="mt-5 flex-1 min-h-[132px] max-h-[220px] overflow-y-auto no-scrollbar -mr-1 pr-1">
-        {entries.length ? (
-          <motion.ul layout className="space-y-px" transition={smooth}>
-            <AnimatePresence mode="popLayout" initial={false}>
-              {entries.map((e) => (
-                <motion.li
-                  key={e.id}
-                  layout
-                  initial={{ opacity: 0, y: -6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, x: 12 }}
-                  transition={smooth}
-                  className="group flex items-center gap-3 py-2 border-b border-hairline last:border-0"
-                >
-                  {/* A name is optional, and a column of "Unnamed" says less than nothing
+          The card is one fixed size whatever is logged. This box used to be a min and a
+          max height, so from the fourth entry the card — and the weight card beside it,
+          which the grid stretches to match — grew a row at a time and then stopped. The
+          list is now absolutely positioned, so its length cannot size anything: the box
+          takes the room the card has, and the entries scroll inside it. The height shows
+          three rows and the top of a fourth, which is the hint that there is more. */}
+      <div className="relative mt-5 flex-1 min-h-[132px]">
+        <div
+          ref={listRef}
+          className="absolute inset-y-0 left-0 -right-1 pr-1 overflow-y-auto no-scrollbar"
+        >
+          {entries.length ? (
+            <motion.ul layout className="space-y-px" transition={smooth}>
+              <AnimatePresence mode="popLayout" initial={false}>
+                {entries.map((e) => (
+                  <motion.li
+                    key={e.id}
+                    layout
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, x: 12 }}
+                    transition={smooth}
+                    className="group flex items-center gap-3 py-2 border-b border-hairline last:border-0"
+                  >
+                    {/* A name is optional, and a column of "Unnamed" says less than nothing
                       — the figure beside it is the whole entry. */}
-                  <span
-                    className={`min-w-0 flex-1 truncate text-body-sm ${
-                      e.label ? 'text-ink' : 'text-ink-4'
-                    }`}
-                  >
-                    {e.label || '—'}
-                  </span>
-                  <span className="figure text-num-sm text-ink-2 shrink-0">{num(e.kcal)}</span>
-                  <button
-                    type="button"
-                    onClick={() => removeMeal(e.id)}
-                    aria-label={`Remove ${e.label || 'entry'}`}
-                    className="pressable grid place-items-center w-6 h-6 shrink-0 rounded text-ink-4 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-action-soft hover:text-ink"
-                  >
-                    <Icon name="close" className="text-[15px]" />
-                  </button>
-                </motion.li>
-              ))}
-            </AnimatePresence>
-          </motion.ul>
-        ) : (
-          <p className="text-meta text-ink-4 py-2">Nothing logged today.</p>
-        )}
+                    <span
+                      className={`min-w-0 flex-1 truncate text-body-sm ${
+                        e.label ? 'text-ink' : 'text-ink-4'
+                      }`}
+                    >
+                      {e.label || '—'}
+                    </span>
+                    <span className="figure text-num-sm text-ink-2 shrink-0">{num(e.kcal)}</span>
+                    <button
+                      type="button"
+                      onClick={() => removeMeal(e.id)}
+                      aria-label={`Remove ${e.label || 'entry'}`}
+                      className="pressable grid place-items-center w-6 h-6 shrink-0 rounded text-ink-4 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-action-soft hover:text-ink"
+                    >
+                      <Icon name="close" className="text-[15px]" />
+                    </button>
+                  </motion.li>
+                ))}
+              </AnimatePresence>
+            </motion.ul>
+          ) : (
+            <p className="text-meta text-ink-4 py-2">Nothing logged today.</p>
+          )}
+        </div>
       </div>
     </section>
   );
