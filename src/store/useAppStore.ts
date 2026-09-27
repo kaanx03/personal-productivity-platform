@@ -2,16 +2,29 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { dkey, today } from '../domain/dates';
 import { isRating } from '../domain/days';
-import { normalizeLift } from '../domain/gym';
+import {
+  addDraftSet,
+  commitDraft,
+  draftFromWorkout,
+  mergeLibrary,
+  newDraft,
+  removeDraftSet,
+  updateDraftSet,
+  withExercises,
+  workoutsFromLifts,
+} from '../domain/gym';
 import { habitValue, isDone, normalizeValue } from '../domain/habits';
 import { cleanName } from '../domain/study';
 import type {
   AppState,
   DayRating,
   Habit,
+  LiftMap,
   Muscle,
-  Program,
   TopicStatus,
+  Workout,
+  WorkoutDraft,
+  WorkoutSet,
 } from '../domain/types';
 import { emptyState, seed } from './seed';
 
@@ -34,6 +47,26 @@ export type HabitDraft = Omit<Habit, 'id' | 'created'>;
 
 const STORAGE_KEY = 'aura.data';
 
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+
+/** Every exercise a list of sets — the workout card maps over both without asking. */
+const hasExercises = (v: Record<string, unknown>): boolean =>
+  Array.isArray(v.exercises) &&
+  v.exercises.every(
+    (e: unknown) => isRecord(e) && typeof e.exerciseId === 'string' && Array.isArray(e.sets),
+  );
+
+const isWorkout = (v: unknown): v is Workout =>
+  isRecord(v) &&
+  typeof v.id === 'string' &&
+  typeof v.date === 'string' &&
+  typeof v.name === 'string' &&
+  hasExercises(v);
+
+const isDraft = (v: unknown): v is WorkoutDraft =>
+  isRecord(v) && typeof v.date === 'string' && typeof v.name === 'string' && hasExercises(v);
+
 /**
  * Whatever came back from storage, made whole.
  *
@@ -48,6 +81,9 @@ export function normalizeState(raw: unknown): AppState {
   const obj = <T>(v: T | undefined, fallback: T): T =>
     v && typeof v === 'object' && !Array.isArray(v) ? v : fallback;
   const arr = <T>(v: T[] | undefined, fallback: T[]): T[] => (Array.isArray(v) ? v : fallback);
+  const programs = arr(s.programs, base.programs);
+  // Before workouts were saved as a whole, sets went straight into `lifts[day]`.
+  const lifts = (raw as { lifts?: LiftMap }).lifts;
   return {
     v: 3,
     sample: Boolean(s.sample),
@@ -59,10 +95,14 @@ export function normalizeState(raw: unknown): AppState {
     burned: obj(s.burned, base.burned),
     topics: arr(s.topics, base.topics),
     activeTopic: typeof s.activeTopic === 'string' ? s.activeTopic : null,
-    // An older save has no exercises at all; it gets the library, not an empty list.
-    exercises: arr(s.exercises, []).length ? s.exercises! : base.exercises,
-    programs: arr(s.programs, base.programs),
-    lifts: obj(s.lifts, base.lifts),
+    // An older save has no exercises at all and gets the library; one with an older
+    // library gets what has been added to it since.
+    exercises: arr(s.exercises, []).length ? mergeLibrary(s.exercises!) : base.exercises,
+    programs,
+    workouts: Array.isArray(s.workouts)
+      ? s.workouts.filter(isWorkout)
+      : workoutsFromLifts(obj(lifts, {}), programs),
+    workoutDraft: isDraft(s.workoutDraft) ? s.workoutDraft : null,
     days: obj(s.days, base.days),
     since:
       typeof s.since === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.since) ? s.since : base.since,
@@ -106,12 +146,26 @@ type Store = {
   /** Returns the new exercise's id, or an existing one with the same name. */
   addExercise: (name: string, muscle: Muscle) => string;
   removeExercise: (id: string) => void;
-  /** Returns the new program's id. */
-  addProgram: (name: string, exerciseIds: string[]) => string;
-  updateProgram: (id: string, patch: Partial<Omit<Program, 'id'>>) => void;
+  /** Deletes a saved plan. Workouts done from it stay. */
   removeProgram: (id: string) => void;
-  addLift: (exerciseId: string, sets: number, reps: number, kg: number, dateKey?: string) => void;
-  removeLift: (id: string, dateKey?: string) => void;
+
+  /** Opens a new workout for today with these exercises and no sets. */
+  startWorkout: (name: string, exerciseIds: string[], programId?: string | null) => void;
+  /** Opens a saved workout in the draft, to be changed and saved again. */
+  editWorkout: (id: string) => void;
+  renameDraft: (name: string) => void;
+  /** The draft's exercises, in order; one that stays keeps its sets. */
+  setDraftExercises: (ids: string[]) => void;
+  addDraftSet: (exerciseId: string, kg: number, reps: number) => void;
+  updateDraftSet: (exerciseId: string, setId: string, patch: Partial<WorkoutSet>) => void;
+  removeDraftSet: (exerciseId: string, setId: string) => void;
+  /**
+   * Saves the draft (see `commitDraft`) and closes it. Returns the workout recorded, or
+   * null when there were no sets to record.
+   */
+  saveDraft: () => Workout | null;
+  discardDraft: () => void;
+  removeWorkout: (id: string) => void;
 
   /** Rates and journals a day. Writing again replaces the entry. */
   closeDay: (dateKey: string, rating: DayRating, text: string) => void;
@@ -325,41 +379,60 @@ export const useAppStore = create<Store>()(
             })),
           })),
 
-        addProgram: (name, exerciseIds) => {
-          const id = uid();
-          patch((d) => ({
-            programs: [...d.programs, { id, name: cleanName(name) || 'Program', exerciseIds }],
-          }));
-          return id;
-        },
-
-        updateProgram: (id, p) =>
-          patch((d) => ({
-            programs: d.programs.map((x) =>
-              x.id === id
-                ? {
-                    ...x,
-                    ...p,
-                    ...(p.name !== undefined ? { name: cleanName(p.name) || x.name } : {}),
-                  }
-                : x,
-            ),
-          })),
-
         removeProgram: (id) => patch((d) => ({ programs: d.programs.filter((p) => p.id !== id) })),
 
-        addLift: (exerciseId, sets, reps, kg, dateKey) => {
-          const k = dateKey ?? todayKey();
-          const line = { id: uid(), exerciseId, ...normalizeLift(sets, reps, kg) };
-          patch((d) => ({ lifts: { ...d.lifts, [k]: [...(d.lifts[k] ?? []), line] } }));
+        startWorkout: (name, exerciseIds, programId = null) =>
+          patch(() => ({ workoutDraft: newDraft(todayKey(), name, exerciseIds, programId) })),
+
+        editWorkout: (id) =>
+          patch((d) => {
+            const w = d.workouts.find((x) => x.id === id);
+            return w ? { workoutDraft: draftFromWorkout(w, uid) } : {};
+          }),
+
+        renameDraft: (name) =>
+          patch((d) => (d.workoutDraft ? { workoutDraft: { ...d.workoutDraft, name } } : {})),
+
+        setDraftExercises: (ids) =>
+          patch((d) =>
+            d.workoutDraft ? { workoutDraft: withExercises(d.workoutDraft, ids) } : {},
+          ),
+
+        addDraftSet: (exerciseId, kg, reps) =>
+          patch((d) =>
+            d.workoutDraft
+              ? { workoutDraft: addDraftSet(d.workoutDraft, exerciseId, { id: uid(), kg, reps }) }
+              : {},
+          ),
+
+        updateDraftSet: (exerciseId, setId, p) =>
+          patch((d) =>
+            d.workoutDraft
+              ? { workoutDraft: updateDraftSet(d.workoutDraft, exerciseId, setId, p) }
+              : {},
+          ),
+
+        removeDraftSet: (exerciseId, setId) =>
+          patch((d) =>
+            d.workoutDraft
+              ? { workoutDraft: removeDraftSet(d.workoutDraft, exerciseId, setId) }
+              : {},
+          ),
+
+        saveDraft: () => {
+          const d = get().data;
+          if (!d.workoutDraft) return null;
+          const out = commitDraft(d.workoutDraft, d.workouts, d.programs, {
+            now: Date.now(),
+            makeId: uid,
+          });
+          patch(() => ({ workouts: out.workouts, programs: out.programs, workoutDraft: null }));
+          return out.workout;
         },
 
-        removeLift: (id, dateKey) => {
-          const k = dateKey ?? todayKey();
-          patch((d) => ({
-            lifts: { ...d.lifts, [k]: (d.lifts[k] ?? []).filter((e) => e.id !== id) },
-          }));
-        },
+        discardDraft: () => patch(() => ({ workoutDraft: null })),
+
+        removeWorkout: (id) => patch((d) => ({ workouts: d.workouts.filter((w) => w.id !== id) })),
 
         closeDay: (dateKey, rating, text) => {
           if (!isRating(rating)) return;

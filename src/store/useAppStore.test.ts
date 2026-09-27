@@ -27,7 +27,8 @@ describe('normalizeState', () => {
     });
     expect(s.logs).toEqual({ '2025-01-01': { a: 1 } });
     expect(s.days).toEqual({});
-    expect(s.lifts).toEqual({});
+    expect(s.workouts).toEqual([]);
+    expect(s.workoutDraft).toBeNull();
     expect(s.activeTopic).toBeNull();
     expect(s.since).toBe('2025-01-01');
   });
@@ -38,6 +39,32 @@ describe('normalizeState', () => {
     expect(s.days).toEqual({});
     expect(s.since).toBe(k());
     expect(s.activeTopic).toBeNull();
+  });
+
+  it('turns an older save’s logged sets into saved workouts', () => {
+    const s = normalizeState({
+      programs: [{ id: 'p', name: 'Push', exerciseIds: ['bench-press'] }],
+      lifts: {
+        '2025-09-01': [{ id: 'a', exerciseId: 'bench-press', sets: 3, reps: 8, kg: 80 }],
+      },
+    });
+    expect(s.workouts).toHaveLength(1);
+    expect(s.workouts[0]).toMatchObject({ date: '2025-09-01', name: 'Push' });
+    expect(s.workouts[0].exercises[0].sets).toHaveLength(3);
+  });
+
+  it('gives an older exercise list what the library has added since', () => {
+    const s = normalizeState({ exercises: [{ id: 'mine', name: 'Sled push', muscle: 'legs' }] });
+    expect(s.exercises).toHaveLength(EXERCISE_LIBRARY.length + 1);
+  });
+
+  it('drops workouts and a draft of the wrong shape', () => {
+    const s = normalizeState({
+      workouts: [{ id: 'w', date: '2025-09-01', name: 'A', exercises: 'no' }, 5],
+      workoutDraft: { name: 'x' },
+    });
+    expect(s.workouts).toEqual([]);
+    expect(s.workoutDraft).toBeNull();
   });
 });
 
@@ -69,10 +96,46 @@ describe('focus and topics', () => {
   });
 });
 
-describe('lifts', () => {
-  it('normalizes a line before storing it', () => {
-    useAppStore.getState().addLift('bench-press', 3.4, 8, 81.1);
-    expect(useAppStore.getState().data.lifts[k()][0]).toMatchObject({ sets: 3, reps: 8, kg: 81 });
+describe('workouts', () => {
+  const data = () => useAppStore.getState().data;
+
+  it('enters a workout as a draft and records it only when saved', () => {
+    const st = useAppStore.getState();
+    st.startWorkout('Upper', ['bench-press', 'barbell-row']);
+    st.addDraftSet('bench-press', 81.1, 8);
+    expect(data().workouts).toEqual([]);
+    expect(data().workoutDraft?.exercises[0].sets[0]).toMatchObject({ kg: 81, reps: 8 });
+
+    const saved = st.saveDraft();
+    expect(saved).toMatchObject({ date: k(), name: 'Upper' });
+    expect(data().workouts).toHaveLength(1);
+    expect(data().workoutDraft).toBeNull();
+    // The list is kept as a plan, skipped exercise included.
+    expect(data().programs).toEqual([
+      expect.objectContaining({ name: 'Upper', exerciseIds: ['bench-press', 'barbell-row'] }),
+    ]);
+  });
+
+  it('edits a saved workout and discards an edit without touching it', () => {
+    const st = useAppStore.getState();
+    st.startWorkout('Legs', ['squat']);
+    st.addDraftSet('squat', 100, 5);
+    const id = st.saveDraft()!.id;
+
+    st.editWorkout(id);
+    const setId = data().workoutDraft!.exercises[0].sets[0].id;
+    st.updateDraftSet('squat', setId, { kg: 105 });
+    st.discardDraft();
+    expect(data().workouts[0].exercises[0].sets[0].kg).toBe(100);
+
+    st.editWorkout(id);
+    st.updateDraftSet('squat', data().workoutDraft!.exercises[0].sets[0].id, { kg: 105 });
+    st.saveDraft();
+    expect(data().workouts).toHaveLength(1);
+    expect(data().workouts[0].exercises[0].sets[0].kg).toBe(105);
+
+    st.removeWorkout(id);
+    expect(data().workouts).toEqual([]);
   });
 
   it('finds an existing exercise by name instead of adding a duplicate', () => {

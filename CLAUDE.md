@@ -2,14 +2,14 @@
 
 ## Scope
 
-| Page / panel               | Does                                                                          |
-| -------------------------- | ----------------------------------------------------------------------------- |
-| **Study**                  | The focus timer, its week, and subjects → topics that collect focus time.     |
-| **Gym**                    | Night theme. The program (days as tabs, set tables), history, progress, body. |
-| **Mood**                   | Day ratings over 30/90 days and every journal entry.                          |
-| _New / edit habit_ (panel) | Slides in from the top right.                                                 |
-| _Journal_ (panel)          | Rating + ~200 words. Yesterday's, if left open, cannot be dismissed.          |
-| _Add exercise_ (panel)     | Search + muscle filter; tick to add to the day; create your own inline.       |
+| Page / panel               | Does                                                                         |
+| -------------------------- | ---------------------------------------------------------------------------- |
+| **Study**                  | The focus timer, its week, and subjects → topics that collect focus time.    |
+| **Gym**                    | Night theme. Today's workout (entered, then saved), progress, body.          |
+| **Mood**                   | Day ratings over 30/90 days and every journal entry.                         |
+| _New / edit habit_ (panel) | Slides in from the top right.                                                |
+| _Journal_ (panel)          | Rating + ~200 words. Yesterday's, if left open, cannot be dismissed.         |
+| _Add exercise_ (panel)     | Search + muscle filter; tick to add to the day; create your own inline.      |
 
 **Still removed — do not reintroduce:** quitting (quits, cravings, relapses, seals,
 currency), the Progress/calendar screen, the sidebar, and the separate Habits management
@@ -55,7 +55,7 @@ src/
 ├─ features/
 │  ├─ habits/           # TodayPage, DayHeader, HabitsView (the wall), HabitCard, HabitPanel
 │  ├─ focus/            # StudyPage = FocusTimer + FocusWeek + Topics; useFocusTimer
-│  ├─ gym/              # GymPage, Workout (program days + set tables), ExercisePicker, History, Progress
+│  ├─ gym/              # GymPage, Workout (today + chooser), WorkoutEditor (the draft), ExercisePicker, Progress
 │  ├─ nutrition/        # NutritionCard (eaten/burned) + WeightCard — shown on Gym
 │  ├─ mood/             # MoodPage, CloseDayCard, JournalPanel, RatingPicker
 │  └─ settings/         # SettingsPanel
@@ -68,7 +68,7 @@ src/
 │  ├─ pomodoro.ts       # phases, clock, nextPhase, settings clamping
 │  ├─ focus.ts          # the focus week: weekStart, focusWeek, totals
 │  ├─ nutrition.ts      # meal and burn totals, net, weight series and bounds
-│  ├─ gym.ts            # library, templates, e1RM, sessions, sets, previous, history, rotation
+│  ├─ gym.ts            # library, workouts → lifts, the draft and commitDraft, plans, e1RM, sessions
 │  ├─ study.ts          # subjects from topics, status cycle
 │  ├─ days.ts           # ratings, word count, pendingDay, rating series and stats
 │  ├─ chart.ts          # smooth path + gridline scale, for the hand-drawn area chart
@@ -222,10 +222,24 @@ springs and nothing improvises outside them:
 Springs, not durations: an interrupted spring settles from wherever it is, which is most
 of why an interface feels soft rather than mechanical.
 
+**Hover changes colour, never position.** Buttons, icon buttons, tiles and the header mark
+used to rise or grow under the pointer (`whileHover={{ y: -1 }}` and friends); with every
+control on a screen shifting as the mouse crossed it, the owner found it restless and had
+it removed everywhere. Do not bring back `whileHover` or a hover `translate`/`scale`. A
+press may still give (`whileTap`, `.pressable:active`).
+
 **Layout animation is the point.** The card grid uses `layout` plus
 `<AnimatePresence mode="popLayout">`, so adding a habit pushes its neighbours aside and
 deleting one lets the gap close. Without that, every list change teleports — which is
 exactly what made this app feel like Windows 2000 before.
+
+**But never a full `layout` on a block whose height changes.** A full layout animation
+animates size by scaling, and children that are not themselves `layout` are stretched
+with it: logging a set made the exercise block spring open with a gap under its header,
+and removing set 1 re-stretched the whole list. The workout editor's blocks use
+`layout="position"` with `layoutDependency` set to the exercise order, so only a move, an
+add or a removal slides them. Inside, a new set row appears at once (opacity only) and a
+removed one folds its own `height` to 0; rows key on their own id, so the rest stay put.
 
 **Charts redraw, they do not re-cut.** A finished pomodoro or a new weigh-in moves a curve,
 and swapping the shape between two frames reads as a glitch. Both charts animate their `d`
@@ -286,6 +300,11 @@ middleware — part of zustand, not a new dependency — until phase 3 moves it 
 history for anything it predates rather than crashing. A fresh install starts empty (no
 sample data; `?sample` in development loads `seed()` for screenshots).
 
+`lifts` is **no longer stored**. It was `lifts[dateKey] = [{ exerciseId, sets, reps, kg }]`,
+written set by set; `normalizeState` turns an old save's `lifts` into one saved workout per
+day (`workoutsFromLifts`). The `LiftMap` shape lives on as a view — `liftsOf(workouts)` —
+because progress, the week and the hero all read it.
+
 Backup is not in the UI any more (the owner removed it); the backup shape would be
 `AppState` itself.
 
@@ -306,23 +325,42 @@ it on start and **cannot be dismissed** (`pendingDay`) — only yesterday, and n
 before `since`. The text being typed is kept as a draft in `localStorage` per day until
 saved.
 
-**Gym.** Kept deliberately simple: no session to start or finish, no rest timer — whatever
-is logged today is today's workout. The main card **is the program**: its days (a
-`Program` in the data is one day — "Upper", "Lower") are tabs, the chosen day's name is
-the heading and can be renamed in place, "Add day" names a new one, and an empty program
-offers one-press templates (`PROGRAM_TEMPLATES`: Upper / Lower, Push / Pull / Legs, Full
-body). The page opens on the day today's sets belong to, else the next day in rotation
-after the last one trained (`nextProgram`). Exercises are added with a large dashed
-"+ Add exercise" button — never a dropdown; the first version used one, it read as a text
-field and nobody found it — which opens a search + muscle-filter picker, the pattern Hevy
-and Strong use. Each exercise is a set table — set, _previous_ (the same set in
-the last session before today, `previousSession`), kg, reps — and the next set is already
-filled in from the one just logged. **One set is one line** (`sets: 1`); an older `3 × 8`
-line still reads back as three rows through `expandSets`. History names a day by the
-program it shares most exercises with (`matchProgram`). Progress leads with the heaviest
-weight per session and shows the Epley estimated 1RM beside it; changes are
-first-to-latest. A single session or a single weigh-in is drawn as a point with its value,
-never an empty box. Your own exercises are created from the picker and join the library.
+**Gym.** A workout is **entered, then saved** — the owner reversed the earlier "no session,
+whatever is logged today is today's workout" design (September 2026) because every set
+stayed editable forever. Still no rest timer. The page is three full-width parts: today's
+workout card, Progress, then weight and calories. The History list was removed at the
+owner's request.
+
+- **Add workout** asks _which workout_: saved plans (`programs`; the next in rotation is
+  marked "Up next", `nextProgram`), templates not yet saved (`WORKOUT_TEMPLATES`: Upper,
+  Lower, Push, Pull, Legs, Full body), or a typed name — the name of a plan or template
+  opens that one. It opens a **draft** with the plan's exercises listed and **no sets**.
+- The **draft** (`workoutDraft`) is persisted with the data, so a set typed at the gym
+  survives a page change or a closed window. Nothing in it counts toward progress until
+  it is saved; the hero's today figures do include it, so they move as sets are logged.
+  Each exercise is a set table — set, kg, reps; the _previous_ column was removed at the
+  owner's request — with the next set filled in from the one just logged (else the last
+  saved set of that exercise). Logged figures are plain text that can be clicked to
+  correct. Blocks sit two to a row from `xl`.
+- **Save** (`commitDraft`) records only exercises with sets, and — for a new workout —
+  saves the whole list, skipped lifts included, as the plan of that name (found by name,
+  then by the plan it started from, else created). Editing a saved workout never touches
+  the plan. A new workout with no sets saves the plan and logs nothing; an edit left with
+  no sets deletes the workout.
+- A saved workout is shown **read-only** (every exercise and set), with Edit (reopens it as
+  a draft) and Delete. Only today's are shown.
+
+Exercises are added with a large dashed "+ Add exercise" button — never a dropdown; the
+first version used one, it read as a text field and nobody found it — which opens a
+search + muscle-filter picker, the pattern Hevy and Strong use. The library has at least
+twenty exercises per muscle — barbell, dumbbell, cable and machine — and a test holds it
+there. Your own exercises are created from the picker and join the library.
+
+**Progress** spans the page: every lift trained is listed on the left (heaviest now and
+the change since the first session); the chosen one is charted large on the right with the
+heaviest weight per session, the best ever, the Epley estimated 1RM, and recent sessions.
+Changes are first-to-latest. A single session or a single weigh-in is drawn as a point
+with its value, never an empty box.
 
 **Study.** One topic can be _on_; `logFocus` credits its minutes to the day and to that
 topic. Marking a topic done stops the crediting.

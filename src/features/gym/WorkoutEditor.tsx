@@ -1,0 +1,472 @@
+import { forwardRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Button, ConfirmButton, IconButton } from '../../components/ui/Button';
+import { TextInput } from '../../components/ui/Field';
+import { Icon } from '../../components/ui/Icon';
+import { Stepper } from '../../components/ui/Stepper';
+import { dkey, longDate, pkey, today as todayFn } from '../../domain/dates';
+import { num, plural } from '../../domain/format';
+import {
+  LIFT_LIMITS,
+  MUSCLE_LABEL,
+  lastEntry,
+  moveItem,
+  workoutSets,
+  workoutVolume,
+} from '../../domain/gym';
+import type { DraftSet, Exercise, LiftMap, WorkoutDraft } from '../../domain/types';
+import { smooth, snappy } from '../../lib/motion';
+import { toast } from '../../lib/toast';
+import { useAppStore } from '../../store/useAppStore';
+import { ExercisePicker } from './ExercisePicker';
+
+/** Plates go to the quarter kilo, so two decimals — `num` would show 50.25 as 50.3. */
+const kgFigure = (v: number): string => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
+
+/**
+ * A workout being entered, or a saved one being changed.
+ *
+ * The draft lives in the store, so it survives a change of page or a closed window, and
+ * nothing in it counts until Save. Each exercise is a set table: the sets logged so far,
+ * whose figures can be clicked to correct, and the next set below them, filled in from the
+ * one before. Save records only the exercises with sets; for a new workout the whole list
+ * becomes the saved plan of that name, so the next one loads it.
+ */
+export function WorkoutEditor({
+  draft,
+  exercises,
+  lifts,
+}: {
+  draft: WorkoutDraft;
+  exercises: Exercise[];
+  /** Saved sets, by day — where the next set of an exercise starts from. */
+  lifts: LiftMap;
+}) {
+  const renameDraft = useAppStore((s) => s.renameDraft);
+  const setDraftExercises = useAppStore((s) => s.setDraftExercises);
+  const saveDraft = useAppStore((s) => s.saveDraft);
+  const discardDraft = useAppStore((s) => s.discardDraft);
+  // A new workout with nothing in it goes straight to choosing what is in it.
+  const [picking, setPicking] = useState(draft.exercises.length === 0);
+  const [renaming, setRenaming] = useState(false);
+
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  const listed = draft.exercises.filter((e) => byId.has(e.exerciseId));
+  const ids = listed.map((e) => e.exerciseId);
+  const sets = workoutSets(draft);
+  const editing = draft.workoutId !== null;
+  const name = draft.name.trim() || 'Workout';
+  const when = draft.date === dkey(todayFn()) ? 'Today' : longDate(pkey(draft.date));
+  // Blocks only animate their position when the list itself changes — a move, an add, a
+  // removal. A set logged or removed changes their height, and that must not set every
+  // block below sliding (it read as the whole list stretching like a spring).
+  const order = ids.join(',');
+
+  function save() {
+    const saved = saveDraft();
+    if (saved) toast.done(editing ? `${saved.name} updated.` : `${saved.name} saved.`);
+    else if (editing) toast(`${name} deleted — no sets were left in it.`, 'neutral', 'delete');
+    else toast(`${name} saved as a plan. No sets yet, so no workout was logged.`);
+  }
+
+  const saveButton = (
+    <Button variant="primary" icon="check" onClick={save} disabled={!ids.length}>
+      {editing ? 'Save changes' : 'Save workout'}
+    </Button>
+  );
+
+  return (
+    <section
+      className="rounded-md bg-surface shadow-card"
+      aria-label={editing ? 'Edit workout' : 'New workout'}
+    >
+      <div className="px-6 md:px-7 pt-6 pb-5 flex flex-wrap items-start justify-between gap-4 border-b border-hairline">
+        <div className="min-w-0">
+          <p className="font-ui text-label uppercase text-ink-3">
+            {editing ? 'Editing' : 'New workout'} · {when}
+          </p>
+          {renaming ? (
+            <RenameForm
+              name={draft.name}
+              onDone={(next) => {
+                if (next) renameDraft(next);
+                setRenaming(false);
+              }}
+            />
+          ) : (
+            <div className="mt-1 flex items-center gap-1.5 min-w-0">
+              <h2 className="font-display text-display-sm text-ink truncate">{name}</h2>
+              <IconButton
+                icon="edit"
+                label="Rename workout"
+                size="sm"
+                onClick={() => setRenaming(true)}
+              />
+            </div>
+          )}
+          <p className="text-meta text-ink-3 mt-1">
+            {plural(ids.length, 'exercise')} · {plural(sets, 'set')}
+            {sets ? ` · ${num(workoutVolume(draft))} kg` : ''}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {editing || !sets ? (
+            <Button variant="ghost" onClick={discardDraft}>
+              Cancel
+            </Button>
+          ) : (
+            <ConfirmButton confirm="Yes, discard" onConfirm={discardDraft}>
+              Discard
+            </ConfirmButton>
+          )}
+          {saveButton}
+        </div>
+      </div>
+
+      <div className="px-3 md:px-4 pt-4 grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
+        <AnimatePresence initial={false} mode="popLayout">
+          {listed.map((e, i) => (
+            <ExerciseBlock
+              key={e.exerciseId}
+              exercise={byId.get(e.exerciseId)!}
+              sets={e.sets}
+              seed={lastEntry(lifts, e.exerciseId)}
+              order={order}
+              onUp={i > 0 ? () => setDraftExercises(moveItem(ids, i, -1)) : undefined}
+              onDown={i < ids.length - 1 ? () => setDraftExercises(moveItem(ids, i, 1)) : undefined}
+              onRemove={() => setDraftExercises(ids.filter((x) => x !== e.exerciseId))}
+            />
+          ))}
+        </AnimatePresence>
+      </div>
+
+      {/* The one way in, and it looks like a button: it used to be a dropdown that read as
+          a text field, and nobody found it. */}
+      <div className="px-3 md:px-4 pt-3 pb-4">
+        <button
+          type="button"
+          onClick={() => setPicking(true)}
+          className="pressable w-full h-14 flex items-center justify-center gap-2 rounded-md border border-dashed border-hairline-strong font-ui text-button text-ink-2 hover:text-ink hover:bg-surface-hover"
+        >
+          <Icon name="add" className="text-[20px]" />
+          Add exercise
+        </button>
+      </div>
+
+      <div className="px-6 md:px-7 py-4 border-t border-hairline flex flex-wrap items-center justify-end gap-3">
+        {editing ? null : (
+          <p className="mr-auto text-meta text-ink-3">
+            Saving keeps this exercise list as {name} for next time.
+          </p>
+        )}
+        {saveButton}
+      </div>
+
+      <AnimatePresence>
+        {picking ? (
+          <ExercisePicker
+            key="picker"
+            workoutName={name}
+            selected={ids}
+            onToggle={(id) =>
+              setDraftExercises(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])
+            }
+            onClose={() => setPicking(false)}
+          />
+        ) : null}
+      </AnimatePresence>
+    </section>
+  );
+}
+
+function RenameForm({ name, onDone }: { name: string; onDone: (name: string) => void }) {
+  const [value, setValue] = useState(name);
+  return (
+    <form
+      className="mt-2 flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onDone(value.trim());
+      }}
+    >
+      <TextInput
+        autoFocus
+        value={value}
+        maxLength={32}
+        aria-label="Workout name"
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            onDone('');
+          }
+        }}
+        className="w-[260px]"
+      />
+      <Button type="submit" size="sm" variant="primary" disabled={!value.trim()}>
+        Rename
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => onDone('')}>
+        Cancel
+      </Button>
+    </form>
+  );
+}
+
+type BlockProps = {
+  exercise: Exercise;
+  sets: DraftSet[];
+  /** The last saved set of this exercise, to start the first one from. */
+  seed?: { kg: number; reps: number };
+  /** The list's order; the block animates its position only when this changes. */
+  order: string;
+  onUp?: () => void;
+  onDown?: () => void;
+  onRemove: () => void;
+};
+
+/** Set · Kg · Reps · the action. Kg and reps share the width; the controls stay compact. */
+const COLS = 'grid grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_112px] items-center gap-x-3';
+
+/**
+ * One exercise: its sets so far and the next set, ready to go.
+ * Forwards its ref: the list animates it with `AnimatePresence mode="popLayout"`.
+ */
+const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBlock(
+  { exercise, sets, seed, order, onUp, onDown, onRemove },
+  ref,
+) {
+  const addDraftSet = useAppStore((s) => s.addDraftSet);
+  const updateDraftSet = useAppStore((s) => s.updateDraftSet);
+  const removeDraftSet = useAppStore((s) => s.removeDraftSet);
+
+  const start = sets[sets.length - 1] ?? seed;
+  const [kg, setKg] = useState(start?.kg ?? 20);
+  const [reps, setReps] = useState(start?.reps ?? 8);
+
+  function log(next = { kg, reps }) {
+    addDraftSet(exercise.id, next.kg, next.reps);
+  }
+
+  return (
+    <motion.div
+      ref={ref}
+      // `position`, never a full layout animation: that one animates size by scaling, and
+      // the rows inside were stretched with it — the gap under the header in the old card.
+      layout="position"
+      layoutDependency={order}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={smooth}
+      className="rounded-md bg-surface-sunken/60 px-3 md:px-4 py-4 min-w-0"
+    >
+      <div className="flex items-start justify-between gap-3 px-1">
+        <div className="min-w-0">
+          <h3 className="font-sans text-title-md text-ink truncate">{exercise.name}</h3>
+          <p className="text-meta text-ink-3 mt-0.5">
+            {MUSCLE_LABEL[exercise.muscle]}
+            {sets.length ? ` · ${plural(sets.length, 'set')}` : ''}
+          </p>
+        </div>
+        <div className="flex items-center gap-0.5 shrink-0">
+          <IconButton
+            icon="arrow_upward"
+            label="Move up"
+            size="sm"
+            disabled={!onUp}
+            onClick={onUp}
+          />
+          <IconButton
+            icon="arrow_downward"
+            label="Move down"
+            size="sm"
+            disabled={!onDown}
+            onClick={onDown}
+          />
+          {sets.length ? (
+            <ConfirmButton
+              icon="close"
+              label={`Remove ${exercise.name} and its sets`}
+              confirm="Remove"
+              size="sm"
+              onConfirm={onRemove}
+            />
+          ) : (
+            <IconButton
+              icon="close"
+              label={`Remove ${exercise.name}`}
+              size="sm"
+              onClick={onRemove}
+            />
+          )}
+        </div>
+      </div>
+
+      <div className="mt-3 overflow-x-auto no-scrollbar">
+        <div className="min-w-[440px]">
+          <div className={`${COLS} px-1 pb-1.5 font-ui text-label uppercase text-ink-4`}>
+            <span>Set</span>
+            <span className="text-center">Kg</span>
+            <span className="text-center">Reps</span>
+            <span />
+          </div>
+
+          {/* A logged set appears in place — the table grows at once rather than easing
+            open. A removed one folds away, and the rows under it close up behind it. Each
+            row keys on its own id, so removing set 1 leaves the rest where they are
+            instead of re-mounting every row after it. */}
+          <AnimatePresence initial={false}>
+            {sets.map((s, i) => (
+              <motion.div
+                key={s.id}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ opacity: snappy, height: smooth }}
+                className="overflow-hidden"
+              >
+                <div className={`${COLS} h-11 px-1 border-b border-hairline`}>
+                  <span className="grid place-items-center w-7 h-7 rounded-full bg-action text-on-action figure text-num-sm">
+                    {i + 1}
+                  </span>
+                  <span className="flex justify-center">
+                    <InlineNumber
+                      label={`Set ${i + 1} weight`}
+                      value={s.kg}
+                      display={s.kg > 0 ? kgFigure(s.kg) : 'BW'}
+                      unit="kg"
+                      onCommit={(v) => updateDraftSet(exercise.id, s.id, { kg: v })}
+                    />
+                  </span>
+                  <span className="flex justify-center">
+                    <InlineNumber
+                      label={`Set ${i + 1} reps`}
+                      value={s.reps}
+                      display={String(s.reps)}
+                      onCommit={(v) => updateDraftSet(exercise.id, s.id, { reps: v })}
+                    />
+                  </span>
+                  <span className="flex justify-end">
+                    <IconButton
+                      icon="close"
+                      label={`Remove set ${i + 1}`}
+                      size="sm"
+                      onClick={() => removeDraftSet(exercise.id, s.id)}
+                    />
+                  </span>
+                </div>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+
+          {/* The next set: filled in, one press to log. Enter in either field logs it too. */}
+          <div className={`${COLS} pt-2.5 px-1`}>
+            <span className="grid place-items-center w-7 h-7 rounded-full border border-hairline-strong text-ink-3 figure text-num-sm">
+              {sets.length + 1}
+            </span>
+            <div className="w-full max-w-[200px] mx-auto">
+              <Stepper
+                label={`${exercise.name} weight`}
+                value={kg}
+                step={2.5}
+                min={LIFT_LIMITS.kg.min}
+                max={LIFT_LIMITS.kg.max}
+                format={kgFigure}
+                editUnit="kg"
+                onChange={setKg}
+                onSubmit={(v) => log({ kg: v, reps })}
+              />
+            </div>
+            <div className="w-full max-w-[200px] mx-auto">
+              <Stepper
+                label={`${exercise.name} reps`}
+                value={reps}
+                step={1}
+                min={LIFT_LIMITS.reps.min}
+                max={LIFT_LIMITS.reps.max}
+                onChange={setReps}
+                onSubmit={(v) => log({ kg, reps: v })}
+              />
+            </div>
+            <Button variant="primary" icon="check" onClick={() => log()}>
+              Log set
+            </Button>
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+});
+
+/**
+ * A logged figure that can be corrected: click it and type, Enter or clicking away keeps
+ * the number, Escape leaves it as it was. At rest it is plain text, not a control — a set
+ * that has been done should read as done.
+ */
+function InlineNumber({
+  label,
+  value,
+  display,
+  unit,
+  onCommit,
+}: {
+  label: string;
+  value: number;
+  display: string;
+  unit?: string;
+  onCommit: (value: number) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+
+  function commit() {
+    const parsed = Number(text.replace(',', '.'));
+    if (text.trim() !== '' && Number.isFinite(parsed) && parsed !== value) onCommit(parsed);
+    setEditing(false);
+  }
+
+  if (editing) {
+    return (
+      <span className="flex items-center gap-1.5">
+        <input
+          autoFocus
+          type="number"
+          inputMode="decimal"
+          value={text}
+          aria-label={label}
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commit();
+            }
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              setEditing(false);
+            }
+          }}
+          className="figure w-20 h-8 text-center text-num-md rounded border-0 px-1 bg-surface text-ink"
+        />
+        {unit ? <span className="font-ui text-meta text-ink-4">{unit}</span> : null}
+      </span>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      title={`Change ${label.toLowerCase()}`}
+      aria-label={`${label}, ${display}${unit && value > 0 ? ` ${unit}` : ''}. Change`}
+      onClick={() => {
+        setText(String(value));
+        setEditing(true);
+      }}
+      className="pressable h-8 min-w-[48px] px-2 rounded figure text-num-md text-ink hover:bg-surface-sunken-hover"
+    >
+      {display}
+    </button>
+  );
+}

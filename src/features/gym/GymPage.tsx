@@ -1,46 +1,64 @@
-import { memo, useState } from 'react';
+import { memo, useMemo } from 'react';
 import { categoryImage } from '../../assets/backgrounds';
 import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
 import { dkey, longDate, today as todayFn } from '../../domain/dates';
 import { num, plural } from '../../domain/format';
-import { liftsOn, nextProgram, setsOf, trainingWeek, volumeOf, weekVolume } from '../../domain/gym';
+import {
+  liftsOf,
+  liftsOn,
+  setsOf,
+  trainingWeek,
+  volumeOf,
+  weekVolume,
+  workoutsOn,
+} from '../../domain/gym';
 import { latestWeight, weightSeries } from '../../domain/nutrition';
+import type { Workout } from '../../domain/types';
 import { useAppStore } from '../../store/useAppStore';
 import { NutritionCard } from '../nutrition/NutritionCard';
 import { WeightCard } from '../nutrition/WeightCard';
-import { History } from './History';
 import { Progress } from './Progress';
-import { Workout } from './Workout';
+import { WorkoutCard } from './Workout';
 
 const D1 = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 /**
  * The Gym, on the night theme.
  *
- * Built around one card — the program, with today's sets logged into it — and everything
- * else beside it rather than in front of it: the history of past sessions, the progress it
- * adds up to, and the body numbers. Plain type throughout; the page is dark, not loud.
+ * Top to bottom, each across the full width: today's workout — entered, then saved — and
+ * the progress the saved ones add up to, then the body numbers. Plain type throughout;
+ * the page is dark, not loud.
  *
  * Still the same system underneath: every neutral is inverted by `data-theme="night"`,
  * set by App while this page is open. And still no hue — progress on a lift is a signed
  * number, not a green one.
  */
 function GymPageInner() {
-  const lifts = useAppStore((s) => s.data.lifts);
+  const workouts = useAppStore((s) => s.data.workouts);
+  const draft = useAppStore((s) => s.data.workoutDraft);
   const programs = useAppStore((s) => s.data.programs);
   const exercises = useAppStore((s) => s.data.exercises);
   const weights = useAppStore((s) => s.data.weights);
 
   const t = todayFn();
   const key = dkey(t);
-  const today = liftsOn(lifts, key);
+  // Progress reads saved workouts only. The hero also counts the one being entered, so
+  // its figures move as sets are logged — an open edit stands in for the workout it edits.
+  const lifts = useMemo(() => liftsOf(workouts), [workouts]);
+  const live = useMemo(() => {
+    if (!draft) return lifts;
+    const open: Workout = { ...draft, id: 'draft', savedAt: Number.MAX_SAFE_INTEGER };
+    return liftsOf([...workouts.filter((w) => w.id !== draft.workoutId), open]);
+  }, [lifts, workouts, draft]);
+  const today = liftsOn(live, key);
+  const title =
+    draft && draft.date === key
+      ? draft.name.trim() || 'Workout'
+      : workoutsOn(workouts, key)
+          .map((w) => w.name)
+          .join(' + ') || 'Workout';
 
-  // Open on the day today's sets belong to, else the next one in the rotation.
-  const [chosen, setChosen] = useState<string | null>(null);
-  const program = programs.find((p) => p.id === chosen) ?? nextProgram(programs, lifts, key);
-  const programId = program?.id ?? null;
-
-  const week = trainingWeek(lifts, t);
+  const week = trainingWeek(live, t);
   const trained = week.filter((d) => d.trained).length;
   const weight = latestWeight(weightSeries(weights, t, 60));
   const hero = categoryImage('strength');
@@ -70,15 +88,7 @@ function GymPageInner() {
         />
 
         <p className="font-ui text-label uppercase text-white/70">Gym · {longDate(t)}</p>
-        <h1 className="mt-2 font-display text-display text-white">
-          {today.length
-            ? program
-              ? `${program.name} day`
-              : 'Training day'
-            : program
-              ? `${program.name} day`
-              : 'Workout'}
-        </h1>
+        <h1 className="mt-2 font-display text-display text-white">{title}</h1>
 
         <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-5">
           <HeroStat label="Today">
@@ -87,7 +97,7 @@ function GymPageInner() {
           <HeroStat label="Lifted today">
             <AnimatedNumber value={volumeOf(today)} step={10} format={(v) => `${num(v)} kg`} />
           </HeroStat>
-          <HeroStat label="This week">{`${num(weekVolume(lifts, t))} kg`}</HeroStat>
+          <HeroStat label="This week">{`${num(weekVolume(live, t))} kg`}</HeroStat>
           <div className="min-w-0">
             <p className="font-ui text-label uppercase text-white/70">
               Trained {trained} of 7 days
@@ -113,15 +123,7 @@ function GymPageInner() {
         ) : null}
       </section>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_380px] gap-5 items-start">
-        <Workout
-          programs={programs}
-          exercises={exercises}
-          programId={programId}
-          onProgram={setChosen}
-        />
-        <History lifts={lifts} programs={programs} exercises={exercises} />
-      </div>
+      <WorkoutCard workouts={workouts} programs={programs} exercises={exercises} lifts={lifts} />
 
       <Progress lifts={lifts} exercises={exercises} />
 

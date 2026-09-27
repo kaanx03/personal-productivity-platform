@@ -32,8 +32,7 @@ export function RatingPicker({
             aria-checked={on}
             aria-label={`${r}, ${RATING_LABEL[r]}`}
             onClick={() => onChange(r)}
-            whileHover={{ y: -2 }}
-            whileTap={{ scale: 0.95, y: 0 }}
+            whileTap={{ scale: 0.95 }}
             transition={snappy}
             className={`${box} rounded-md flex flex-col items-center justify-center gap-0.5 transition-colors duration-2 ease-out`}
             style={

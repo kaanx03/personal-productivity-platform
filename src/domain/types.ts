@@ -107,12 +107,52 @@ export type Muscle = (typeof MUSCLES)[number];
 
 export type Exercise = { id: string; name: string; muscle: Muscle };
 
-/** A named routine — "Push", "Legs" — and the exercises in it, in order. */
+/**
+ * A saved workout plan — "Upper", "Legs" — and its exercises, in order. Starting a workout
+ * with this name loads the list; saving a new one under this name updates it.
+ */
 export type Program = { id: string; name: string; exerciseIds: string[] };
 
+/** One set: weight and reps. Zero kilograms is a bodyweight set. */
+export type WorkoutSet = { kg: number; reps: number };
+
+/** An exercise in a workout, with its sets in the order they were done. */
+export type WorkoutExercise = { exerciseId: string; sets: WorkoutSet[] };
+
 /**
- * One line of a workout: `sets × reps @ kg`. Several lines for one exercise on one day are
- * fine — a heavy top set and lighter back-off sets are two lines.
+ * A saved workout: its title, the day it was done, and every set in it. Only saved
+ * workouts count — the week, the stats and progress are all read from these.
+ */
+export type Workout = {
+  id: string;
+  /** `YYYY-MM-DD`. */
+  date: string;
+  name: string;
+  exercises: WorkoutExercise[];
+  savedAt: number;
+};
+
+/** A set in the draft carries an id, so removing one leaves the others where they are. */
+export type DraftSet = WorkoutSet & { id: string };
+
+/**
+ * The workout being entered, or a saved one being edited. Persisted with everything else:
+ * a set typed in at the gym must survive a change of page or a closed window. Nothing in
+ * it counts until it is saved.
+ */
+export type WorkoutDraft = {
+  /** The saved workout this edits; null for a new one. */
+  workoutId: string | null;
+  /** The plan it was started from, which takes its exercise list on save. */
+  programId: string | null;
+  date: string;
+  name: string;
+  exercises: { exerciseId: string; sets: DraftSet[] }[];
+};
+
+/**
+ * One set as a line: `sets × reps @ kg`. Derived from saved workouts (`liftsOf`), always
+ * one set per line now; older saves logged `3 × 8` lines, which `expandSets` unrolls.
  */
 export type LiftEntry = { id: string; exerciseId: string; sets: number; reps: number; kg: number };
 
@@ -149,7 +189,8 @@ export type AppState = {
   activeTopic: string | null;
   exercises: Exercise[];
   programs: Program[];
-  lifts: LiftMap;
+  workouts: Workout[];
+  workoutDraft: WorkoutDraft | null;
   days: DayMap;
   /**
    * The first day this app was used. Journals are only ever asked for from here on — a

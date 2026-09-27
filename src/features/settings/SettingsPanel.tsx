@@ -32,7 +32,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
     data.habits.length > 0 ||
     Object.keys(data.logs).length > 0 ||
     Object.keys(data.days).length > 0 ||
-    Object.keys(data.lifts).length > 0;
+    data.workouts.length > 0;
 
   // Each field writes straight through — a panel with its own Save button would be a
   // second, quieter notion of "saved" sitting next to the habit sheet's.

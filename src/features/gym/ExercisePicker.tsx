@@ -11,18 +11,18 @@ import { useAppStore } from '../../store/useAppStore';
 type Filter = Muscle | 'all';
 
 /**
- * Adding exercises to a day: search, a muscle filter, and a list — the pattern every good
- * lifting app settles on. Tapping a row adds it (a tick appears) and tapping again takes
- * it off, so several can be added without closing the sheet. A name that is not in the
- * library can be created right here, under the muscle currently filtered.
+ * Adding exercises to a workout: search, a muscle filter, and a list — the pattern every
+ * good lifting app settles on. Tapping a row adds it (a tick appears) and tapping again
+ * takes it off, so several can be added without closing the sheet. A name that is not in
+ * the library can be created right here, under the muscle currently filtered.
  */
 export function ExercisePicker({
-  dayName,
+  workoutName,
   selected,
   onToggle,
   onClose,
 }: {
-  dayName: string;
+  workoutName: string;
   selected: string[];
   onToggle: (id: string) => void;
   onClose: () => void;
@@ -47,18 +47,20 @@ export function ExercisePicker({
     const id = addExercise(query, muscle);
     if (id) {
       if (!selected.includes(id)) onToggle(id);
-      toast.done(`${query.trim()} added to ${dayName}.`);
+      toast.done(`${query.trim()} added to ${workoutName}.`);
     }
     setQuery('');
   }
 
   return (
     <Panel
-      title={`Add to ${dayName}`}
+      title={`Add to ${workoutName}`}
       onClose={onClose}
       footer={
         <>
-          <p className="mr-auto self-center text-meta text-ink-3">{selected.length} in this day</p>
+          <p className="mr-auto self-center text-meta text-ink-3">
+            {selected.length} in this workout
+          </p>
           <Button variant="primary" onClick={onClose}>
             Done
           </Button>

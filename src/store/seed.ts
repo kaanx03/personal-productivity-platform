@@ -1,7 +1,13 @@
 import { addDays, dkey, today } from '../domain/dates';
 import { TIME_UNIT } from '../domain/duration';
 import { weekStart } from '../domain/focus';
-import { EXERCISE_LIBRARY } from '../domain/gym';
+import {
+  EXERCISE_LIBRARY,
+  addDraftSet,
+  expandSets,
+  newDraft,
+  workoutsFromLifts,
+} from '../domain/gym';
 import type {
   AppState,
   BurnMap,
@@ -17,6 +23,7 @@ import type {
   Topic,
   Weekday,
   WeightMap,
+  WorkoutDraft,
 } from '../domain/types';
 
 /**
@@ -302,7 +309,10 @@ export function seed(): AppState {
     'leg-curl': [3, 12, 40, 0.5],
     'calf-raise': [4, 15, 60, 1],
   };
+  // Eight weeks of saved workouts. Today's, if today is a training day, is still being
+  // entered: a draft with its first two lifts done.
   const lifts: LiftMap = {};
+  let workoutDraft: WorkoutDraft | null = null;
   let n = 0;
   for (let i = 56; i >= 0; i--) {
     const d = addDays(t, -i);
@@ -317,7 +327,16 @@ export function seed(): AppState {
       const w = Math.round((kg + gain * weeks + (r() - 0.5) * gain) * 4) / 4;
       day.push({ id: `l${n++}`, exerciseId: ex, sets, reps, kg: Math.max(0, w) });
     }
-    lifts[dkey(d)] = day;
+    if (i > 0) {
+      lifts[dkey(d)] = day;
+      continue;
+    }
+    let draft = newDraft(dkey(d), program.name, program.exerciseIds, program.id);
+    for (const s of expandSets(day)) {
+      const ex = day.find((l) => l.id === s.entryId)!.exerciseId;
+      draft = addDraftSet(draft, ex, { id: `s${n++}`, kg: s.kg, reps: s.reps });
+    }
+    workoutDraft = draft;
   }
 
   const LINES = [
@@ -354,7 +373,8 @@ export function seed(): AppState {
     activeTopic: 't3',
     exercises: EXERCISE_LIBRARY.map((e) => ({ ...e })),
     programs,
-    lifts,
+    workouts: workoutsFromLifts(lifts, programs),
+    workoutDraft,
     days,
     since: created,
     lastBackup: null,
@@ -375,7 +395,8 @@ export const emptyState = (): AppState => ({
   activeTopic: null,
   exercises: EXERCISE_LIBRARY.map((e) => ({ ...e })),
   programs: [],
-  lifts: {},
+  workouts: [],
+  workoutDraft: null,
   days: {},
   since: dkey(today()),
   lastBackup: null,

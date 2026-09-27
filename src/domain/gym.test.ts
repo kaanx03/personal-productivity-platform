@@ -1,16 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import {
   EXERCISE_LIBRARY,
-  PROGRAM_TEMPLATES,
+  WORKOUT_TEMPLATES,
+  addDraftSet,
+  commitDraft,
+  draftFromWorkout,
+  lastDone,
+  lastWorkout,
+  liftsOf,
+  mergeLibrary,
   moveItem,
+  newDraft,
   nextProgram,
   expandSets,
   matchProgram,
-  previousSession,
-  programLastDone,
+  programOf,
+  removeDraftSet,
   setLabel,
+  updateDraftSet,
   weekVolume,
-  workoutDays,
+  withExercises,
+  workoutSets,
+  workoutVolume,
+  workoutsFromLifts,
+  workoutsOn,
   byExercise,
   e1rm,
   entryLabel,
@@ -26,7 +39,7 @@ import {
   trainingWeek,
   volumeOf,
 } from './gym';
-import type { LiftEntry, LiftMap } from './types';
+import { MUSCLES, type LiftEntry, type LiftMap, type Program, type Workout } from './types';
 
 const line = (
   id: string,
@@ -50,8 +63,35 @@ const lifts: LiftMap = {
 };
 
 describe('library', () => {
-  it('has unique ids', () => {
+  it('has unique ids and unique names', () => {
     expect(new Set(EXERCISE_LIBRARY.map((e) => e.id)).size).toBe(EXERCISE_LIBRARY.length);
+    expect(new Set(EXERCISE_LIBRARY.map((e) => e.name.toLowerCase())).size).toBe(
+      EXERCISE_LIBRARY.length,
+    );
+  });
+
+  it('has at least twenty exercises for every muscle', () => {
+    for (const m of MUSCLES) {
+      expect(EXERCISE_LIBRARY.filter((e) => e.muscle === m).length).toBeGreaterThanOrEqual(20);
+    }
+  });
+});
+
+describe('mergeLibrary', () => {
+  it('brings an older list up to the library, keeping saved copies and own exercises', () => {
+    const merged = mergeLibrary([
+      { id: 'bench-press', name: 'Bench', muscle: 'chest' },
+      { id: 'mine', name: 'Sled push', muscle: 'legs' },
+    ]);
+    expect(merged).toHaveLength(EXERCISE_LIBRARY.length + 1);
+    expect(merged.find((e) => e.id === 'bench-press')?.name).toBe('Bench');
+    expect(merged[merged.length - 1].id).toBe('mine');
+  });
+
+  it('does not add a library exercise the user already created by name', () => {
+    const merged = mergeLibrary([{ id: 'x1', name: 'Pec deck', muscle: 'chest' }]);
+    expect(merged.filter((e) => e.name.toLowerCase() === 'pec deck')).toHaveLength(1);
+    expect(merged.some((e) => e.id === 'pec-deck')).toBe(false);
   });
 });
 
@@ -200,49 +240,6 @@ describe('set by set', () => {
     expect(setLabel(82.5, 8)).toBe('82.5 × 8');
     expect(setLabel(0, 12)).toBe('BW × 12');
   });
-
-  it('finds the previous session, never today', () => {
-    expect(previousSession(lifts, 'bench-press', '2025-09-22')?.key).toBe('2025-09-08');
-    expect(previousSession(lifts, 'bench-press', '2025-09-23')?.key).toBe('2025-09-22');
-    expect(previousSession(lifts, 'bench-press', '2025-09-01')).toBeUndefined();
-  });
-});
-
-describe('workoutDays', () => {
-  it('lists training days newest first, summed', () => {
-    const days = workoutDays(lifts);
-    expect(days.map((d) => d.key)).toEqual([
-      '2025-09-22',
-      '2025-09-15',
-      '2025-09-08',
-      '2025-09-01',
-    ]);
-    expect(days[3].exerciseIds).toEqual(['bench-press', 'squat']);
-    expect(days[3].sets).toBe(7);
-    expect(workoutDays(lifts, 2)).toHaveLength(2);
-  });
-
-  it('skips a day whose lines were all removed', () => {
-    expect(workoutDays({ '2025-09-01': [] })).toEqual([]);
-  });
-});
-
-describe('programs', () => {
-  const programs = [
-    { id: 'push', name: 'Push', exerciseIds: ['bench-press', 'overhead-press'] },
-    { id: 'legs', name: 'Legs', exerciseIds: ['squat', 'leg-press'] },
-  ];
-
-  it('matches a day to the program it shares most with', () => {
-    expect(matchProgram(programs, ['squat', 'bench-press', 'leg-press'])?.id).toBe('legs');
-    expect(matchProgram(programs, ['bench-press', 'squat'])?.id).toBe('push');
-    expect(matchProgram(programs, ['deadlift'])).toBeUndefined();
-  });
-
-  it('knows when a program was last done', () => {
-    expect(programLastDone(programs, lifts, 'push')).toBe('2025-09-22');
-    expect(programLastDone(programs, lifts, 'legs')).toBe('2025-09-15');
-  });
 });
 
 describe('weekVolume', () => {
@@ -252,49 +249,226 @@ describe('weekVolume', () => {
   });
 });
 
-describe('templates', () => {
-  it('only uses exercises from the library, and gives every day a name', () => {
-    const ids = new Set(EXERCISE_LIBRARY.map((e) => e.id));
-    for (const t of PROGRAM_TEMPLATES) {
-      for (const d of t.days) {
-        expect(d.name).not.toBe('');
-        for (const id of d.exerciseIds) expect(ids.has(id)).toBe(true);
-      }
-    }
-  });
-});
-
-describe('nextProgram', () => {
-  const upper = { id: 'u', name: 'Upper', exerciseIds: ['bench-press', 'barbell-row'] };
-  const lower = { id: 'l', name: 'Lower', exerciseIds: ['squat', 'leg-press'] };
-  const programs = [upper, lower];
-
-  it('opens on the day today already belongs to', () => {
-    const lifts = { '2025-09-24': [line('a', 'squat', 1, 5, 100)] };
-    expect(nextProgram(programs, lifts, '2025-09-24')?.id).toBe('l');
-  });
-
-  it('otherwise takes the day after the last one trained, wrapping round', () => {
-    expect(
-      nextProgram(programs, { '2025-09-22': [line('a', 'bench-press', 1, 5, 80)] }, '2025-09-24')
-        ?.id,
-    ).toBe('l');
-    expect(
-      nextProgram(programs, { '2025-09-22': [line('a', 'squat', 1, 5, 80)] }, '2025-09-24')?.id,
-    ).toBe('u');
-  });
-
-  it('starts at the first day with no history, and has nothing with no program', () => {
-    expect(nextProgram(programs, {}, '2025-09-24')?.id).toBe('u');
-    expect(nextProgram([], {}, '2025-09-24')).toBeUndefined();
-  });
-});
-
 describe('moveItem', () => {
   it('swaps with a neighbour and ignores a move off either end', () => {
     expect(moveItem(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c']);
     expect(moveItem(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'c', 'b']);
     expect(moveItem(['a', 'b'], 0, -1)).toEqual(['a', 'b']);
     expect(moveItem(['a', 'b'], 1, 1)).toEqual(['a', 'b']);
+  });
+});
+
+// ── Workouts ──
+
+const upper: Program = { id: 'u', name: 'Upper', exerciseIds: ['bench-press', 'barbell-row'] };
+const lower: Program = { id: 'l', name: 'Lower', exerciseIds: ['squat', 'leg-press'] };
+
+const workout = (id: string, date: string, name: string, savedAt = 0): Workout => ({
+  id,
+  date,
+  name,
+  savedAt,
+  exercises: [
+    {
+      exerciseId: name === 'Lower' ? 'squat' : 'bench-press',
+      sets: [
+        { kg: 80, reps: 8 },
+        { kg: 85, reps: 5 },
+      ],
+    },
+  ],
+});
+
+describe('liftsOf', () => {
+  it('turns saved workouts into one line per set, by day, in the order saved', () => {
+    const out = liftsOf([
+      workout('b', '2025-09-22', 'Upper', 2),
+      workout('a', '2025-09-22', 'Lower', 1),
+      workout('c', '2025-09-20', 'Upper'),
+    ]);
+    expect(Object.keys(out).sort()).toEqual(['2025-09-20', '2025-09-22']);
+    expect(out['2025-09-22'].map((l) => l.exerciseId)).toEqual([
+      'squat',
+      'squat',
+      'bench-press',
+      'bench-press',
+    ]);
+    expect(out['2025-09-22'][3]).toMatchObject({ sets: 1, reps: 5, kg: 85 });
+    // Progress reads the derived lines exactly as it read the stored ones.
+    expect(sessionsOf(out, 'bench-press').map((s) => s.topKg)).toEqual([85, 85]);
+  });
+});
+
+describe('workout figures', () => {
+  it('counts sets and volume, finds a day, and the last workout', () => {
+    const w = workout('a', '2025-09-22', 'Upper');
+    expect(workoutSets(w)).toBe(2);
+    expect(workoutVolume(w)).toBe(80 * 8 + 85 * 5);
+    const all = [w, workout('b', '2025-09-24', 'Lower'), workout('c', '2025-09-22', 'Lower', 5)];
+    expect(workoutsOn(all, '2025-09-22').map((x) => x.id)).toEqual(['a', 'c']);
+    expect(lastWorkout(all)?.id).toBe('b');
+    expect(lastWorkout(all, '2025-09-24')?.id).toBe('c');
+    expect(lastWorkout([])).toBeUndefined();
+  });
+});
+
+describe('workoutsFromLifts', () => {
+  it('makes one workout per day of an older save, named after the plan it matches', () => {
+    const out = workoutsFromLifts(lifts, [upper, lower]);
+    expect(out.map((w) => w.date)).toEqual([
+      '2025-09-01',
+      '2025-09-08',
+      '2025-09-15',
+      '2025-09-22',
+    ]);
+    expect(out[0].name).toBe('Upper'); // bench and squat tie; the first plan wins
+    expect(out[2].name).toBe('Lower');
+    // A 3 × 8 line comes back as three sets.
+    expect(out[1].exercises[0].sets).toHaveLength(4);
+    expect(workoutsFromLifts({ '2025-09-01': [] }, [])).toEqual([]);
+    expect(
+      workoutsFromLifts({ '2025-09-01': [line('x', 'deadlift', 1, 5, 150)] }, [])[0].name,
+    ).toBe('Workout');
+  });
+});
+
+describe('plans', () => {
+  it('matches exercises to the plan they share most with', () => {
+    const programs = [
+      { id: 'push', name: 'Push', exerciseIds: ['bench-press', 'overhead-press'] },
+      { id: 'legs', name: 'Legs', exerciseIds: ['squat', 'leg-press'] },
+    ];
+    expect(matchProgram(programs, ['squat', 'bench-press', 'leg-press'])?.id).toBe('legs');
+    expect(matchProgram(programs, ['bench-press', 'squat'])?.id).toBe('push');
+    expect(matchProgram(programs, ['deadlift'])).toBeUndefined();
+  });
+
+  it('knows a workout’s plan by name first, then by its exercises', () => {
+    expect(programOf([upper, lower], workout('a', '2025-09-22', 'lower'))?.id).toBe('l');
+    expect(programOf([upper, lower], workout('a', '2025-09-22', 'Chest day'))?.id).toBe('u');
+  });
+
+  it('knows when a plan was last done', () => {
+    const all = [workout('a', '2025-09-20', 'Upper'), workout('b', '2025-09-22', 'Lower')];
+    expect(lastDone([upper, lower], all, 'u')).toBe('2025-09-20');
+    expect(lastDone([upper, lower], all, 'l')).toBe('2025-09-22');
+    expect(lastDone([upper, lower], [], 'u')).toBeUndefined();
+  });
+
+  it('suggests the plan after the last one done, wrapping round', () => {
+    expect(nextProgram([upper, lower], [workout('a', '2025-09-22', 'Upper')])?.id).toBe('l');
+    expect(nextProgram([upper, lower], [workout('a', '2025-09-22', 'Lower')])?.id).toBe('u');
+    expect(nextProgram([upper, lower], [])?.id).toBe('u');
+    expect(nextProgram([], [])).toBeUndefined();
+  });
+
+  it('has templates made only of library exercises', () => {
+    const ids = new Set(EXERCISE_LIBRARY.map((e) => e.id));
+    for (const t of WORKOUT_TEMPLATES) {
+      expect(t.name).not.toBe('');
+      for (const id of t.exerciseIds) expect(ids.has(id)).toBe(true);
+    }
+  });
+});
+
+describe('the draft', () => {
+  let n = 0;
+  const makeId = () => `id${n++}`;
+  const opts = { now: 1000, makeId };
+
+  it('starts with the plan’s exercises and no sets', () => {
+    const d = newDraft('2025-09-22', '  Upper ', upper.exerciseIds, 'u');
+    expect(d).toMatchObject({ workoutId: null, programId: 'u', name: 'Upper' });
+    expect(d.exercises).toEqual([
+      { exerciseId: 'bench-press', sets: [] },
+      { exerciseId: 'barbell-row', sets: [] },
+    ]);
+  });
+
+  it('adds, corrects and removes sets, cleaning the numbers like any line', () => {
+    let d = newDraft('2025-09-22', 'Upper', ['bench-press']);
+    d = addDraftSet(d, 'bench-press', { id: 's1', kg: 81.1, reps: 8.4 });
+    d = addDraftSet(d, 'bench-press', { id: 's2', kg: 80, reps: 8 });
+    expect(d.exercises[0].sets).toEqual([
+      { id: 's1', kg: 81, reps: 8 },
+      { id: 's2', kg: 80, reps: 8 },
+    ]);
+    d = updateDraftSet(d, 'bench-press', 's2', { kg: 82.5 });
+    expect(d.exercises[0].sets[1]).toEqual({ id: 's2', kg: 82.5, reps: 8 });
+    d = removeDraftSet(d, 'bench-press', 's1');
+    expect(d.exercises[0].sets.map((s) => s.id)).toEqual(['s2']);
+  });
+
+  it('keeps an exercise’s sets through a reorder and drops them with the exercise', () => {
+    let d = newDraft('2025-09-22', 'Upper', ['bench-press', 'barbell-row']);
+    d = addDraftSet(d, 'barbell-row', { id: 's1', kg: 70, reps: 8 });
+    d = withExercises(d, ['barbell-row', 'bench-press', 'squat']);
+    expect(d.exercises.map((e) => e.exerciseId)).toEqual(['barbell-row', 'bench-press', 'squat']);
+    expect(d.exercises[0].sets).toHaveLength(1);
+    d = withExercises(d, ['bench-press']);
+    expect(d.exercises).toEqual([{ exerciseId: 'bench-press', sets: [] }]);
+  });
+
+  it('saves only what was done, and keeps the whole list as the plan', () => {
+    let d = newDraft('2025-09-22', 'Upper', ['bench-press', 'barbell-row', 'squat'], 'u');
+    d = addDraftSet(d, 'bench-press', { id: 's1', kg: 80, reps: 8 });
+    const out = commitDraft(d, [], [upper, lower], opts);
+    expect(out.workout).toMatchObject({ date: '2025-09-22', name: 'Upper', savedAt: 1000 });
+    expect(out.workout!.exercises).toEqual([
+      { exerciseId: 'bench-press', sets: [{ kg: 80, reps: 8 }] },
+    ]);
+    expect(out.workouts).toEqual([out.workout]);
+    expect(out.programs.find((p) => p.id === 'u')?.exerciseIds).toEqual([
+      'bench-press',
+      'barbell-row',
+      'squat',
+    ]);
+    expect(out.programs).toHaveLength(2);
+  });
+
+  it('saves a new name as a new plan, and an existing name updates that plan', () => {
+    const arms = commitDraft(newDraft('2025-09-22', 'Arms', ['barbell-curl']), [], [upper], opts);
+    expect(arms.programs.map((p) => p.name)).toEqual(['Upper', 'Arms']);
+    // Renamed from Upper to "lower": the Lower plan is the one updated.
+    const renamed = commitDraft(
+      newDraft('2025-09-22', 'lower', ['squat'], 'u'),
+      [],
+      [upper, lower],
+      opts,
+    );
+    expect(renamed.programs.find((p) => p.id === 'u')).toEqual(upper);
+    expect(renamed.programs.find((p) => p.id === 'l')).toMatchObject({
+      name: 'lower',
+      exerciseIds: ['squat'],
+    });
+  });
+
+  it('with no sets, saves the plan and logs nothing', () => {
+    const out = commitDraft(newDraft('2025-09-22', 'Arms', ['barbell-curl']), [], [], opts);
+    expect(out.workout).toBeNull();
+    expect(out.workouts).toEqual([]);
+    expect(out.programs).toHaveLength(1);
+    // And an empty draft with nothing in it saves nothing at all.
+    expect(commitDraft(newDraft('2025-09-22', 'X', []), [], [], opts).programs).toEqual([]);
+  });
+
+  it('edits a saved workout in place, never touching the plan', () => {
+    const saved = workout('w1', '2025-09-20', 'Upper', 50);
+    let d = draftFromWorkout(saved, makeId);
+    expect(d).toMatchObject({ workoutId: 'w1', date: '2025-09-20', name: 'Upper' });
+    d = updateDraftSet(d, 'bench-press', d.exercises[0].sets[0].id, { reps: 10 });
+    const out = commitDraft(d, [saved], [upper], opts);
+    expect(out.workouts).toHaveLength(1);
+    expect(out.workouts[0]).toMatchObject({ id: 'w1', date: '2025-09-20', savedAt: 50 });
+    expect(out.workouts[0].exercises[0].sets[0]).toEqual({ kg: 80, reps: 10 });
+    expect(out.programs).toEqual([upper]);
+  });
+
+  it('removes a saved workout edited down to no sets', () => {
+    const saved = workout('w1', '2025-09-20', 'Upper');
+    const d = withExercises(draftFromWorkout(saved, makeId), []);
+    const out = commitDraft(d, [saved], [upper], opts);
+    expect(out.workout).toBeNull();
+    expect(out.workouts).toEqual([]);
   });
 });

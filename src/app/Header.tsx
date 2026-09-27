@@ -35,15 +35,10 @@ export function Header({ view, onNavigate, onAddHabit, onSettings }: HeaderProps
           onClick={() => onNavigate('today')}
           className="flex items-center gap-2.5 h-10 pr-1 rounded shrink-0"
           aria-label="Aura, today"
-          whileHover={{ x: 1 }}
           whileTap={{ scale: 0.97 }}
           transition={snappy}
         >
-          <motion.span
-            className="w-2.5 h-2.5 rounded-full bg-ink"
-            whileHover={{ scale: 1.25 }}
-            transition={snappy}
-          />
+          <span className="w-2.5 h-2.5 rounded-full bg-ink" />
           <span className="hidden sm:inline font-display text-[19px] leading-none tracking-[-0.02em] text-ink">
             Aura
           </span>
@@ -83,7 +78,7 @@ export function Header({ view, onNavigate, onAddHabit, onSettings }: HeaderProps
         <div className="flex items-center gap-2 shrink-0">
           <IconButton icon="tune" label="Settings" size="md" onClick={onSettings} />
           {view === 'today' ? (
-            <Button variant="primary" icon="add" lift={false} onClick={onAddHabit}>
+            <Button variant="primary" icon="add" onClick={onAddHabit}>
               <span className="hidden sm:inline">New habit</span>
             </Button>
           ) : null}

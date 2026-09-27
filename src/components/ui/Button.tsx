@@ -19,13 +19,6 @@ type ButtonProps = Base & {
   /** Swaps the label for a spinner and blocks input, without changing width. */
   loading?: boolean;
   block?: boolean;
-  /**
-   * Whether the button rises a pixel under the pointer. On by default.
-   *
-   * Turn it off where the button sits in something that does not move with it — in the
-   * fixed header it read as the button coming loose from the bar rather than responding.
-   */
-  lift?: boolean;
   children?: ReactNode;
 };
 
@@ -33,8 +26,9 @@ type ButtonProps = Base & {
  * One button, five voices.
  *
  * Only `primary` is solid ink: at most one per region, so the eye always finds the next
- * action. Press and hover are springs rather than transitions, which means a rapid click
- * does not queue up — the button picks up from wherever the last gesture left it.
+ * action. Hover changes colour and nothing else — buttons used to rise a pixel under the
+ * pointer, and a screen of controls shifting as the mouse crossed it was restless rather
+ * than responsive. The press is a spring, so a rapid click does not queue up.
  */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   {
@@ -43,7 +37,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     icon,
     loading = false,
     block = false,
-    lift = true,
     className = '',
     children,
     disabled,
@@ -64,8 +57,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       disabled={off}
       aria-busy={loading || undefined}
-      whileHover={off || !lift ? undefined : { y: -1 }}
-      whileTap={off ? undefined : { scale: 0.96, y: 0 }}
+      whileTap={off ? undefined : { scale: 0.96 }}
       transition={snappy}
       className={[
         'relative inline-flex items-center justify-center gap-1.5 rounded select-none font-ui whitespace-nowrap',
@@ -178,8 +170,7 @@ export const IconButton = forwardRef<
       aria-label={label}
       title={label}
       disabled={disabled}
-      whileHover={disabled ? undefined : { y: -1 }}
-      whileTap={disabled ? undefined : { scale: 0.92, y: 0 }}
+      whileTap={disabled ? undefined : { scale: 0.92 }}
       transition={snappy}
       className={`inline-grid place-items-center rounded transition-colors duration-150 ease-out disabled:opacity-40 disabled:cursor-not-allowed ${box} ${VARIANTS[variant]} ${className}`}
       {...rest}

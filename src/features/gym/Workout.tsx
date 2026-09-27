@@ -1,544 +1,331 @@
-import { forwardRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { Button, ConfirmButton, IconButton } from '../../components/ui/Button';
-import { Icon } from '../../components/ui/Icon';
+import { useState } from 'react';
+import { Button, ConfirmButton } from '../../components/ui/Button';
 import { TextInput } from '../../components/ui/Field';
-import { Stepper } from '../../components/ui/Stepper';
+import { Icon } from '../../components/ui/Icon';
 import { dkey, pkey, shortDate, today as todayFn } from '../../domain/dates';
 import { num, plural } from '../../domain/format';
 import {
-  LIFT_LIMITS,
   MUSCLE_LABEL,
-  PROGRAM_TEMPLATES,
-  expandSets,
-  lastEntry,
-  liftsOn,
-  moveItem,
-  previousSession,
-  programLastDone,
-  setLabel,
-  setsOf,
-  volumeOf,
-  type ProgramTemplate,
+  WORKOUT_TEMPLATES,
+  lastDone,
+  lastWorkout,
+  nextProgram,
+  workoutSets,
+  workoutVolume,
+  workoutsOn,
 } from '../../domain/gym';
-import type { Exercise, LiftEntry, Program } from '../../domain/types';
-import { smooth, snappy } from '../../lib/motion';
+import type { Exercise, LiftMap, Program, Workout } from '../../domain/types';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
-import { ExercisePicker } from './ExercisePicker';
+import { WorkoutEditor } from './WorkoutEditor';
 
 /** Plates go to the quarter kilo, so two decimals — `num` would show 50.25 as 50.3. */
 const kgFigure = (v: number): string => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 /**
- * The program, and today's sets in it.
+ * Today's training, in one card, in one of three states.
  *
- * The card *is* the program: its days — Upper, Lower — are the tabs, the chosen day's name
- * is the heading, and its exercises are listed as set tables below. Building it happens
- * here too: "Add day" names a new one, "Add exercise" opens a searchable picker, and an
- * empty program offers ready-made splits. Logging a set is one press, with the next set
- * already filled in. There is no session to start or finish: whatever is logged today is
- * today's workout.
+ * A workout is entered and then saved. "Add workout" asks which one — a saved plan, a
+ * template, or a new name — and opens it with that plan's exercises listed and no sets.
+ * While it is open the card is the editor (`WorkoutEditor`); once saved it is shown as it
+ * was done, read-only, with Edit to change it. Only saved workouts count toward progress.
  */
-export function Workout({
+export function WorkoutCard({
+  workouts,
   programs,
   exercises,
-  programId,
-  onProgram,
+  lifts,
 }: {
+  workouts: Workout[];
   programs: Program[];
   exercises: Exercise[];
-  programId: string | null;
-  onProgram: (id: string) => void;
+  lifts: LiftMap;
 }) {
-  const lifts = useAppStore((s) => s.data.lifts);
-  const addProgram = useAppStore((s) => s.addProgram);
-  const updateProgram = useAppStore((s) => s.updateProgram);
-  const removeProgram = useAppStore((s) => s.removeProgram);
-  const [picking, setPicking] = useState(false);
-  const [naming, setNaming] = useState(false);
-  const [renaming, setRenaming] = useState(false);
-  const key = dkey(todayFn());
-  const today = liftsOn(lifts, key);
-  const byId = new Map(exercises.map((e) => [e.id, e]));
+  const draft = useAppStore((s) => s.data.workoutDraft);
+  const [choosing, setChoosing] = useState(false);
 
-  const program = programs.find((p) => p.id === programId);
-  const planned = (program?.exerciseIds ?? []).filter((id) => byId.has(id));
-  // Anything logged today outside this day still shows, after it — sets are never hidden.
-  const elsewhere = [...new Set(today.map((l) => l.exerciseId))].filter(
-    (id) => !planned.includes(id) && byId.has(id),
-  );
-  const last = program ? programLastDone(programs, lifts, program.id) : undefined;
-
-  function useTemplate(t: ProgramTemplate) {
-    const ids = t.days.map((d) => addProgram(d.name, d.exerciseIds));
-    onProgram(ids[0]);
-    toast.done(`${t.name} is ready.`);
-  }
-
-  function setIds(ids: string[]) {
-    if (program) updateProgram(program.id, { exerciseIds: ids });
-  }
-
-  if (!programs.length) {
+  if (draft) return <WorkoutEditor draft={draft} exercises={exercises} lifts={lifts} />;
+  if (choosing) {
     return (
-      <EmptyProgram
-        onTemplate={useTemplate}
-        onCreate={(name) => {
-          const id = addProgram(name, []);
-          onProgram(id);
-          setPicking(true);
-        }}
+      <Chooser
+        programs={programs}
+        workouts={workouts}
+        exercises={exercises}
+        onDone={() => setChoosing(false)}
       />
     );
   }
+  return <Today workouts={workouts} exercises={exercises} onAdd={() => setChoosing(true)} />;
+}
+
+function Today({
+  workouts,
+  exercises,
+  onAdd,
+}: {
+  workouts: Workout[];
+  exercises: Exercise[];
+  onAdd: () => void;
+}) {
+  const key = dkey(todayFn());
+  const today = workoutsOn(workouts, key);
+  const last = lastWorkout(workouts, key);
+  const byId = new Map(exercises.map((e) => [e.id, e]));
+  const sets = today.reduce((n, w) => n + workoutSets(w), 0);
+  const volume = today.reduce((n, w) => n + workoutVolume(w), 0);
 
   return (
-    <section className="rounded-md bg-surface shadow-card" aria-label="Program">
-      {/* The days, as tabs. The surface slides between them — one thing moving. */}
-      <div className="px-6 md:px-7 pt-5 flex flex-wrap items-center gap-1.5 border-b border-hairline pb-4">
-        <span className="font-ui text-label uppercase text-ink-3 mr-2">Program</span>
-        {programs.map((p) => {
-          const on = p.id === programId;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => {
-                onProgram(p.id);
-                setRenaming(false);
-              }}
-              aria-pressed={on}
-              className={`pressable relative h-9 px-4 rounded font-ui text-button ${
-                on ? 'text-on-action' : 'text-ink-2 hover:text-ink hover:bg-surface-sunken'
-              }`}
-            >
-              {on ? (
-                <motion.span
-                  layoutId="program-active"
-                  className="absolute inset-0 rounded bg-action"
-                  transition={snappy}
-                />
-              ) : null}
-              <span className="relative">{p.name}</span>
-            </button>
-          );
-        })}
-        {naming ? (
-          <NameInput
-            placeholder="Day name, e.g. Upper"
-            onDone={(name) => {
-              setNaming(false);
-              if (!name) return;
-              const id = addProgram(name, []);
-              onProgram(id);
-              setPicking(true);
-            }}
-          />
-        ) : (
-          <Button size="sm" variant="ghost" icon="add" onClick={() => setNaming(true)}>
-            Add day
-          </Button>
-        )}
+    <section className="rounded-md bg-surface shadow-card p-6 md:p-7" aria-label="Today's workout">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-sans text-title-md text-ink">Today</h2>
+          <p className="text-meta text-ink-3 mt-1">
+            {today.length
+              ? `${plural(today.length, 'workout')} · ${plural(sets, 'set')} · ${num(volume)} kg`
+              : last
+                ? `Nothing logged yet. Last: ${last.name}, ${shortDate(pkey(last.date).getTime())}.`
+                : 'Nothing logged yet.'}
+          </p>
+        </div>
+        <Button variant="primary" icon="add" onClick={onAdd}>
+          Add workout
+        </Button>
       </div>
 
-      {program ? (
-        <div className="px-6 md:px-7 pt-5 flex flex-wrap items-end justify-between gap-3">
-          {renaming ? (
-            <RenameDay
-              program={program}
-              onSave={(name) => {
-                updateProgram(program.id, { name });
-                setRenaming(false);
-              }}
-              onDelete={() => {
-                removeProgram(program.id);
-                toast(`${program.name} deleted.`, 'neutral', 'delete');
-                setRenaming(false);
-              }}
-              onCancel={() => setRenaming(false)}
-            />
-          ) : (
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <h2 className="font-display text-display-sm text-ink truncate">{program.name}</h2>
-                <IconButton
-                  icon="edit"
-                  label={`Rename ${program.name}`}
-                  size="sm"
-                  onClick={() => setRenaming(true)}
-                />
+      {today.length ? (
+        <div className="mt-5 divide-y divide-hairline">
+          {today.map((w) => (
+            <SavedWorkout key={w.id} workout={w} byId={byId} />
+          ))}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={onAdd}
+          className="pressable mt-5 w-full py-10 flex flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-hairline-strong text-ink-2 hover:text-ink hover:bg-surface-hover"
+        >
+          <Icon name="add" className="text-[22px]" />
+          <span className="font-ui text-button">Add workout</span>
+          <span className="text-meta text-ink-3">
+            Pick one and its exercises are ready for today&rsquo;s sets.
+          </span>
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** A saved workout as it was done: every exercise and every set, to read — not to edit. */
+function SavedWorkout({ workout, byId }: { workout: Workout; byId: Map<string, Exercise> }) {
+  const editWorkout = useAppStore((s) => s.editWorkout);
+  const removeWorkout = useAppStore((s) => s.removeWorkout);
+
+  return (
+    <article className="py-5 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="font-sans text-title-lg text-ink truncate">{workout.name}</h3>
+          <p className="text-meta text-ink-3 mt-1">
+            {plural(workout.exercises.length, 'exercise')} · {plural(workoutSets(workout), 'set')} ·{' '}
+            {num(workoutVolume(workout))} kg
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Button icon="edit" onClick={() => editWorkout(workout.id)}>
+            Edit
+          </Button>
+          <ConfirmButton
+            icon="delete"
+            label={`Delete ${workout.name}`}
+            confirm="Yes, delete"
+            onConfirm={() => {
+              removeWorkout(workout.id);
+              toast(`${workout.name} deleted.`, 'neutral', 'delete');
+            }}
+          />
+        </div>
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+        {workout.exercises.map((e) => {
+          const ex = byId.get(e.exerciseId);
+          return (
+            <div key={e.exerciseId} className="rounded-md bg-surface-sunken/60 px-4 py-3.5 min-w-0">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-title-sm text-ink truncate">{ex?.name ?? 'Removed exercise'}</p>
+                <p className="shrink-0 font-ui text-meta text-ink-3">
+                  {ex ? MUSCLE_LABEL[ex.muscle] : ''}
+                </p>
               </div>
-              <p className="text-meta text-ink-3 mt-1">
-                {planned.length} exercise{planned.length === 1 ? '' : 's'}
-                {today.length
-                  ? ` · today ${plural(setsOf(today), 'set')}, ${num(volumeOf(today))} kg`
-                  : last
-                    ? ` · last done ${shortDate(pkey(last).getTime())}`
-                    : ' · not done yet'}
-              </p>
+              <ol className="mt-2.5 space-y-1">
+                {e.sets.map((s, i) => (
+                  <li key={i} className="grid grid-cols-[24px_88px_1fr] items-center gap-2">
+                    <span className="grid place-items-center w-5 h-5 rounded-full bg-surface font-ui text-label text-ink-3 figure">
+                      {i + 1}
+                    </span>
+                    <span className="figure text-num-sm text-ink">
+                      {s.kg > 0 ? `${kgFigure(s.kg)} kg` : 'Bodyweight'}
+                    </span>
+                    <span className="figure text-num-sm text-ink-2">× {s.reps}</span>
+                  </li>
+                ))}
+              </ol>
             </div>
-          )}
+          );
+        })}
+      </div>
+    </article>
+  );
+}
+
+/**
+ * Which workout: a saved plan loads its exercises; a template is a plan to start from; a
+ * new name starts empty. Typing the name of a saved plan or a template opens that one.
+ */
+function Chooser({
+  programs,
+  workouts,
+  exercises,
+  onDone,
+}: {
+  programs: Program[];
+  workouts: Workout[];
+  exercises: Exercise[];
+  onDone: () => void;
+}) {
+  const startWorkout = useAppStore((s) => s.startWorkout);
+  const removeProgram = useAppStore((s) => s.removeProgram);
+  const [name, setName] = useState('');
+  const names = new Map(exercises.map((e) => [e.id, e.name]));
+  const saved = new Set(programs.map((p) => p.name.toLowerCase()));
+  const templates = WORKOUT_TEMPLATES.filter((t) => !saved.has(t.name.toLowerCase()));
+  const next = nextProgram(programs, workouts);
+
+  function start(title: string, exerciseIds: string[], programId: string | null = null) {
+    startWorkout(title, exerciseIds, programId);
+    onDone();
+  }
+
+  function startNamed() {
+    const typed = name.trim();
+    if (!typed) return;
+    const lower = typed.toLowerCase();
+    const plan = programs.find((p) => p.name.toLowerCase() === lower);
+    const template = WORKOUT_TEMPLATES.find((t) => t.name.toLowerCase() === lower);
+    if (plan) start(plan.name, plan.exerciseIds, plan.id);
+    else start(typed, template?.exerciseIds ?? []);
+  }
+
+  const preview = (ids: string[]) =>
+    ids
+      .map((id) => names.get(id))
+      .filter(Boolean)
+      .join(', ');
+
+  return (
+    <section className="rounded-md bg-surface shadow-card p-6 md:p-7" aria-label="New workout">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="font-sans text-title-md text-ink">Which workout?</h2>
+          <p className="text-body-sm text-ink-3 mt-1 max-w-[60ch]">
+            A saved workout opens with its exercises listed, ready for today&rsquo;s sets.
+          </p>
+        </div>
+        <Button variant="ghost" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+
+      {programs.length ? (
+        <div className="mt-6">
+          <p className="font-ui text-label uppercase text-ink-3">Saved</p>
+          <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            {programs.map((p) => {
+              const done = lastDone(programs, workouts, p.id);
+              return (
+                <div key={p.id} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => start(p.name, p.exerciseIds, p.id)}
+                    className="pressable w-full h-full text-left rounded-md bg-surface-sunken hover:bg-surface-sunken-hover p-4 pr-14"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="text-title-md text-ink truncate">{p.name}</span>
+                      {next?.id === p.id ? (
+                        <span className="shrink-0 rounded-sm bg-action px-1.5 py-0.5 font-ui text-label uppercase text-on-action">
+                          Up next
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="block mt-1 text-meta text-ink-3">
+                      {plural(p.exerciseIds.length, 'exercise')} ·{' '}
+                      {done ? `last done ${shortDate(pkey(done).getTime())}` : 'not done yet'}
+                    </span>
+                    <span className="block mt-2 text-meta text-ink-2 line-clamp-2">
+                      {preview(p.exerciseIds) || 'No exercises yet'}
+                    </span>
+                  </button>
+                  <div className="absolute top-2.5 right-2.5">
+                    <ConfirmButton
+                      icon="delete"
+                      label={`Delete ${p.name}`}
+                      confirm="Delete"
+                      size="sm"
+                      onConfirm={() => {
+                        removeProgram(p.id);
+                        toast(`${p.name} deleted. Its workouts stay.`, 'neutral', 'delete');
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       ) : null}
 
-      <div className="px-3 md:px-4 pt-4 space-y-2">
-        <AnimatePresence initial={false} mode="popLayout">
-          {planned.map((id, i) => (
-            <ExerciseBlock
-              key={id}
-              exercise={byId.get(id)!}
-              today={today.filter((l) => l.exerciseId === id)}
-              dayKey={key}
-              onUp={i > 0 ? () => setIds(moveItem(planned, i, -1)) : undefined}
-              onDown={i < planned.length - 1 ? () => setIds(moveItem(planned, i, 1)) : undefined}
-              onRemove={() => setIds(planned.filter((x) => x !== id))}
-            />
-          ))}
-          {elsewhere.map((id) => (
-            <ExerciseBlock
-              key={id}
-              exercise={byId.get(id)!}
-              today={today.filter((l) => l.exerciseId === id)}
-              dayKey={key}
-            />
-          ))}
-        </AnimatePresence>
-      </div>
-
-      {/* The one way in, and it looks like a button: it used to be a dropdown that read as
-          a text field, and nobody found it. */}
-      <div className="px-3 md:px-4 pt-2 pb-4">
-        <button
-          type="button"
-          onClick={() => setPicking(true)}
-          className="pressable w-full h-14 flex items-center justify-center gap-2 rounded-md border border-dashed border-hairline-strong font-ui text-button text-ink-2 hover:text-ink hover:bg-surface-hover"
-        >
-          <Icon name="add" className="text-[20px]" />
-          Add exercise{program ? ` to ${program.name}` : ''}
-        </button>
-      </div>
-
-      <AnimatePresence>
-        {picking && program ? (
-          <ExercisePicker
-            key="picker"
-            dayName={program.name}
-            selected={planned}
-            onToggle={(id) =>
-              setIds(planned.includes(id) ? planned.filter((x) => x !== id) : [...planned, id])
-            }
-            onClose={() => setPicking(false)}
-          />
-        ) : null}
-      </AnimatePresence>
-    </section>
-  );
-}
-
-/** A new program, in one press: a ready-made split, or an empty day to fill. */
-function EmptyProgram({
-  onTemplate,
-  onCreate,
-}: {
-  onTemplate: (t: ProgramTemplate) => void;
-  onCreate: (name: string) => void;
-}) {
-  const [naming, setNaming] = useState(false);
-  return (
-    <section className="rounded-md bg-surface shadow-card p-6 md:p-7" aria-label="Program">
-      <p className="font-ui text-label uppercase text-ink-3">Program</p>
-      <h2 className="mt-2 font-display text-display-sm text-ink">Build your program</h2>
-      <p className="text-body-sm text-ink-3 mt-1.5 max-w-[56ch]">
-        A program is your training days — Upper and Lower, or Push, Pull and Legs. Start from one of
-        these and change anything, or begin with an empty day.
-      </p>
-
-      <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-3">
-        {PROGRAM_TEMPLATES.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => onTemplate(t)}
-            className="pressable text-left rounded-md bg-surface-sunken hover:bg-surface-sunken-hover p-4"
-          >
-            <span className="block text-title-sm text-ink">{t.name}</span>
-            <span className="block mt-1 text-meta text-ink-3">
-              {t.days.length} day{t.days.length === 1 ? '' : 's'} ·{' '}
-              {t.days.map((d) => d.name).join(', ')}
-            </span>
-            <span className="mt-3 inline-flex items-center gap-1 font-ui text-button-sm text-ink">
-              <Icon name="add" className="text-[15px]" />
-              Use this
-            </span>
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-4">
-        {naming ? (
-          <NameInput
-            placeholder="Day name, e.g. Upper"
-            onDone={(name) => {
-              setNaming(false);
-              if (name) onCreate(name);
-            }}
-          />
-        ) : (
-          <Button variant="ghost" icon="add" onClick={() => setNaming(true)}>
-            Start with an empty day
-          </Button>
-        )}
-      </div>
-    </section>
-  );
-}
-
-/** A name, typed in place. Enter keeps it, Escape or an empty field drops it. */
-function NameInput({
-  placeholder,
-  onDone,
-}: {
-  placeholder: string;
-  onDone: (name: string) => void;
-}) {
-  const [value, setValue] = useState('');
-  return (
-    <form
-      className="flex items-center gap-1.5"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onDone(value.trim());
-      }}
-    >
-      <TextInput
-        autoFocus
-        value={value}
-        maxLength={24}
-        placeholder={placeholder}
-        aria-label="Day name"
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.stopPropagation();
-            onDone('');
-          }
-        }}
-        className="!h-9 w-[200px]"
-      />
-      <Button size="sm" type="submit" variant="primary" disabled={!value.trim()}>
-        Add
-      </Button>
-      <IconButton icon="close" label="Cancel" size="sm" onClick={() => onDone('')} />
-    </form>
-  );
-}
-
-function RenameDay({
-  program,
-  onSave,
-  onDelete,
-  onCancel,
-}: {
-  program: Program;
-  onSave: (name: string) => void;
-  onDelete: () => void;
-  onCancel: () => void;
-}) {
-  const [name, setName] = useState(program.name);
-  return (
-    <form
-      className="flex flex-wrap items-center gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (name.trim()) onSave(name);
-      }}
-    >
-      <TextInput
-        autoFocus
-        value={name}
-        maxLength={24}
-        aria-label="Day name"
-        onChange={(e) => setName(e.target.value)}
-        className="w-[240px]"
-      />
-      <Button type="submit" variant="primary" disabled={!name.trim()}>
-        Save
-      </Button>
-      <Button variant="ghost" onClick={onCancel}>
-        Cancel
-      </Button>
-      <ConfirmButton confirm={`Yes, delete ${program.name}`} onConfirm={onDelete}>
-        Delete day
-      </ConfirmButton>
-    </form>
-  );
-}
-
-type BlockProps = {
-  exercise: Exercise;
-  today: LiftEntry[];
-  dayKey: string;
-  /** Present only for the day's own exercises: reorder, or take off the day. */
-  onUp?: () => void;
-  onDown?: () => void;
-  onRemove?: () => void;
-};
-
-/**
- * One exercise: its sets so far, what they were last time, and the next set ready to go.
- * Forwards its ref: the list animates it with `AnimatePresence mode="popLayout"`.
- */
-const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBlock(
-  { exercise, today, dayKey, onUp, onDown, onRemove },
-  ref,
-) {
-  const lifts = useAppStore((s) => s.data.lifts);
-  const addLift = useAppStore((s) => s.addLift);
-  const removeLift = useAppStore((s) => s.removeLift);
-
-  const done = expandSets(today);
-  const prev = previousSession(lifts, exercise.id, dayKey);
-  const prevSets = prev ? expandSets(prev.entries) : [];
-  // The next set starts from the one just logged, else from last time's matching set.
-  const seed =
-    done[done.length - 1] ?? prevSets[done.length] ?? prevSets[0] ?? lastEntry(lifts, exercise.id);
-  const [kg, setKg] = useState(seed?.kg ?? 20);
-  const [reps, setReps] = useState(seed?.reps ?? 8);
-
-  function log(next = { kg, reps }) {
-    addLift(exercise.id, 1, next.reps, next.kg);
-  }
-
-  // Fixed columns, not fractions: a set is read left to right, and kilograms and reps
-  // spread across a wide card were a head-turn apart.
-  const cols = 'grid grid-cols-[36px_96px_184px_160px_auto] items-center gap-x-4';
-
-  return (
-    <motion.div
-      ref={ref}
-      layout
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.98 }}
-      transition={smooth}
-      className="rounded-md bg-surface-sunken/60 px-3 md:px-4 py-4"
-    >
-      <div className="flex items-start justify-between gap-3 px-1">
-        <div className="min-w-0">
-          <h3 className="font-sans text-title-md text-ink">{exercise.name}</h3>
-          <p className="text-meta text-ink-3 mt-0.5">
-            {MUSCLE_LABEL[exercise.muscle]}
-            {prev ? ` · last time ${shortDate(prev.date.getTime())}` : ' · first time'}
+      {templates.length ? (
+        <div className="mt-6">
+          <p className="font-ui text-label uppercase text-ink-3">
+            {programs.length ? 'Templates' : 'Start from a template'}
           </p>
-        </div>
-        {onRemove ? (
-          <div className="flex items-center gap-0.5 shrink-0">
-            <IconButton
-              icon="arrow_upward"
-              label="Move up"
-              size="sm"
-              disabled={!onUp}
-              onClick={onUp}
-            />
-            <IconButton
-              icon="arrow_downward"
-              label="Move down"
-              size="sm"
-              disabled={!onDown}
-              onClick={onDown}
-            />
-            <IconButton
-              icon="close"
-              label={`Take ${exercise.name} off this day`}
-              size="sm"
-              onClick={onRemove}
-            />
-          </div>
-        ) : (
-          <span className="font-ui text-meta text-ink-4 shrink-0">Not in this day</span>
-        )}
-      </div>
-
-      <div className="mt-3 overflow-x-auto no-scrollbar">
-        <div className="min-w-[600px] max-w-[760px]">
-          <div className={`${cols} px-1 pb-1.5 font-ui text-label uppercase text-ink-4`}>
-            <span>Set</span>
-            <span>Previous</span>
-            <span className="text-center">Kg</span>
-            <span className="text-center">Reps</span>
-            <span />
-          </div>
-
-          <AnimatePresence initial={false}>
-            {done.map((s, i) => (
-              <motion.div
-                key={`${s.entryId}-${i}`}
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={snappy}
-                className={`${cols} h-11 px-1 rounded border-b border-hairline`}
+          <div className="mt-2 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+            {templates.map((t) => (
+              <button
+                key={t.name}
+                type="button"
+                onClick={() => start(t.name, t.exerciseIds)}
+                className="pressable text-left rounded-md border border-hairline-strong hover:bg-surface-hover p-3.5"
               >
-                <span className="grid place-items-center w-7 h-7 rounded-full bg-action text-on-action figure text-num-sm">
-                  {i + 1}
+                <span className="block text-title-sm text-ink">{t.name}</span>
+                <span className="block mt-1 text-meta text-ink-3">
+                  {plural(t.exerciseIds.length, 'exercise')}
                 </span>
-                <span className="figure text-num-sm text-ink-3 truncate">
-                  {prevSets[i] ? setLabel(prevSets[i].kg, prevSets[i].reps) : '—'}
-                </span>
-                <span className="figure text-num-md text-ink text-center">
-                  {s.kg > 0 ? kgFigure(s.kg) : 'BW'}
-                </span>
-                <span className="figure text-num-md text-ink text-center">{s.reps}</span>
-                <span className="flex items-center justify-end gap-1">
-                  <Icon name="check" className="text-[18px] text-ink-2" />
-                  <IconButton
-                    icon="close"
-                    label={`Remove set ${i + 1}`}
-                    size="sm"
-                    onClick={() => removeLift(s.entryId)}
-                  />
-                </span>
-              </motion.div>
+              </button>
             ))}
-          </AnimatePresence>
-
-          {/* The next set: filled in, one press to log. Enter in either field logs too. */}
-          <div className={`${cols} pt-2.5 px-1`}>
-            <span className="grid place-items-center w-7 h-7 rounded-full border border-hairline-strong text-ink-3 figure text-num-sm">
-              {done.length + 1}
-            </span>
-            <span className="figure text-num-sm text-ink-4 truncate">
-              {prevSets[done.length]
-                ? setLabel(prevSets[done.length].kg, prevSets[done.length].reps)
-                : '—'}
-            </span>
-            <Stepper
-              label={`${exercise.name} weight`}
-              value={kg}
-              step={2.5}
-              min={LIFT_LIMITS.kg.min}
-              max={LIFT_LIMITS.kg.max}
-              format={kgFigure}
-              editUnit="kg"
-              onChange={setKg}
-              onSubmit={(v) => log({ kg: v, reps })}
-            />
-            <Stepper
-              label={`${exercise.name} reps`}
-              value={reps}
-              step={1}
-              min={LIFT_LIMITS.reps.min}
-              max={LIFT_LIMITS.reps.max}
-              onChange={setReps}
-              onSubmit={(v) => log({ kg, reps: v })}
-            />
-            <Button variant="primary" icon="check" onClick={() => log()}>
-              Log set
-            </Button>
           </div>
         </div>
-      </div>
-    </motion.div>
+      ) : null}
+
+      <form
+        className="mt-6 flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          startNamed();
+        }}
+      >
+        <TextInput
+          value={name}
+          maxLength={32}
+          placeholder="Or name a new one, e.g. Arms"
+          aria-label="Workout name"
+          onChange={(e) => setName(e.target.value)}
+          className="w-full sm:w-[320px]"
+        />
+        <Button type="submit" variant="primary" icon="arrow_forward" disabled={!name.trim()}>
+          Start
+        </Button>
+      </form>
+    </section>
   );
-});
+}
