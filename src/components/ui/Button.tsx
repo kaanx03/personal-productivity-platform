@@ -107,7 +107,7 @@ const SIZES: Record<ButtonSize, string> = {
 };
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-action text-white hover:bg-action-hover shadow-raise',
+  primary: 'bg-action text-on-action hover:bg-action-hover shadow-raise',
   secondary: 'bg-surface text-ink shadow-raise hover:bg-surface-hover',
   ghost: 'bg-transparent text-ink-2 hover:bg-action-soft hover:text-ink',
   danger: 'bg-danger text-white hover:brightness-110 shadow-raise',

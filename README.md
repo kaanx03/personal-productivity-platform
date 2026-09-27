@@ -1,7 +1,5 @@
 # Aura
 
-Habit tracking and quitting, as a desktop app. Tauri v2 + React + TypeScript.
-
 - **Design and behavior reference:** [aura-design.html](aura-design.html) — open it in a
   browser. It is the source of truth for colors, spacing, typography, animations, and all
   calculations.
@@ -36,9 +34,9 @@ pnpm tauri build    # installers
 ## Layout
 
 ```
-src/app/            shell: Header, Sidebar, MobileNav, view router
+src/app/            shell: App (current page, sheets, theme), Header (page tabs)
 src/components/ui/  shared primitives
-src/features/       one folder per screen
+src/features/       one folder per area; each page lives in its area
 src/domain/         pure logic + Vitest tests, no React and no DB
 src/db/             SQLite migrations, client, repositories
 src/store/          Zustand stores

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { forwardRef, useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { TOAST_DURATION, useToast, type ToastItem } from '../../lib/toast';
 import { smooth } from '../../lib/motion';
@@ -24,7 +24,8 @@ export function Toast() {
   );
 }
 
-function ToastRow({ item }: { item: ToastItem }) {
+/** Forwards its ref: `AnimatePresence mode="popLayout"` measures the row it pops. */
+const ToastRow = forwardRef<HTMLDivElement, { item: ToastItem }>(function ToastRow({ item }, ref) {
   const dismiss = useToast((s) => s.dismiss);
 
   useEffect(() => {
@@ -34,8 +35,9 @@ function ToastRow({ item }: { item: ToastItem }) {
 
   return (
     <motion.div
+      ref={ref}
       layout
-      className="flex items-center gap-2.5 h-10 pl-3 pr-4 rounded-md bg-ink text-white shadow-panel max-w-[90vw]"
+      className="flex items-center gap-2.5 h-10 pl-3 pr-4 rounded-md bg-action text-on-action shadow-panel max-w-[90vw]"
       initial={{ opacity: 0, y: 16, scale: 0.94 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 8, scale: 0.96, transition: { duration: 0.16 } }}
@@ -49,11 +51,11 @@ function ToastRow({ item }: { item: ToastItem }) {
               ? 'text-danger'
               : item.tone === 'success'
                 ? 'text-scale-4'
-                : 'text-white/70'
+                : 'text-on-action/70'
           }`}
         />
       ) : null}
-      <span className="font-ui text-button text-white/95">{item.message}</span>
+      <span className="font-ui text-button text-on-action/95">{item.message}</span>
     </motion.div>
   );
-}
+});

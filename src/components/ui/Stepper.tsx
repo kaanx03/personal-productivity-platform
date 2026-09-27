@@ -20,6 +20,12 @@ type StepperProps = {
   format?: (value: number) => string;
   /** Sits next to the field while typing, when `format` hides what the number means. */
   editUnit?: string;
+  /**
+   * Enter in the typed field: commit the number *and* act on it. The weight card logs on
+   * Enter this way — typing a new weight and pressing Enter used to update only the
+   * stepper, leaving the reading unsaved until the button was pressed as well.
+   */
+  onSubmit?: (value: number) => void;
 };
 
 /**
@@ -47,6 +53,7 @@ export function Stepper({
   label,
   format,
   editUnit,
+  onSubmit,
 }: StepperProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -60,10 +67,12 @@ export function Stepper({
     if (editing) inputRef.current?.select();
   }, [editing]);
 
-  function commit() {
+  function commit(submit = false) {
     const parsed = Number(draft.replace(',', '.'));
-    if (Number.isFinite(parsed)) onChange(clamp(parsed));
+    const next = Number.isFinite(parsed) && draft.trim() !== '' ? clamp(parsed) : value;
+    if (next !== value) onChange(next);
     setEditing(false);
+    if (submit) onSubmit?.(next);
   }
 
   const dark = tone === 'dark';
@@ -94,9 +103,13 @@ export function Stepper({
               inputMode="decimal"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              onBlur={commit}
+              onBlur={() => commit()}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') commit();
+                if (e.key === 'Enter') {
+                  // Inside a form this would also submit it; the stepper decides instead.
+                  e.preventDefault();
+                  commit(true);
+                }
                 if (e.key === 'Escape') setEditing(false);
               }}
               aria-label={label}

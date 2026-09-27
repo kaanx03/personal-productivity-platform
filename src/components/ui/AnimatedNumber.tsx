@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { decimalsForStep } from '../../domain/format';
-import { isReduced, useMotionPref } from '../../lib/motionPref';
 
 /**
  * Counts from the previous value to the new one instead of swapping digits.
@@ -29,8 +28,6 @@ export function AnimatedNumber({
   duration?: number;
   className?: string;
 }) {
-  const pref = useMotionPref((s) => s.pref);
-  const reduced = isReduced(pref);
   const [shown, setShown] = useState(value);
   const from = useRef(value);
   const raf = useRef<number>();
@@ -42,8 +39,8 @@ export function AnimatedNumber({
     const places = decimalsForStep(unit);
     const round = (n: number) => Number(n.toFixed(places));
 
-    // Nothing to watch: no change, motion off, or a jump of only a step or two.
-    if (delta === 0 || reduced || Math.abs(delta) <= unit * 2) {
+    // Nothing to watch: no change, or a jump of only a step or two.
+    if (delta === 0 || Math.abs(delta) <= unit * 2) {
       setShown(value);
       from.current = value;
       return;
@@ -69,7 +66,7 @@ export function AnimatedNumber({
       if (raf.current) cancelAnimationFrame(raf.current);
       from.current = value;
     };
-  }, [value, step, duration, reduced]);
+  }, [value, step, duration]);
 
   return <span className={className}>{format(shown)}</span>;
 }

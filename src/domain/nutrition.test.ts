@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  burnedOn,
   kcalLeft,
   kcalOn,
   latestWeight,
   mealTotal,
   mealsOn,
+  netKcal,
   weightBounds,
   weightChange,
   weightSeries,
@@ -117,5 +119,16 @@ describe('weightBounds', () => {
   it('survives an empty series rather than returning an inverted range', () => {
     const b = weightBounds([]);
     expect(b.max).toBeGreaterThan(b.min);
+  });
+});
+
+describe('burned and net', () => {
+  const meals = { '2025-09-24': [{ id: 'm', label: '', kcal: 2000 }] };
+  const burned = { '2025-09-24': [{ id: 'b', label: 'Run', kcal: 450 }] };
+
+  it('sums burned calories and nets them against what was eaten', () => {
+    expect(burnedOn(burned, '2025-09-24')).toBe(450);
+    expect(burnedOn(burned, '2025-09-23')).toBe(0);
+    expect(netKcal(meals, burned, '2025-09-24')).toBe(1550);
   });
 });

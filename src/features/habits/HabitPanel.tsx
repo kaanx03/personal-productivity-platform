@@ -170,8 +170,8 @@ export function HabitPanel({
                     className="pressable relative aspect-square rounded-sm overflow-hidden bg-surface-sunken"
                     style={{
                       boxShadow: selected
-                        ? '0 0 0 2px #ffffff, 0 0 0 4px #18181b'
-                        : 'inset 0 0 0 1px rgba(22,23,27,0.08)',
+                        ? '0 0 0 2px rgb(var(--c-surface)), 0 0 0 4px rgb(var(--c-ink))'
+                        : 'inset 0 0 0 1px rgb(var(--c-ink) / 0.08)',
                     }}
                   >
                     {img ? (
@@ -243,7 +243,7 @@ export function HabitPanel({
                             onClick={() => applyUnitPreset(p)}
                             className={`pressable h-8 px-3 rounded font-ui text-button-sm transition-colors duration-150 ease-out ${
                               selected
-                                ? 'bg-action text-white'
+                                ? 'bg-action text-on-action'
                                 : 'bg-surface-sunken text-ink-3 hover:bg-action-soft hover:text-ink'
                             }`}
                           >
@@ -306,7 +306,7 @@ export function HabitPanel({
                     }}
                     className={`pressable flex-1 h-10 rounded font-ui text-button-sm ${
                       on
-                        ? 'bg-action text-white'
+                        ? 'bg-action text-on-action'
                         : 'bg-surface-sunken text-ink-3 hover:bg-action-soft hover:text-ink'
                     }`}
                   >

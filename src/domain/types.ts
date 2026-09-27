@@ -63,11 +63,77 @@ export type MealMap = Record<string, MealEntry[]>;
 /** `weights[dateKey] = kilograms`. One reading per day; a second one replaces it. */
 export type WeightMap = Record<string, number>;
 
+/** A day's calories burned — a workout, a walk. Same shape as a meal, counted the other way. */
+export type BurnEntry = { id: string; label: string; kcal: number };
+
+/** `burned[dateKey] = [...]`. */
+export type BurnMap = Record<string, BurnEntry[]>;
+
+
+  'tarawih',
+  'nafl',
+] as const;
+
+
+
+
+
+
+
+// ── Study ────────────────────────────────────────────────────────────────
+
+export type TopicStatus = 'todo' | 'doing' | 'done';
+
 /**
- * The whole persisted state, and the shape of a backup file.
+ * Something being studied, under a subject ("Java" → "Generics"). Focus minutes are
+ * credited to the active topic as well as to the day.
+ */
+export type Topic = {
+  id: string;
+  subject: string;
+  name: string;
+  status: TopicStatus;
+  /** Focus-timer minutes spent on it. */
+  minutes: number;
+  created: string;
+  /** `YYYY-MM-DD` it was marked done. */
+  doneOn?: string;
+};
+
+// ── Gym ──────────────────────────────────────────────────────────────────
+
+export const MUSCLES = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core'] as const;
+export type Muscle = (typeof MUSCLES)[number];
+
+export type Exercise = { id: string; name: string; muscle: Muscle };
+
+/** A named routine — "Push", "Legs" — and the exercises in it, in order. */
+export type Program = { id: string; name: string; exerciseIds: string[] };
+
+/**
+ * One line of a workout: `sets × reps @ kg`. Several lines for one exercise on one day are
+ * fine — a heavy top set and lighter back-off sets are two lines.
+ */
+export type LiftEntry = { id: string; exerciseId: string; sets: number; reps: number; kg: number };
+
+/** `lifts[dateKey] = [...]`, in the order logged. */
+export type LiftMap = Record<string, LiftEntry[]>;
+
+// ── The day itself ───────────────────────────────────────────────────────
+
+export type DayRating = 1 | 2 | 3 | 4 | 5;
+
+/** How the day went, 1–5, and the journal written when it was closed. */
+export type DayEntry = { rating: DayRating; text: string; closedAt: number };
+
+/** `days[dateKey] = { rating, text }`. */
+export type DayMap = Record<string, DayEntry>;
+
+/**
+ * The whole persisted state.
  *
- * additive — a backup written without one reads back empty rather than failing — so the
- * version has not moved.
+ * Everything after `weights` was added later. Each is additive — state saved without one
+ * reads back empty rather than failing — so the version has not moved.
  */
 export type AppState = {
   v: number;
@@ -77,5 +143,18 @@ export type AppState = {
   focus: FocusMap;
   meals: MealMap;
   weights: WeightMap;
+  burned: BurnMap;
+  topics: Topic[];
+  /** The topic focus minutes are currently credited to, if any. */
+  activeTopic: string | null;
+  exercises: Exercise[];
+  programs: Program[];
+  lifts: LiftMap;
+  days: DayMap;
+  /**
+   * The first day this app was used. Journals are only ever asked for from here on — a
+   * fresh install must not demand an entry for the day before it existed.
+   */
+  since: string;
   lastBackup: number | null;
 };

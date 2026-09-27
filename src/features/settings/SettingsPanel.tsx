@@ -3,37 +3,36 @@ import { Button } from '../../components/ui/Button';
 import { Segmented } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
 import { Panel } from '../../components/ui/Panel';
+import { Select } from '../../components/ui/Select';
 import { Stepper } from '../../components/ui/Stepper';
-import { shortDate } from '../../domain/dates';
 import { formatDuration } from '../../domain/duration';
 import { TIMER_LIMITS, type TimerSettings } from '../../domain/pomodoro';
-import { KCAL_LIMITS, resolveLocation, useDailyPref } from '../../lib/dailyPref';
-import { useMotionPref, type MotionPref } from '../../lib/motionPref';
+import { KCAL_LIMITS, useDailyPref } from '../../lib/dailyPref';
 import { useTimerSettings } from '../../lib/timerPref';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
 
-const systemReduced = () =>
-  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * Settings is a panel, not a screen: it is opened rarely and would otherwise be a tab
- * competing with the one screen that gets used daily. Rows, hairlines, no cards — and
+ * Settings is a panel, not a page: it is opened rarely. Rows, hairlines, no cards — and
  * the only coloured thing on it is the action that cannot be undone.
+ *
+ * animations are always on, and backup and sample data are gone — each was a choice
+ * nobody here makes.
  */
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
-  const lastBackup = useAppStore((s) => s.data.lastBackup);
-  const habits = useAppStore((s) => s.data.habits);
-  const loadSample = useAppStore((s) => s.loadSample);
+  const data = useAppStore((s) => s.data);
   const wipe = useAppStore((s) => s.wipe);
-  const motionPref = useMotionPref((s) => s.pref);
-  const setMotionPref = useMotionPref((s) => s.set);
   const timer = useTimerSettings((s) => s.settings);
   const setTimer = useTimerSettings((s) => s.set);
   const daily = useDailyPref((s) => s.pref);
   const setDaily = useDailyPref((s) => s.set);
-  const here = resolveLocation(daily);
   const [confirming, setConfirming] = useState(false);
+  const hasData =
+    data.habits.length > 0 ||
+    Object.keys(data.logs).length > 0 ||
+    Object.keys(data.days).length > 0 ||
+    Object.keys(data.lifts).length > 0;
 
   // Each field writes straight through — a panel with its own Save button would be a
   // second, quieter notion of "saved" sitting next to the habit sheet's.
@@ -43,97 +42,19 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
     <Panel title="Settings" onClose={onClose}>
       <div className="space-y-0">
         <Row
-          body="Times are computed on this machine from your location, so they work offline. They can sit a minute either side of a printed timetable — authorities round, and some add a margin of their own."
         >
-          <div className="space-y-5">
-            <div>
-              <p className="font-ui text-label uppercase text-ink-3 mb-2">Location</p>
-              <div className="flex flex-wrap gap-1.5">
-                {/* Auto is first and is the default: it follows this computer's time zone,
-                    which is the only thing that stays right when you travel. */}
-                <button
-                  type="button"
-                  className={`pressable h-8 px-3 rounded font-ui text-button-sm transition-colors duration-150 ease-out ${
-                      ? 'bg-action text-white'
-                      : 'bg-surface-sunken text-ink-3 hover:bg-action-soft hover:text-ink'
-                  }`}
-                >
-                  Auto · {here.label}
-                </button>
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      aria-pressed={selected}
-                      className={`pressable h-8 px-3 rounded font-ui text-button-sm transition-colors duration-150 ease-out ${
-                        selected
-                          ? 'bg-action text-white'
-                          : 'bg-surface-sunken text-ink-3 hover:bg-action-soft hover:text-ink'
-                      }`}
-                    >
-                      {c.label}
-                    </button>
-                  );
-                })}
-              </div>
-              {/* Somewhere else entirely: nudge the coordinates directly. */}
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <Stepper
-                  label="Latitude"
-                  value={here.lat}
-                  step={0.05}
-                  min={-90}
-                  max={90}
-                  format={(v) => `${Math.abs(v).toFixed(2)}° ${v < 0 ? 'S' : 'N'}`}
-                />
-                <Stepper
-                  label="Longitude"
-                  value={here.lng}
-                  step={0.05}
-                  min={-180}
-                  max={180}
-                  format={(v) => `${Math.abs(v).toFixed(2)}° ${v < 0 ? 'W' : 'E'}`}
-                />
-              </div>
-            </div>
-
-            <div>
-              <p className="font-ui text-label uppercase text-ink-3 mb-2">Calculation</p>
-              <div className="flex flex-wrap gap-1.5">
-                {METHODS.map((m) => {
-                  const selected = daily.method === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => setDaily({ method: m.id })}
-                      className={`pressable h-8 px-3 rounded font-ui text-button-sm transition-colors duration-150 ease-out ${
-                        selected
-                          ? 'bg-action text-white'
-                          : 'bg-surface-sunken text-ink-3 hover:bg-action-soft hover:text-ink'
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <Segmented
-                options={[
-                  { value: 'standard', label: 'Standard' },
-                ]}
-              />
-            </div>
+          <div>
+            <p className="font-ui text-label uppercase text-ink-3 mb-2">Location</p>
+            <Select
+              label="Location"
+              icon="location_on"
+            />
           </div>
         </Row>
 
         <Row
           title="Calories"
-          body="The daily target the Calories card counts against. It is a line to see, not a limit the app enforces."
+          body="The daily target the Gym page's calorie card counts against. It is a line to see, not a limit the app enforces."
         >
           <div className="max-w-[220px]">
             <Stepper
@@ -150,7 +71,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
 
         <Row
           title="Focus timer"
-          body={`Phase lengths for the timer on the main screen. A long break follows every ${timer.interval} focus sessions.`}
+          body={`Phase lengths for the timer on the Study page. A long break follows every ${timer.interval} focus sessions.`}
         >
           <div className="space-y-5">
             <div className="grid grid-cols-2 gap-x-4 gap-y-5">
@@ -205,72 +126,9 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         </Row>
 
         <Row
-          title="Animations"
-          body={
-            systemReduced()
-              ? 'Windows currently has animation effects switched off system-wide. Aura overrides that by default — set this to Match system if you would rather it followed.'
-              : 'Cards, panels and numbers move on springs. Turn it down if you prefer everything instant.'
-          }
-        >
-          <Segmented
-            label="Animations"
-            value={motionPref}
-            onChange={(v: MotionPref) => {
-              setMotionPref(v);
-              toast.done(
-                v === 'full'
-                  ? 'Animations on.'
-                  : v === 'reduced'
-                    ? 'Animations off.'
-                    : 'Following system.',
-              );
-            }}
-            options={[
-              { value: 'full', label: 'On' },
-              { value: 'system', label: 'Match system' },
-              { value: 'reduced', label: 'Off' },
-            ]}
-          />
-        </Row>
-
-        <Row
-          title="Backup"
-          body={
-            lastBackup
-              ? `Last exported ${shortDate(lastBackup)}. Plain JSON you keep yourself.`
-              : 'Export every habit and log to a JSON file. Arrives once data lives in SQLite.'
-          }
-        >
-          <div className="flex gap-2">
-            <Button size="sm" icon="download" disabled title="Arrives in phase 4">
-              Export
-            </Button>
-            <Button size="sm" variant="ghost" icon="upload" disabled title="Arrives in phase 4">
-              Import
-            </Button>
-          </div>
-        </Row>
-
-        <Row
-          title="Sample data"
-          body="Replace everything with the demo set — eight habits and ninety days of history."
-        >
-          <Button
-            size="sm"
-            onClick={() => {
-              loadSample();
-              toast.done('Sample data loaded.');
-            }}
-          >
-            Load sample
-          </Button>
-        </Row>
-
-        <Row
           title="Delete everything"
           body={
-            habits.length
-              ? `Removes all ${habits.length} habits and every day you have logged. This cannot be undone.`
+            hasData
               : 'Nothing to delete yet.'
           }
           danger
@@ -298,7 +156,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
               size="sm"
               variant="ghost"
               icon="delete"
-              disabled={!habits.length}
+              disabled={!hasData}
               className="text-danger"
               onClick={() => setConfirming(true)}
             >

@@ -1,4 +1,10 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
+import {
+  forwardRef,
+  useId,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+} from 'react';
 
 /**
  * Inputs sit *in* the surface rather than being drawn on top of it: a sunken well, no
@@ -10,7 +16,7 @@ const well =
   'w-full rounded bg-surface-sunken text-ink border-0 shadow-inset ' +
   'placeholder:text-ink-4 ' +
   'transition-[background-color,box-shadow] duration-2 ease-out ' +
-  'hover:bg-[#eeeef1] focus:bg-surface ' +
+  'hover:bg-surface-sunken-hover focus:bg-surface ' +
   'disabled:opacity-45 disabled:cursor-not-allowed';
 
 export const inputClass = `${well} h-10 px-3 text-body`;
@@ -31,6 +37,20 @@ export function TextInput({
     />
   );
 }
+
+/** A text field for writing at length — the same well as `TextInput`, grown to a page. */
+export const TextArea = forwardRef<
+  HTMLTextAreaElement,
+  TextareaHTMLAttributes<HTMLTextAreaElement>
+>(function TextArea({ className = '', ...rest }, ref) {
+  return (
+    <textarea
+      ref={ref}
+      className={`${well} block px-3.5 py-3 text-body resize-none ${className}`}
+      {...rest}
+    />
+  );
+});
 
 /**
  * Label, control, and its supporting line, aligned the same way everywhere.

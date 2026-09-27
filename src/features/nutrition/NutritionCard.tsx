@@ -2,22 +2,27 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
 import { Button } from '../../components/ui/Button';
-import { TextInput } from '../../components/ui/Field';
+import { Segmented, TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
 import { Stepper } from '../../components/ui/Stepper';
 import { dkey, today as todayFn } from '../../domain/dates';
 import { num } from '../../domain/format';
-import { kcalOn, mealsOn } from '../../domain/nutrition';
+import { burnedOn, kcalOn, mealsOn } from '../../domain/nutrition';
 import { useDailyPref } from '../../lib/dailyPref';
 import { smooth, snappy } from '../../lib/motion';
-import { isReduced, useMotionPref } from '../../lib/motionPref';
 import { useAppStore } from '../../store/useAppStore';
 
 /** One press of the stepper: the granularity a label on a packet is written in. */
 const KCAL_STEP = 10;
 
+type Side = 'in' | 'out';
+
 /**
- * Calories in.
+ * Calories in and out.
+ *
+ * Two lists behind one switch: what was eaten, and what was burned. The big figure is what
+ * was eaten; the line under it nets the burn against it, and "left" is the target minus
+ * that net — a hard session buys back what it cost.
  *
  * A log, not a habit — so there is no ramp and no colour here. Going over the target is
  * information, not a failure, and the bar says so by simply filling past its own end rather
@@ -25,23 +30,35 @@ const KCAL_STEP = 10;
  */
 export function NutritionCard() {
   const meals = useAppStore((s) => s.data.meals);
+  const burned = useAppStore((s) => s.data.burned);
   const addMeal = useAppStore((s) => s.addMeal);
   const removeMeal = useAppStore((s) => s.removeMeal);
+  const addBurn = useAppStore((s) => s.addBurn);
+  const removeBurn = useAppStore((s) => s.removeBurn);
   const target = useDailyPref((s) => s.pref.kcalTarget);
+  const [side, setSide] = useState<Side>('in');
 
   const key = dkey(todayFn());
-  const entries = mealsOn(meals, key);
-  const total = kcalOn(meals, key);
-  const left = target - total;
-  const filled = target > 0 ? Math.min(100, (total / target) * 100) : 0;
-  const over = total > target;
+  const eaten = kcalOn(meals, key);
+  const out = burnedOn(burned, key);
+  const total = eaten;
+  const net = eaten - out;
+  const left = target - net;
+  const filled = target > 0 ? Math.min(100, (Math.max(0, net) / target) * 100) : 0;
+  const over = net > target;
+  const entries = side === 'in' ? mealsOn(meals, key) : (burned[key] ?? []);
 
   const [label, setLabel] = useState('');
   const [kcal, setKcal] = useState(400);
 
+  function add(value: number) {
+    if (side === 'in') addMeal(label, value);
+    else addBurn(label, value);
+    setLabel('');
+  }
+
   // The list is newest last and its box never grows, so a new entry lands below the fold
   // once a few are logged. Follow it down — only on an add; a removal stays where it is.
-  const motionPref = useMotionPref((s) => s.pref);
   const listRef = useRef<HTMLDivElement>(null);
   const shown = useRef(entries.length);
   useEffect(() => {
@@ -49,16 +66,15 @@ export function NutritionCard() {
     if (list && entries.length > shown.current) {
       list.scrollTo({
         top: list.scrollHeight,
-        behavior: isReduced(motionPref) ? 'auto' : 'smooth',
+        behavior: 'smooth',
       });
     }
     shown.current = entries.length;
-  }, [entries.length, motionPref]);
+  }, [entries.length]);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    addMeal(label, kcal);
-    setLabel('');
+    add(kcal);
   }
 
   return (
@@ -106,13 +122,30 @@ export function NutritionCard() {
         />
       </div>
 
-      <form onSubmit={submit} className="mt-6 grid grid-cols-[minmax(0,1fr)_auto] gap-2.5">
+      <p className="mt-2.5 font-ui text-meta text-ink-3">
+        <span className="text-ink-2">{num(out)}</span> burned ·{' '}
+        <span className="text-ink-2">{num(net)}</span> net
+      </p>
+
+      <div className="mt-5">
+        <Segmented
+          label="Eaten or burned"
+          value={side}
+          onChange={setSide}
+          options={[
+            { value: 'in', label: 'Eaten' },
+            { value: 'out', label: 'Burned' },
+          ]}
+        />
+      </div>
+
+      <form onSubmit={submit} className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2.5">
         <TextInput
           value={label}
           maxLength={28}
           onChange={(e) => setLabel(e.target.value)}
-          placeholder="What did you eat?"
-          aria-label="What did you eat"
+          placeholder={side === 'in' ? 'What did you eat?' : 'What burned it? Gym, a walk'}
+          aria-label={side === 'in' ? 'What did you eat' : 'What burned it'}
         />
         <div className="w-[150px] shrink-0">
           <Stepper
@@ -123,10 +156,11 @@ export function NutritionCard() {
             max={4000}
             unit="kcal"
             onChange={setKcal}
+            onSubmit={add}
           />
         </div>
         <Button type="submit" variant="primary" icon="add" className="col-span-2">
-          Add
+          {side === 'in' ? 'Add eaten' : 'Add burned'}
         </Button>
       </form>
 
@@ -167,7 +201,7 @@ export function NutritionCard() {
                     <span className="figure text-num-sm text-ink-2 shrink-0">{num(e.kcal)}</span>
                     <button
                       type="button"
-                      onClick={() => removeMeal(e.id)}
+                      onClick={() => (side === 'in' ? removeMeal(e.id) : removeBurn(e.id))}
                       aria-label={`Remove ${e.label || 'entry'}`}
                       className="pressable grid place-items-center w-6 h-6 shrink-0 rounded text-ink-4 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-action-soft hover:text-ink"
                     >
@@ -178,7 +212,9 @@ export function NutritionCard() {
               </AnimatePresence>
             </motion.ul>
           ) : (
-            <p className="text-meta text-ink-4 py-2">Nothing logged today.</p>
+            <p className="text-meta text-ink-4 py-2">
+              {side === 'in' ? 'Nothing eaten logged today.' : 'Nothing burned logged today.'}
+            </p>
           )}
         </div>
       </div>

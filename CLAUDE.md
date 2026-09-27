@@ -1,17 +1,24 @@
 # CLAUDE.md — Aura
 
-A habit tracker. Desktop, local-only, one screen.
-
 ## Scope
 
-| Surface                    | Does                                                                     |
-| -------------------------- | ------------------------------------------------------------------------ |
-| _New / edit habit_ (panel) | Slides in from the top right.                                            |
+| Page / panel               | Does                                                                        |
+| -------------------------- | --------------------------------------------------------------------------- |
+| **Study**                  | The focus timer, its week, and subjects → topics that collect focus time.   |
+| **Gym**                    | Night theme. Programs, today's session, lift progress, weight, calories.    |
+| **Mood**                   | Day ratings over 30/90 days and every journal entry.                        |
+| _New / edit habit_ (panel) | Slides in from the top right.                                               |
+| _Journal_ (panel)          | Rating + ~200 words. Yesterday's, if left open, cannot be dismissed.        |
+| _Program_ (panel)          | Name and ordered exercises; your own exercises join the library.            |
 
-**Removed from the product — do not reintroduce:** quitting (quits, cravings, relapses,
-seals, currency), the 1–5 day rating and its notes, the journal, the Progress/calendar
-screen, the sidebar, the separate Habits management screen, and top-level navigation.
-Anything in `ROADMAP.md` or `aura-design.html` that describes them is obsolete history.
+**The owner reversed the single-screen rule in September 2026**, and brought back the 1–5
+day rating and the journal, in new forms: the rating wears the ramp's five colours and the
+journal is required (see _The day's close_ below). Pages are header tabs, not a sidebar.
+
+**Still removed — do not reintroduce:** quitting (quits, cravings, relapses, seals,
+currency), the Progress/calendar screen, the sidebar, and the separate Habits management
+screen. Anything in `ROADMAP.md` or `aura-design.html` that describes them is obsolete
+history.
 
 ## The three ideas this product runs on
 
@@ -19,10 +26,6 @@ Anything in `ROADMAP.md` or `aura-design.html` that describes them is obsolete h
    picture. While the goal is open the image is dimmed and desaturated with the numbers
    over it; finishing restores it in full and presses a stamp across the card. That single
    transition is the payoff, so nothing else on the screen is allowed to compete with it.
-2. **Colour means one thing: progress.** The interface is achromatic — warm paper, warm
-   ink, and a near-black for actions. The only palette is a five-step ramp (red → deep
-   green) keyed to how close a habit is to its goal. Because the UI adds no hue of its
-   own, a glance at a screen is a glance at progress.
 3. **No browser defaults.** Native number spinners are off globally; values change through
    `Stepper`, which holds to repeat and accepts typing. Focus is a halo, never an outline.
 
@@ -51,12 +54,14 @@ Target platforms: Windows first, then macOS. Linux secondary.
 
 ```
 src/
-├─ app/                 # App.tsx, Header
-├─ components/ui/       # Button, Field, Stepper, Panel, AnimatedNumber, Toast, Icon
+├─ app/                 # App.tsx (view + sheet state, theme), Header (tabs), nav.ts
+├─ components/ui/       # Button, Field (+TextArea), Select, Stepper, Panel, AnimatedNumber, Toast, Icon
 ├─ features/
-│  ├─ habits/           # DayHeader, HabitsView (the wall), HabitCard, HabitPanel (sheet)
-│  ├─ focus/            # FocusSection = FocusTimer + FocusWeek; useFocusTimer
-│  ├─ nutrition/        # NutritionSection = NutritionCard + WeightCard
+│  ├─ habits/           # TodayPage, DayHeader, HabitsView (the wall), HabitCard, HabitPanel
+│  ├─ focus/            # StudyPage = FocusTimer + FocusWeek + Topics; useFocusTimer
+│  ├─ gym/              # GymPage, Session (today's lifts), Progress, ProgramPanel
+│  ├─ nutrition/        # NutritionCard (eaten/burned) + WeightCard — shown on Gym
+│  ├─ mood/             # MoodPage, CloseDayCard, JournalPanel, RatingPicker
 │  └─ settings/         # SettingsPanel
 ├─ domain/              # PURE functions + tests (no UI, no DB)
 │  ├─ dates.ts          # dkey, pkey, addDays, WEEK, timeOfDay
@@ -66,20 +71,21 @@ src/
 │  ├─ duration.ts       # the `time` unit: minutes in, `1h 30m` out
 │  ├─ pomodoro.ts       # phases, clock, nextPhase, settings clamping
 │  ├─ focus.ts          # the focus week: weekStart, focusWeek, totals
-│  ├─ nutrition.ts      # meal totals, calories left, weight series and bounds
+│  ├─ nutrition.ts      # meal and burn totals, net, weight series and bounds
+│  ├─ gym.ts            # library, e1RM, sessions, progress, lastEntry, labels
+│  ├─ study.ts          # subjects from topics, status cycle
+│  ├─ days.ts           # ratings, word count, pendingDay, rating series and stats
 │  ├─ chart.ts          # smooth path + gridline scale, for the hand-drawn area chart
 │  ├─ format.ts         # num, pct, plural, decimalsForStep
 │  └─ *.test.ts
 ├─ db/                  # (phase 3) migrations, client, repositories
-├─ store/               # Zustand store + seed data
-├─ lib/                 # motion.ts (springs), motionPref, timerPref, dailyPref, toast
+├─ store/               # Zustand store (persisted) + seed data
+├─ lib/                 # motion.ts (springs), timerPref, dailyPref, toast
 └─ styles/              # index.css (system), fonts.css (GT Standard faces)
 ```
 
 ## Rules
 
-1. **Scope is one screen.** Habits first, then focus. Everything else is a panel. A second
-   destination needs a conversation first.
 2. **UI language is English**, short and plain. No decorative labels, no needless
    subtitles, no quotes.
 3. **Code, variables, and commit messages are English.**
@@ -92,10 +98,10 @@ src/
 6. **Ask before adding a dependency** that is not in the stack table.
 7. At the end of every phase `pnpm lint`, `pnpm test`, and `pnpm tauri dev` must all work.
    Then **stop, summarize, and wait for approval**.
-8. **Motion is a user setting, not the OS's alone.** Windows ships animation effects off
-   on many machines, which silently froze this app. `lib/motionPref.ts` offers
-   On / Match system / Off and defaults to **On**; CSS keys off `data-motion` on `<html>`,
-   never off the media query directly. Keyboard focus must be visible — via
+8. **Animations are always on.** Not a setting (the owner removed it), and not the OS's
+   call either: Windows ships animation effects off on many machines, which once silently
+   froze this app. `App` wraps everything in `<MotionConfig reducedMotion="never">`; there
+   is no `data-motion` switch any more. Keyboard focus must be visible — via
    `:focus-visible` and `shadow-focus` only. Never style `:focus`, and never leave an
    outline behind after a mouse click.
 9. **Progress is never communicated by colour alone.** Every band on the ramp has a name
@@ -137,6 +143,13 @@ src/
 `tailwind.config.ts` is the single source. Do not hard-code a colour, size, radius, or
 duration that is not in it.
 
+Every neutral (canvas, surfaces, ink, action, `on-action`) is a CSS variable holding an
+RGB triplet, defined in `index.css` and read as `rgb(var(--c-…) / <alpha-value>)`. That is
+what lets the Gym page go night-dark: `App` sets `data-theme="night"` on `<html>` while it
+is open, and the same components — cards, steppers, sheets, the header — invert with it.
+So: text on `bg-action` is `text-on-action`, never `text-white`; an SVG fill that should
+follow ink uses `style={{ stopColor: 'rgb(var(--c-ink))' }}`.
+
 ### Typography — GT Standard
 
 An optical-size superfamily, declared in `src/styles/fonts.css`. The optical size carries
@@ -149,7 +162,11 @@ the hierarchy, not weight alone.
 | GT Standard S    | `font-ui`      | labels, metadata, buttons              |
 | GT Standard Mono | `font-mono`    | available; nothing currently needs it  |
 
-Only `label` and `label-strong` are ever uppercase. Numbers take `.figure` — proportional
+`font-compressed` is GT Standard L Compressed Black, for the Gym page's headings only, at
+`poster` (96px) and `poster-md` (44px). Only `label` and `label-strong` are ever uppercase
+— plus those compressed posters. Nothing in `font-compressed` below 44px: the black
+compressed cut closes up and stops being legible, so exercise names and tabs there use
+`font-sans`. Numbers take `.figure` — proportional
 with tabular figures locked on, so columns align without the monospace comma gap.
 
 Every GT face carries `unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E`. The trial
@@ -166,13 +183,8 @@ one does; the range pushes Latin Extended and currency symbols to Open Sans.
 - `action` is near-black and is the only thing that says "press this". **Never add an
   accent hue.**
 - `danger` is the single red, for destructive actions only.
-- **`scale.0`–`scale.5`** is the ramp, defined in `domain/scale.ts`. `bandOf(ratio)` maps
-  progress to a band: 0 is untouched, 5 is only ever a finished goal. It colours the habit
-  bars and the day header — and nothing else. Everything the focus timer and the nutrition
-  cards draw — the ring, the cycle dots, both curves and their washes, the calories bar —
-  is ink on purpose: those are totals and effort, not progress toward a goal, and lending
-  them the ramp would make the ramp's one sentence untrue. Spreading the ramp's green over
-  them was tried and reverted; warmth in the neutrals is the lever here, not hue.
+- **Night** (`data-theme="night"`, the Gym page) is the same warm neutrals inverted. Still
+  achromatic.
 
 ### Motion
 
@@ -205,10 +217,18 @@ instead of tweening nonsense. Figures that jump by a whole session go through
 ### Components
 
 `Button` / `IconButton` (five variants, loading and disabled), `Panel` (the top-right
-sheet: focus trap, Escape, animated exit via `AnimatePresence`), `Stepper` (hold to
-repeat, click to type — **never a native number spinner**), `Field` / `TextInput` /
-`Segmented`, `AnimatedNumber`, `Toast`, `Icon`. Compose these rather than restyling an
-element inline.
+sheet: focus trap, Escape, animated exit via `AnimatePresence`; `dismissible={false}` for
+a sheet that must be finished, `wide` for writing), `Stepper` (hold to repeat, click to
+type, `onSubmit` fires on Enter — **never a native number spinner**), `Select` (the
+dropdown: portalled popover, grouped options, keyboard, never a native `<select>`),
+`Field` / `TextInput` / `TextArea` / `Segmented`, `AnimatedNumber`, `Toast`, `Icon`.
+Compose these rather than restyling an element inline.
+
+A child of `<AnimatePresence mode="popLayout">` must forward its ref (Motion measures the
+element it pops); a plain function component there logs a warning and breaks the pop.
+
+Zustand v5: a selector must not build a new object or array (`s.x[k] ?? []`) — that is a
+new snapshot every call and an infinite render loop. Select the map, derive outside.
 
 One icon family throughout: Material Symbols Outlined, `wght 350`, sized per use.
 
@@ -238,8 +258,14 @@ weights(date TEXT PK, kg REAL)
 settings(key TEXT PK, value TEXT)   -- last_backup, sample_loaded …
 ```
 
-Backup format is `{ v: 3, habits, logs, lastBackup }` — the same shape as `AppState`. It is
-not compatible with the web prototype's export.
+`AppState` is **persisted to `localStorage`** (`aura.data`) with zustand's `persist`
+middleware — part of zustand, not a new dependency — until phase 3 moves it to SQLite.
+`normalizeState` fills every missing field on read, so an older save loads with empty
+history for anything it predates rather than crashing. A fresh install starts empty (no
+sample data; `?sample` in development loads `seed()` for screenshots).
+
+Backup is not in the UI any more (the owner removed it); the backup shape would be
+`AppState` itself.
 
 `step` is how much one press adds when logging, and it comes from the unit preset in
 `domain/units.ts` — **the form never asks for it.** A field called "Step" sitting under a
@@ -250,6 +276,21 @@ by 1.
 displayed through `formatDuration` — `45m`, `1h 30m`, `6h` — including inside `Stepper`,
 which takes a `format` for the display and an `editUnit` (`min`) for the raw field.
 Anything comparing against it goes through `isTimeUnit`, which is case-insensitive.
+
+**The day's close.** From 20:00 (`DAY_CLOSE_HOUR`) Today shows a rating card; picking a
+rating opens the journal with it chosen. The entry cannot be saved under 150 words
+(`JOURNAL_MIN_WORDS`; the aim shown is 200). If yesterday was left open, a sheet asks for
+it on start and **cannot be dismissed** (`pendingDay`) — only yesterday, and never for a day
+before `since`. The text being typed is kept as a draft in `localStorage` per day until
+saved.
+
+**Gym.** A program is an ordered list of exercise ids. Each lift row opens on the last
+line logged for it (`lastEntry`) — beating last time is the game. Progress leads with the
+heaviest weight per session and shows the Epley estimated 1RM beside it; changes are
+first-to-latest. Your own exercises can be deleted only until they have history.
+
+**Study.** One topic can be _on_; `logFocus` credits its minutes to the day and to that
+topic. Marking a topic done stops the crediting.
 
 The timer holds a deadline, never a counter: running state is an `endsAt` timestamp and the
 display is derived from `Date.now()`, so a sleeping or throttled machine cannot cost minutes.
@@ -284,7 +325,8 @@ than trusting the PNGs on disk.
 
 ## Phases
 
-Phase 0 setup ✅ · Phase 1 domain ✅ · Phase 2 UI, in-memory ✅ · Phase 3 SQLite ·
+Phase 0 setup ✅ · Phase 1 domain ✅ · Phase 2 UI ✅ (+ pages, persisted to localStorage) ·
+Phase 3 SQLite ·
 Phase 4 backup · Phase 5 desktop features · Phase 6 polish · Phase 7 packaging.
 
 `ROADMAP.md` is the original plan and is **out of date** — it describes quitting, a daily
