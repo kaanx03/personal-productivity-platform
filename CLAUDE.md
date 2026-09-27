@@ -2,18 +2,14 @@
 
 ## Scope
 
-| Page / panel               | Does                                                                        |
-| -------------------------- | --------------------------------------------------------------------------- |
-| **Study**                  | The focus timer, its week, and subjects → topics that collect focus time.   |
-| **Gym**                    | Night theme. Programs, today's session, lift progress, weight, calories.    |
-| **Mood**                   | Day ratings over 30/90 days and every journal entry.                        |
-| _New / edit habit_ (panel) | Slides in from the top right.                                               |
-| _Journal_ (panel)          | Rating + ~200 words. Yesterday's, if left open, cannot be dismissed.        |
-| _Program_ (panel)          | Name and ordered exercises; your own exercises join the library.            |
-
-**The owner reversed the single-screen rule in September 2026**, and brought back the 1–5
-day rating and the journal, in new forms: the rating wears the ramp's five colours and the
-journal is required (see _The day's close_ below). Pages are header tabs, not a sidebar.
+| Page / panel               | Does                                                                         |
+| -------------------------- | ---------------------------------------------------------------------------- |
+| **Study**                  | The focus timer, its week, and subjects → topics that collect focus time.    |
+| **Gym**                    | Night theme. Today's workout set by set, programs, history, progress, body.  |
+| **Mood**                   | Day ratings over 30/90 days and every journal entry.                         |
+| _New / edit habit_ (panel) | Slides in from the top right.                                                |
+| _Journal_ (panel)          | Rating + ~200 words. Yesterday's, if left open, cannot be dismissed.         |
+| _Program_ (panel)          | Name and ordered exercises; your own exercises join the library.             |
 
 **Still removed — do not reintroduce:** quitting (quits, cravings, relapses, seals,
 currency), the Progress/calendar screen, the sidebar, and the separate Habits management
@@ -55,11 +51,11 @@ Target platforms: Windows first, then macOS. Linux secondary.
 ```
 src/
 ├─ app/                 # App.tsx (view + sheet state, theme), Header (tabs), nav.ts
-├─ components/ui/       # Button, Field (+TextArea), Select, Stepper, Panel, AnimatedNumber, Toast, Icon
+├─ components/ui/       # Button, Field (+TextArea), Select, Stepper, Panel, TrendChart, AnimatedNumber, Toast, Icon
 ├─ features/
 │  ├─ habits/           # TodayPage, DayHeader, HabitsView (the wall), HabitCard, HabitPanel
 │  ├─ focus/            # StudyPage = FocusTimer + FocusWeek + Topics; useFocusTimer
-│  ├─ gym/              # GymPage, Session (today's lifts), Progress, ProgramPanel
+│  ├─ gym/              # GymPage, Workout (set tables), Programs, History, Progress, ProgramPanel
 │  ├─ nutrition/        # NutritionCard (eaten/burned) + WeightCard — shown on Gym
 │  ├─ mood/             # MoodPage, CloseDayCard, JournalPanel, RatingPicker
 │  └─ settings/         # SettingsPanel
@@ -72,7 +68,7 @@ src/
 │  ├─ pomodoro.ts       # phases, clock, nextPhase, settings clamping
 │  ├─ focus.ts          # the focus week: weekStart, focusWeek, totals
 │  ├─ nutrition.ts      # meal and burn totals, net, weight series and bounds
-│  ├─ gym.ts            # library, e1RM, sessions, progress, lastEntry, labels
+│  ├─ gym.ts            # library, e1RM, sessions, progress, sets, previous, history, matchProgram
 │  ├─ study.ts          # subjects from topics, status cycle
 │  ├─ days.ts           # ratings, word count, pendingDay, rating series and stats
 │  ├─ chart.ts          # smooth path + gridline scale, for the hand-drawn area chart
@@ -130,9 +126,10 @@ src/
     gradient. With a scrim fading over the page, re-rasterising the two of them was most
     of the cost of opening a sheet: **423 ms worst frame**, against 17 ms with both
     sections off the page. Each SVG now carries `will-change: transform` so it is rastered
-    once and then composited, which brought it to 153 ms. Not solved — the honest next
-    step is to size the viewBox to the container and drop `preserveAspectRatio="none"`,
-    which removes the non-uniform scale at the root.
+    once and then composited, which brought it to 153 ms. The root fix is `TrendChart`:
+    it measures its container and sets the viewBox to the real pixel size, so there is no
+    non-uniform scale at all. The weight card and lift progress use it; the focus week is
+    the one chart still on the old approach.
 16. **`html` holds `scrollbar-gutter: stable`.** A panel locks `body` overflow, which took
     the scrollbar away and let the page widen by 11px — everything slid left on open and
     snapped back on close. Reserving the gutter always means locking scroll changes
@@ -162,11 +159,10 @@ the hierarchy, not weight alone.
 | GT Standard S    | `font-ui`      | labels, metadata, buttons              |
 | GT Standard Mono | `font-mono`    | available; nothing currently needs it  |
 
-`font-compressed` is GT Standard L Compressed Black, for the Gym page's headings only, at
-`poster` (96px) and `poster-md` (44px). Only `label` and `label-strong` are ever uppercase
-— plus those compressed posters. Nothing in `font-compressed` below 44px: the black
-compressed cut closes up and stops being legible, so exercise names and tabs there use
-`font-sans`. Numbers take `.figure` — proportional
+Only `label` and `label-strong` are ever uppercase. The Gym page once had its own
+compressed black display face for a "bodybuilder" look; the owner found it unreadable and
+it was removed. The night page uses the same faces as every other page — it is dark, not
+loud. Numbers take `.figure` — proportional
 with tabular figures locked on, so columns align without the monospace comma gap.
 
 Every GT face carries `unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E`. The trial
@@ -284,10 +280,16 @@ it on start and **cannot be dismissed** (`pendingDay`) — only yesterday, and n
 before `since`. The text being typed is kept as a draft in `localStorage` per day until
 saved.
 
-**Gym.** A program is an ordered list of exercise ids. Each lift row opens on the last
-line logged for it (`lastEntry`) — beating last time is the game. Progress leads with the
-heaviest weight per session and shows the Epley estimated 1RM beside it; changes are
-first-to-latest. Your own exercises can be deleted only until they have history.
+**Gym.** Kept deliberately simple: no session to start or finish, no rest timer — whatever
+is logged today is today's workout. A program is an ordered list of exercise ids; picking
+one lists its exercises. Each exercise is a set table — set, _previous_ (the same set in
+the last session before today, `previousSession`), kg, reps — and the next set is already
+filled in from the one just logged. **One set is one line** (`sets: 1`); an older `3 × 8`
+line still reads back as three rows through `expandSets`. History names a day by the
+program it shares most exercises with (`matchProgram`). Progress leads with the heaviest
+weight per session and shows the Epley estimated 1RM beside it; changes are
+first-to-latest. A single session or a single weigh-in is drawn as a point with its value,
+never an empty box. Your own exercises can be deleted only until they have history.
 
 **Study.** One topic can be _on_; `logFocus` credits its minutes to the day and to that
 topic. Marking a topic done stops the crediting.

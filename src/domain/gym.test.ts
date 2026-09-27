@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   EXERCISE_LIBRARY,
+  expandSets,
+  matchProgram,
+  previousSession,
+  programLastDone,
+  setLabel,
+  weekVolume,
+  workoutDays,
   byExercise,
   e1rm,
   entryLabel,
@@ -173,5 +180,71 @@ describe('paddedBounds', () => {
 
   it('has something to draw with no values', () => {
     expect(paddedBounds([])).toEqual({ min: 0, max: 1 });
+  });
+});
+
+describe('set by set', () => {
+  it('unrolls lines into single sets', () => {
+    const rows = expandSets([line('a', 'squat', 2, 5, 100), line('b', 'squat', 1, 3, 110)]);
+    expect(rows).toEqual([
+      { entryId: 'a', kg: 100, reps: 5 },
+      { entryId: 'a', kg: 100, reps: 5 },
+      { entryId: 'b', kg: 110, reps: 3 },
+    ]);
+  });
+
+  it('labels a set, bodyweight included', () => {
+    expect(setLabel(82.5, 8)).toBe('82.5 × 8');
+    expect(setLabel(0, 12)).toBe('BW × 12');
+  });
+
+  it('finds the previous session, never today', () => {
+    expect(previousSession(lifts, 'bench-press', '2025-09-22')?.key).toBe('2025-09-08');
+    expect(previousSession(lifts, 'bench-press', '2025-09-23')?.key).toBe('2025-09-22');
+    expect(previousSession(lifts, 'bench-press', '2025-09-01')).toBeUndefined();
+  });
+});
+
+describe('workoutDays', () => {
+  it('lists training days newest first, summed', () => {
+    const days = workoutDays(lifts);
+    expect(days.map((d) => d.key)).toEqual([
+      '2025-09-22',
+      '2025-09-15',
+      '2025-09-08',
+      '2025-09-01',
+    ]);
+    expect(days[3].exerciseIds).toEqual(['bench-press', 'squat']);
+    expect(days[3].sets).toBe(7);
+    expect(workoutDays(lifts, 2)).toHaveLength(2);
+  });
+
+  it('skips a day whose lines were all removed', () => {
+    expect(workoutDays({ '2025-09-01': [] })).toEqual([]);
+  });
+});
+
+describe('programs', () => {
+  const programs = [
+    { id: 'push', name: 'Push', exerciseIds: ['bench-press', 'overhead-press'] },
+    { id: 'legs', name: 'Legs', exerciseIds: ['squat', 'leg-press'] },
+  ];
+
+  it('matches a day to the program it shares most with', () => {
+    expect(matchProgram(programs, ['squat', 'bench-press', 'leg-press'])?.id).toBe('legs');
+    expect(matchProgram(programs, ['bench-press', 'squat'])?.id).toBe('push');
+    expect(matchProgram(programs, ['deadlift'])).toBeUndefined();
+  });
+
+  it('knows when a program was last done', () => {
+    expect(programLastDone(programs, lifts, 'push')).toBe('2025-09-22');
+    expect(programLastDone(programs, lifts, 'legs')).toBe('2025-09-15');
+  });
+});
+
+describe('weekVolume', () => {
+  it('sums the Monday-first week', () => {
+    expect(weekVolume(lifts, new Date(2025, 8, 24))).toBe(4 * 8 * 75);
+    expect(weekVolume(lifts, new Date(2025, 8, 30))).toBe(0);
   });
 });

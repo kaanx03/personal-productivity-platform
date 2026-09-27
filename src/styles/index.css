@@ -64,8 +64,8 @@
   --c-surface-hover: 31 29 26;
   --c-ink: 244 241 235;
   --c-ink-2: 206 201 192;
-  --c-ink-3: 152 146 137;
-  --c-ink-4: 112 107 99;
+  --c-ink-3: 168 162 152;
+  --c-ink-4: 138 132 123;
   --c-action: 244 241 235;
   --c-action-hover: 255 255 255;
   --c-action-press: 222 218 211;
@@ -209,6 +209,19 @@
   .pressable:disabled {
     opacity: 0.38;
     cursor: not-allowed;
+  }
+
+  /* ── Depth at night ──
+     A shadow is dark on dark and simply vanishes, which left a secondary button — the
+     same colour as the card under it — looking like loose text. On the night page depth
+     is an edge instead: a faint light hairline round anything raised, fainter round a
+     card. */
+  [data-theme='night'] .shadow-raise {
+    box-shadow: inset 0 0 0 1px rgb(var(--c-ink) / 0.16);
+  }
+
+  [data-theme='night'] .shadow-card {
+    box-shadow: inset 0 0 0 1px rgb(var(--c-ink) / 0.07);
   }
 
   .lift {

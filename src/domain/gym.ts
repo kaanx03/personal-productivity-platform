@@ -1,6 +1,6 @@
 import { addDays, dkey, pkey } from './dates';
 import { weekStart } from './focus';
-import type { Exercise, LiftEntry, LiftMap, Muscle } from './types';
+import type { Exercise, LiftEntry, LiftMap, Muscle, Program } from './types';
 
 /**
  * Lifting: what was moved, and whether it is going up.
@@ -214,4 +214,98 @@ export function paddedBounds(values: number[], minWindow = 10): { min: number; m
   const hi = Math.max(...values);
   const pad = Math.max(minWindow / 2, (hi - lo) * 0.2);
   return { min: Math.max(0, lo - pad), max: hi + pad };
+}
+
+// ── Set by set ─────────────────────────────────────────────────────────────
+
+/** One set as it is shown and logged: a row of weight and reps. */
+export type SetRow = { entryId: string; kg: number; reps: number };
+
+/**
+ * Lines unrolled into single sets, in order. The workout logs one set per line now; an
+ * older line of `3 × 8` still reads back as three rows.
+ */
+export function expandSets(entries: LiftEntry[]): SetRow[] {
+  return entries.flatMap((e) =>
+    Array.from({ length: Math.max(1, e.sets) }, () => ({ entryId: e.id, kg: e.kg, reps: e.reps })),
+  );
+}
+
+/** `80 × 8`, or `BW × 12` for bodyweight. */
+export const setLabel = (kg: number, reps: number): string =>
+  `${kg > 0 ? kg.toLocaleString('en-US', { maximumFractionDigits: 2 }) : 'BW'} × ${reps}`;
+
+/**
+ * The last time an exercise was trained before `beforeKey` — the "previous" column. Today
+ * is excluded on purpose: set 2 today should be compared with set 2 last time, not with
+ * set 1 from ten minutes ago.
+ */
+export function previousSession(
+  lifts: LiftMap,
+  exerciseId: string,
+  beforeKey: string,
+): Session | undefined {
+  const earlier = sessionsOf(lifts, exerciseId).filter((s) => s.key < beforeKey);
+  return earlier[earlier.length - 1];
+}
+
+export type WorkoutDay = {
+  key: string;
+  date: Date;
+  entries: LiftEntry[];
+  /** Exercise ids in the order they were first logged that day. */
+  exerciseIds: string[];
+  sets: number;
+  volume: number;
+};
+
+/** Every day with lifting, newest first. */
+export function workoutDays(lifts: LiftMap, limit = Infinity): WorkoutDay[] {
+  return Object.keys(lifts)
+    .filter((k) => lifts[k].length > 0)
+    .sort((a, b) => (a < b ? 1 : -1))
+    .slice(0, limit)
+    .map((key) => {
+      const entries = lifts[key];
+      return {
+        key,
+        date: pkey(key),
+        entries,
+        exerciseIds: byExercise(entries).map((g) => g.exerciseId),
+        sets: setsOf(entries),
+        volume: volumeOf(entries),
+      };
+    });
+}
+
+/**
+ * Which program a day's exercises belong to: the one sharing the most exercises with it.
+ * Ties go to the program listed first; no overlap at all is no program.
+ */
+export function matchProgram(programs: Program[], exerciseIds: string[]): Program | undefined {
+  let best: Program | undefined;
+  let score = 0;
+  for (const p of programs) {
+    const n = p.exerciseIds.filter((id) => exerciseIds.includes(id)).length;
+    if (n > score) {
+      best = p;
+      score = n;
+    }
+  }
+  return best;
+}
+
+/** The most recent day a program was the day's match, if it ever was. */
+export function programLastDone(
+  programs: Program[],
+  lifts: LiftMap,
+  programId: string,
+): string | undefined {
+  return workoutDays(lifts).find((d) => matchProgram(programs, d.exerciseIds)?.id === programId)
+    ?.key;
+}
+
+/** Everything lifted in the Monday-first week `today` is in. */
+export function weekVolume(lifts: LiftMap, today: Date): number {
+  return trainingWeek(lifts, today).reduce((n, d) => n + volumeOf(liftsOn(lifts, d.key)), 0);
 }
