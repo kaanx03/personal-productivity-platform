@@ -96,8 +96,8 @@ export function WeightCard() {
           >
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#1a1815" stopOpacity="0.14" />
-                <stop offset="100%" stopColor="#1a1815" stopOpacity="0" />
+                <stop offset="0%" style={{ stopColor: 'rgb(var(--c-ink))' }} stopOpacity="0.14" />
+                <stop offset="100%" style={{ stopColor: 'rgb(var(--c-ink))' }} stopOpacity="0" />
               </linearGradient>
             </defs>
             {/* Logging a weight reshapes the whole curve, because the padded range moves
@@ -164,6 +164,7 @@ export function WeightCard() {
           max={400}
           unit="kg"
           onChange={setDraft}
+          onSubmit={(kg) => setWeight(kg)}
         />
         <Button variant={loggedToday ? 'secondary' : 'primary'} onClick={() => setWeight(draft)}>
           {loggedToday ? 'Update' : 'Log today'}

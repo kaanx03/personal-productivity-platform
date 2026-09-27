@@ -1,5 +1,5 @@
 import { addDays, dkey } from './dates';
-import type { MealEntry, MealMap, WeightMap } from './types';
+import type { BurnMap, MealEntry, MealMap, WeightMap } from './types';
 
 /**
  * Calories and weight.
@@ -15,6 +15,13 @@ export const mealTotal = (entries: MealEntry[]): number =>
 export const mealsOn = (meals: MealMap, key: string): MealEntry[] => meals[key] ?? [];
 
 export const kcalOn = (meals: MealMap, key: string): number => mealTotal(mealsOn(meals, key));
+
+/** Calories burned: the same shape as meals, so the same sum. */
+export const burnedOn = (burned: BurnMap, key: string): number => mealTotal(burned[key] ?? []);
+
+/** Eaten minus burned — what the day actually came to. */
+export const netKcal = (meals: MealMap, burned: BurnMap, key: string): number =>
+  kcalOn(meals, key) - burnedOn(burned, key);
 
 /** What is left of the day's allowance — negative once it is spent. */
 export const kcalLeft = (meals: MealMap, key: string, target: number): number =>

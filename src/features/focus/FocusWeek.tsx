@@ -102,8 +102,8 @@ export function FocusWeek() {
             >
               <defs>
                 <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#1a1815" stopOpacity="0.17" />
-                  <stop offset="100%" stopColor="#1a1815" stopOpacity="0" />
+                  <stop offset="0%" style={{ stopColor: 'rgb(var(--c-ink))' }} stopOpacity="0.17" />
+                  <stop offset="100%" style={{ stopColor: 'rgb(var(--c-ink))' }} stopOpacity="0" />
                 </linearGradient>
               </defs>
 
@@ -173,7 +173,7 @@ export function FocusWeek() {
                     otherwise the best day of the week is the one whose figure you cannot
                     read. */}
                 <span
-                  className={`absolute whitespace-nowrap rounded bg-action px-2 py-1 font-ui text-meta text-white shadow-raise ${
+                  className={`absolute whitespace-nowrap rounded bg-action px-2 py-1 font-ui text-meta text-on-action shadow-raise ${
                     markHigh ? 'translate-y-3' : '-translate-y-3'
                   } ${markEdge}`}
                   style={

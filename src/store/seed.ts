@@ -1,12 +1,20 @@
 import { addDays, dkey, today } from '../domain/dates';
 import { TIME_UNIT } from '../domain/duration';
 import { weekStart } from '../domain/focus';
+import { EXERCISE_LIBRARY } from '../domain/gym';
 import type {
   AppState,
+  BurnMap,
+  DayMap,
+  DayRating,
   FocusMap,
   Habit,
+  LiftEntry,
+  LiftMap,
   LogMap,
   MealMap,
+  Program,
+  Topic,
   Weekday,
   WeightMap,
 } from '../domain/types';
@@ -199,9 +207,161 @@ export function seed(): AppState {
   }
   weights[dkey(t)] = 78.4;
 
+  const burned: BurnMap = {
+    [dkey(t)]: [{ id: 'b1', label: 'Gym', kcal: 380 }],
+    [dkey(addDays(t, -1))]: [{ id: 'b2', label: 'Evening walk', kcal: 210 }],
+  };
+
+  for (let i = 1; i < 30; i++) {
+    if (r() < 0.5) continue;
+    ];
+  }
+
+  for (let i = 7; i < 30; i++) {
+  }
+
+  ];
+  for (let i = 1; i < 14; i++) {
+    const day: Record<string, number> = {};
+      if (r() < 0.75) day[d.id] = r() < 0.7 ? d.target : Math.round(d.target * r());
+  }
+
+  const topics: Topic[] = [
+    {
+      id: 't1',
+      subject: 'Java',
+      name: 'OOP basics',
+      status: 'done',
+      minutes: 150,
+      created,
+      doneOn: dkey(addDays(t, -20)),
+    },
+    {
+      id: 't2',
+      subject: 'Java',
+      name: 'Collections',
+      status: 'done',
+      minutes: 125,
+      created,
+      doneOn: dkey(addDays(t, -9)),
+    },
+    { id: 't3', subject: 'Java', name: 'Generics', status: 'doing', minutes: 75, created },
+    { id: 't4', subject: 'Java', name: 'Streams and lambdas', status: 'todo', minutes: 0, created },
+    { id: 't5', subject: 'Java', name: 'Concurrency', status: 'todo', minutes: 0, created },
+    {
+      id: 't6',
+      subject: 'SQL',
+      name: 'Joins',
+      status: 'done',
+      minutes: 60,
+      created,
+      doneOn: dkey(addDays(t, -30)),
+    },
+    { id: 't7', subject: 'SQL', name: 'Indexes', status: 'todo', minutes: 0, created },
+  ];
+
+  const programs: Program[] = [
+    {
+      id: 'p1',
+      name: 'Push',
+      exerciseIds: [
+        'bench-press',
+        'incline-db-press',
+        'overhead-press',
+        'lateral-raise',
+        'tricep-pushdown',
+      ],
+    },
+    {
+      id: 'p2',
+      name: 'Pull',
+      exerciseIds: ['deadlift', 'barbell-row', 'lat-pulldown', 'face-pull', 'barbell-curl'],
+    },
+    {
+      id: 'p3',
+      name: 'Legs',
+      exerciseIds: ['squat', 'leg-press', 'romanian-deadlift', 'leg-curl', 'calf-raise'],
+    },
+  ];
+  // Where each lift starts eight weeks ago, and how much it gains a week.
+  const START: Record<string, [number, number, number, number]> = {
+    // sets, reps, kg, weekly gain
+    'bench-press': [4, 8, 70, 1.25],
+    'incline-db-press': [3, 10, 24, 0.5],
+    'overhead-press': [4, 6, 45, 0.75],
+    'lateral-raise': [3, 15, 10, 0.25],
+    'tricep-pushdown': [3, 12, 30, 0.5],
+    deadlift: [3, 5, 130, 2.5],
+    'barbell-row': [4, 8, 70, 1.25],
+    'lat-pulldown': [3, 10, 60, 1],
+    'face-pull': [3, 15, 25, 0.5],
+    'barbell-curl': [3, 10, 30, 0.5],
+    squat: [4, 6, 100, 2.5],
+    'leg-press': [3, 10, 180, 5],
+    'romanian-deadlift': [3, 8, 90, 1.25],
+    'leg-curl': [3, 12, 40, 0.5],
+    'calf-raise': [4, 15, 60, 1],
+  };
+  const lifts: LiftMap = {};
+  let n = 0;
+  for (let i = 56; i >= 0; i--) {
+    const d = addDays(t, -i);
+    const dow = d.getDay();
+    const program =
+      dow === 1 ? programs[0] : dow === 3 ? programs[1] : dow === 5 ? programs[2] : null;
+    if (!program || (i > 0 && r() < 0.12)) continue;
+    const weeks = (56 - i) / 7;
+    const day: LiftEntry[] = [];
+    for (const ex of program.exerciseIds.slice(0, i === 0 ? 2 : undefined)) {
+      const [sets, reps, kg, gain] = START[ex];
+      const w = Math.round((kg + gain * weeks + (r() - 0.5) * gain) * 4) / 4;
+      day.push({ id: `l${n++}`, exerciseId: ex, sets, reps, kg: Math.max(0, w) });
+    }
+    lifts[dkey(d)] = day;
+  }
+
+  const LINES = [
+    'Spent most of the afternoon on Java generics; the wildcard rules finally started to make sense.',
+    'Training went well, the bench moved faster than last week and nothing hurt.',
+    'Lost an hour to my phone in the evening and I want that hour back tomorrow.',
+    'Ate better than usual, cooked at home, and drank enough water for once.',
+    'Talked to my family for a long time, which I should do more often than I do.',
+    'Tomorrow the plan is simple: study before noon, train after, sleep before midnight.',
+  ];
+  const days: DayMap = {};
+  for (let i = 1; i <= 24; i++) {
+    if (r() < 0.12) continue;
+    const text = Array.from({ length: 16 }, (_, k) => LINES[(i + k) % LINES.length]).join(' ');
+    days[dkey(addDays(t, -i))] = {
+      rating: (2 + Math.floor(r() * 4)) as DayRating,
+      text,
+      closedAt: addDays(t, -i).getTime() + 22 * 3_600_000,
+    };
+  }
+  // Yesterday is closed, so the sample does not open on the must-close sheet.
+  days[dkey(addDays(t, -1))] ??= { rating: 4, text: LINES.join(' '), closedAt: 0 };
+
+  return {
+    v: 3,
+    sample: true,
+    habits,
+    logs,
+    focus,
+    meals,
+    weights,
+    burned,
+    topics,
+    activeTopic: 't3',
+    exercises: EXERCISE_LIBRARY.map((e) => ({ ...e })),
+    programs,
+    lifts,
+    days,
+    since: created,
+    lastBackup: null,
+  };
 }
 
-/** A clean slate. */
+/** A clean slate. `since` is today: nothing before it will ever be asked for. */
 export const emptyState = (): AppState => ({
   v: 3,
   sample: false,
@@ -210,5 +370,13 @@ export const emptyState = (): AppState => ({
   focus: {},
   meals: {},
   weights: {},
+  burned: {},
+  topics: [],
+  activeTopic: null,
+  exercises: EXERCISE_LIBRARY.map((e) => ({ ...e })),
+  programs: [],
+  lifts: {},
+  days: {},
+  since: dkey(today()),
   lastBackup: null,
 });

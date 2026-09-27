@@ -8,6 +8,13 @@ type PanelProps = {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  /**
+   * False for a sheet that has to be finished: no close button, and neither Escape nor a
+   * click on the scrim sends it away. Used for the day that must be closed.
+   */
+  dismissible?: boolean;
+  /** Wider sheet, for writing. */
+  wide?: boolean;
 };
 
 /**
@@ -22,7 +29,14 @@ type PanelProps = {
  * rather than an unmount — which is the difference between a sheet and a div that
  * vanished.
  */
-export function Panel({ title, onClose, children, footer }: PanelProps) {
+export function Panel({
+  title,
+  onClose,
+  children,
+  footer,
+  dismissible = true,
+  wide = false,
+}: PanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
 
@@ -43,7 +57,7 @@ export function Panel({ title, onClose, children, footer }: PanelProps) {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        if (dismissible) onClose();
         return;
       }
       if (e.key !== 'Tab') return;
@@ -86,14 +100,16 @@ export function Panel({ title, onClose, children, footer }: PanelProps) {
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={smooth}
-        onClick={onClose}
+        onClick={dismissible ? onClose : undefined}
         aria-hidden="true"
       />
 
       <motion.div
         ref={panelRef}
         tabIndex={-1}
-        className="absolute right-4 top-4 bottom-4 w-[min(420px,calc(100vw-2rem))] flex flex-col bg-surface rounded-lg shadow-panel overflow-hidden outline-none"
+        className={`absolute right-4 top-4 bottom-4 flex flex-col bg-surface rounded-lg shadow-panel overflow-hidden outline-none ${
+          wide ? 'w-[min(640px,calc(100vw-2rem))]' : 'w-[min(420px,calc(100vw-2rem))]'
+        }`}
         // Translation and opacity only, and the layer is promoted up front.
         //
         // It used to scale as well. Scaling a rounded, `overflow-hidden` box that also
@@ -108,7 +124,9 @@ export function Panel({ title, onClose, children, footer }: PanelProps) {
       >
         <header className="flex items-center justify-between gap-4 px-6 pt-5 pb-4 shrink-0">
           <h2 className="font-display text-title-md text-ink">{title}</h2>
-          <IconButton icon="close" label="Close" size="sm" onClick={onClose} />
+          {dismissible ? (
+            <IconButton icon="close" label="Close" size="sm" onClick={onClose} />
+          ) : null}
         </header>
 
         <div className="flex-1 overflow-y-auto px-6 pb-6">{children}</div>

@@ -60,10 +60,14 @@ export function HabitPanel({
   const [unit, setUnit] = useState(habit?.unit ?? '');
   const [days, setDays] = useState<Weekday[]>(habit?.days ?? [0, 1, 2, 3, 4, 5, 6]);
   const [category, setCategory] = useState<HabitCategory>(habit?.category ?? 'default');
-  const [touched, setTouched] = useState(false);
+  // Set only by pressing Add, and cleared by editing that field. Leaving the name empty
+  // and moving on is not a mistake yet — it used to flag on blur, and even on tapping a
+  // day, which scolded a form nobody had tried to submit.
+  const [nameMissing, setNameMissing] = useState(false);
+  const [daysMissing, setDaysMissing] = useState(false);
 
-  const nameError = touched && !name.trim() ? 'Give it a name.' : undefined;
-  const daysError = touched && !days.length ? 'Pick at least one day.' : undefined;
+  const nameError = nameMissing ? 'Give it a name.' : undefined;
+  const daysError = daysMissing ? 'Pick at least one day.' : undefined;
   const preview = categoryImage(category);
   const timeUnit = isTimeUnit(unit);
 
@@ -90,7 +94,8 @@ export function HabitPanel({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    setTouched(true);
+    setNameMissing(!name.trim());
+    setDaysMissing(!days.length);
     if (!name.trim() || !days.length) return;
     onSubmit({
       name: name.trim(),
@@ -165,8 +170,8 @@ export function HabitPanel({
                     className="pressable relative aspect-square rounded-sm overflow-hidden bg-surface-sunken"
                     style={{
                       boxShadow: selected
-                        ? '0 0 0 2px #ffffff, 0 0 0 4px #18181b'
-                        : 'inset 0 0 0 1px rgba(22,23,27,0.08)',
+                        ? '0 0 0 2px rgb(var(--c-surface)), 0 0 0 4px rgb(var(--c-ink))'
+                        : 'inset 0 0 0 1px rgb(var(--c-ink) / 0.08)',
                     }}
                   >
                     {img ? (
@@ -187,8 +192,10 @@ export function HabitPanel({
               invalid={Boolean(nameError)}
               maxLength={40}
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              onBlur={() => setTouched(true)}
+              onChange={(e) => {
+                setName(e.target.value);
+                setNameMissing(false);
+              }}
               placeholder="Morning run"
             />
           )}
@@ -236,7 +243,7 @@ export function HabitPanel({
                             onClick={() => applyUnitPreset(p)}
                             className={`pressable h-8 px-3 rounded font-ui text-button-sm transition-colors duration-150 ease-out ${
                               selected
-                                ? 'bg-action text-white'
+                                ? 'bg-action text-on-action'
                                 : 'bg-surface-sunken text-ink-3 hover:bg-action-soft hover:text-ink'
                             }`}
                           >
@@ -295,11 +302,11 @@ export function HabitPanel({
                     aria-label={D3[d]}
                     onClick={() => {
                       setDays((prev) => (on ? prev.filter((x) => x !== d) : [...prev, d]));
-                      setTouched(true);
+                      setDaysMissing(false);
                     }}
                     className={`pressable flex-1 h-10 rounded font-ui text-button-sm ${
                       on
-                        ? 'bg-action text-white'
+                        ? 'bg-action text-on-action'
                         : 'bg-surface-sunken text-ink-3 hover:bg-action-soft hover:text-ink'
                     }`}
                   >

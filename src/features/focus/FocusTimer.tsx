@@ -4,6 +4,7 @@ import { Segmented } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
 import { PHASE_LABEL, roundInCycle, type PomodoroPhase } from '../../domain/pomodoro';
 import { snappy } from '../../lib/motion';
+import { useAppStore } from '../../store/useAppStore';
 import { useFocusTimer } from './useFocusTimer';
 
 const R = 45;
@@ -20,6 +21,7 @@ const C = 2 * Math.PI * R;
 export function FocusTimer({ onSettings }: { onSettings: () => void }) {
   const t = useFocusTimer();
   const inCycle = roundInCycle(t.rounds, t.interval);
+  const topic = useAppStore((s) => s.data.topics.find((x) => x.id === s.data.activeTopic));
 
   return (
     <section
@@ -94,6 +96,18 @@ export function FocusTimer({ onSettings }: { onSettings: () => void }) {
           </div>
         </div>
       </div>
+
+      {/* What the minutes are going to. Focus time always counts toward the day; with a
+          topic chosen below, it counts toward that topic as well. */}
+      <p className="-mt-3 mb-4 text-center text-meta text-ink-3 truncate">
+        {topic ? (
+          <>
+            On <span className="text-ink">{topic.name}</span> · {topic.subject}
+          </>
+        ) : (
+          'No topic chosen'
+        )}
+      </p>
 
       {/* Where this session sits in the cycle, so the long break is visible before it
           arrives rather than surprising you. Ink and hairline, never the ramp — the ramp

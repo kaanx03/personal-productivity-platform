@@ -101,3 +101,13 @@
   font-display: swap;
   unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
 }
+
+/* The Gym page's display face: the L cut, compressed, black. Only that page uses it. */
+@font-face {
+  font-family: 'GT Standard L Compressed';
+  src: url('../assets/fonts/gt-l-compressed-900.otf') format('opentype');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+}

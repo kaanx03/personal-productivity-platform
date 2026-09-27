@@ -30,6 +30,47 @@
   --dur-3: 260ms; /* enter, exit */
   --dur-4: 420ms; /* progress */
   --dur-panel: 480ms; /* the sliding panel */
+
+  /* ── Neutrals ──
+     RGB triplets, read by `tailwind.config.ts` as `rgb(var(--c-…) / alpha)`. Warm paper
+     and warm ink; see the comment on `colors` there. */
+  --c-canvas: 251 250 247;
+  --c-surface: 255 255 255;
+  --c-surface-sunken: 243 241 236;
+  --c-surface-sunken-hover: 236 233 227;
+  --c-surface-hover: 248 246 242;
+  --c-ink: 26 24 21;
+  --c-ink-2: 81 76 69;
+  --c-ink-3: 123 116 106;
+  --c-ink-4: 168 162 152;
+  --c-action: 28 26 22;
+  --c-action-hover: 46 43 37;
+  --c-action-press: 14 13 11;
+  --c-action-soft: 241 238 232;
+  --c-on-action: 255 255 255;
+}
+
+/* ── Night ──
+   The Gym page. The same warm neutrals, inverted: near-black paper, bone-white ink, and
+   an action that turns to bone so it is still the brightest thing on the page. Still
+   achromatic — the ramp keeps its meaning here too. Set on <html>, so the header, the
+   page and any sheet opened from it all agree. */
+[data-theme='night'] {
+  color-scheme: dark;
+  --c-canvas: 12 11 10;
+  --c-surface: 24 22 20;
+  --c-surface-sunken: 34 32 29;
+  --c-surface-sunken-hover: 44 41 37;
+  --c-surface-hover: 31 29 26;
+  --c-ink: 244 241 235;
+  --c-ink-2: 206 201 192;
+  --c-ink-3: 152 146 137;
+  --c-ink-4: 112 107 99;
+  --c-action: 244 241 235;
+  --c-action-hover: 255 255 255;
+  --c-action-press: 222 218 211;
+  --c-action-soft: 40 37 34;
+  --c-on-action: 18 17 15;
 }
 
 @layer base {
@@ -43,8 +84,9 @@
 
   html,
   body {
-    background: theme('colors.canvas');
-    color: theme('colors.ink');
+    background: rgb(var(--c-canvas));
+    transition: background-color var(--dur-3) var(--ease-out);
+    color: rgb(var(--c-ink));
     font-family: theme('fontFamily.sans');
     font-size: 14px;
     line-height: 22px;
@@ -72,7 +114,8 @@
   }
 
   .on-dark :focus-visible,
-  .on-dark:focus-visible {
+  .on-dark:focus-visible,
+  [data-theme='night'] :focus-visible {
     box-shadow: theme('boxShadow.focus-dark');
   }
 
@@ -93,7 +136,9 @@
   }
 
   .on-dark input:focus-visible,
-  .on-dark textarea:focus-visible {
+  .on-dark textarea:focus-visible,
+  [data-theme='night'] input:focus-visible,
+  [data-theme='night'] textarea:focus-visible {
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
   }
 
@@ -122,8 +167,8 @@
   }
 
   ::selection {
-    background: theme('colors.action.soft');
-    color: theme('colors.ink');
+    background: rgb(var(--c-action-soft));
+    color: rgb(var(--c-ink));
   }
 
   ::-webkit-scrollbar {
@@ -134,12 +179,12 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(22, 23, 27, 0.14);
-    border: 3px solid theme('colors.canvas');
+    background: rgb(var(--c-ink) / 0.14);
+    border: 3px solid rgb(var(--c-canvas));
     border-radius: 99px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(22, 23, 27, 0.26);
+    background: rgb(var(--c-ink) / 0.26);
   }
 }
 
@@ -175,18 +220,6 @@
   .lift:hover {
     transform: translateY(-3px);
     box-shadow: theme('boxShadow.raise-hover');
-  }
-
-  /* ── Glass ──
-     `backdrop-filter` costs nothing while the page is still and a fortune the moment
-     anything animates above it: the compositor has to re-sample and re-blur what is
-     behind every filtered element, every frame. The panel's full-screen scrim does
-     exactly that. A sheet is open, the strip is behind a scrim, and nobody can see the
-     blur — so it is switched off for the duration. 409ms worst frame with it, 13ms
-     without. */
-  [data-sheet='open'] .glass {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
   }
 
   .figure {
@@ -300,39 +333,4 @@
   transition:
     width var(--dur-4) var(--ease-out),
     background-color var(--dur-4) var(--ease-out);
-}
-
-/* ─────────────────────────────────────────────────────────────
-   Reduced motion
-
-   Driven by `data-motion` on <html>, not by the media query directly.
-
-   Windows ships "Animation effects" off on many machines, which sets
-   `prefers-reduced-motion: reduce` system-wide. Keying off the query alone meant
-   the app looked frozen for someone who never knowingly asked for that. The
-   preference is now an explicit three-way choice (see lib/motionPref.ts) that
-   resolves the query when the user picks `system`, and `App` mirrors the result
-   onto this attribute so CSS and Motion always agree.
-   ───────────────────────────────────────────────────────────── */
-
-[data-motion='reduced'] {
-  --dur-1: 1ms;
-  --dur-2: 1ms;
-  --dur-3: 1ms;
-  --dur-4: 1ms;
-  --dur-panel: 1ms;
-}
-
-[data-motion='reduced'] *,
-[data-motion='reduced'] *::before,
-[data-motion='reduced'] *::after {
-  animation-duration: 1ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 1ms !important;
-  scroll-behavior: auto !important;
-}
-
-[data-motion='reduced'] .pressable:active:not(:disabled),
-[data-motion='reduced'] .lift:hover {
-  transform: none;
 }

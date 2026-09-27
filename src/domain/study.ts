@@ -1,0 +1,53 @@
+import type { Topic, TopicStatus } from './types';
+
+/**
+ * Subjects and the topics under them — what is being studied, and how far along.
+ *
+ * A subject is just the text on its topics ("Java"); there is no separate list to keep in
+ * step. Its completion is progress toward a goal (every topic done), so it takes the ramp.
+ */
+
+export const TOPIC_STATUS: readonly TopicStatus[] = ['todo', 'doing', 'done'];
+
+export const STATUS_LABEL: Record<TopicStatus, string> = {
+  todo: 'To study',
+  doing: 'Studying',
+  done: 'Done',
+};
+
+/** Pressing the status moves it on: to study → studying → done → to study. */
+export const nextStatus = (s: TopicStatus): TopicStatus =>
+  TOPIC_STATUS[(TOPIC_STATUS.indexOf(s) + 1) % TOPIC_STATUS.length];
+
+/** Trimmed and with runs of spaces collapsed, so "java " and "Java" meet as one subject. */
+export const cleanName = (s: string): string => s.trim().replace(/\s+/g, ' ');
+
+export type Subject = {
+  name: string;
+  topics: Topic[];
+  done: number;
+  minutes: number;
+};
+
+/**
+ * Topics grouped by subject, subjects in the order they first appeared. Matching ignores
+ * case; the name shown is the first spelling used.
+ */
+export function subjectsOf(topics: Topic[]): Subject[] {
+  const out: Subject[] = [];
+  for (const t of topics) {
+    const name = cleanName(t.subject) || 'General';
+    let s = out.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    if (!s) {
+      s = { name, topics: [], done: 0, minutes: 0 };
+      out.push(s);
+    }
+    s.topics.push(t);
+    if (t.status === 'done') s.done += 1;
+    s.minutes += t.minutes;
+  }
+  return out;
+}
+
+export const subjectRatio = (s: Subject): number =>
+  s.topics.length ? s.done / s.topics.length : 0;

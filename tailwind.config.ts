@@ -13,6 +13,9 @@ import forms from '@tailwindcss/forms';
  * Do not add an accent hue. If something needs emphasis, it needs weight, size, or space.
  */
 
+/** A neutral read from its CSS variable, so opacity modifiers (`bg-ink/35`) still work. */
+const v = (name: string): string => `rgb(var(--c-${name}) / <alpha-value>)`;
+
 const FALLBACK = ['Open Sans', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'];
 
 export default {
@@ -21,6 +24,9 @@ export default {
     extend: {
       fontFamily: {
         display: ['GT Standard L', ...FALLBACK],
+        // The Gym page's voice: the display cut, compressed and black. The one place type
+        // is allowed to shout.
+        compressed: ['GT Standard L Compressed', 'Impact', ...FALLBACK],
         sans: ['GT Standard M', ...FALLBACK],
         ui: ['GT Standard S', ...FALLBACK],
         mono: ['GT Standard Mono', 'ui-monospace', 'Consolas', 'monospace'],
@@ -28,6 +34,11 @@ export default {
 
       fontSize: {
         display: ['40px', { lineHeight: '44px', letterSpacing: '-0.024em', fontWeight: '300' }],
+        // The Gym page's compressed black: posters, not paragraphs. Uppercase is allowed
+        // at these two sizes and nowhere else outside `label`. Nothing smaller — below
+        // about 40px the black compressed cut closes up and stops being legible.
+        poster: ['96px', { lineHeight: '84px', letterSpacing: '0.004em', fontWeight: '900' }],
+        'poster-md': ['44px', { lineHeight: '42px', letterSpacing: '0.01em', fontWeight: '900' }],
         'display-sm': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '300' }],
 
         'title-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.016em', fontWeight: '500' }],
@@ -67,26 +78,36 @@ export default {
          * there (a few degrees toward yellow) but they are consistent, and consistency is
          * what the eye reads as warmth. Still achromatic: nothing here is a colour.
          */
-        canvas: '#fbfaf7',
-        surface: '#ffffff',
-        'surface-sunken': '#f3f1ec',
-        'surface-hover': '#f8f6f2',
+        //
+        // Every neutral is a CSS variable holding an RGB triplet (`index.css`), so a page
+        // can swap the whole set at once: the Gym page turns the same components night-dark
+        // by setting `data-theme="night"` on <html>, without a second copy of any of them.
+        // The light values are the ones described above; the night values are the same
+        // warm neutrals, inverted.
+        canvas: v('canvas'),
+        surface: v('surface'),
+        'surface-sunken': v('surface-sunken'),
+        'surface-sunken-hover': v('surface-sunken-hover'),
+        'surface-hover': v('surface-hover'),
 
-        ink: '#1a1815',
-        'ink-2': '#514c45',
-        'ink-3': '#7b746a',
-        'ink-4': '#a8a298',
+        ink: v('ink'),
+        'ink-2': v('ink-2'),
+        'ink-3': v('ink-3'),
+        'ink-4': v('ink-4'),
 
-        hairline: 'rgba(26,24,21,0.08)',
-        'hairline-strong': 'rgba(26,24,21,0.14)',
+        hairline: 'rgb(var(--c-ink) / 0.08)',
+        'hairline-strong': 'rgb(var(--c-ink) / 0.14)',
 
-        // Actions. Near-black, not a hue — the ramp owns colour in this product.
+        // Actions. Near-black, not a hue — the ramp owns colour in this product. On a
+        // night page the action inverts to near-white, so text on it is `on-action`
+        // rather than a hard-coded white.
         action: {
-          DEFAULT: '#1c1a16',
-          hover: '#2e2b25',
-          press: '#0e0d0b',
-          soft: '#f1eee8',
+          DEFAULT: v('action'),
+          hover: v('action-hover'),
+          press: v('action-press'),
+          soft: v('action-soft'),
         },
+        'on-action': v('on-action'),
 
         danger: { DEFAULT: '#c0392f', soft: '#fdeeec', ink: '#8a231b' },
 

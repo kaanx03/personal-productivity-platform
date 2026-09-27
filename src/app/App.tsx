@@ -1,57 +1,86 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AnimatePresence, MotionConfig } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Toast } from '../components/ui/Toast';
-import { FocusSection } from '../features/focus/FocusSection';
-import { NutritionSection } from '../features/nutrition/NutritionSection';
-import { DayHeader } from '../features/habits/DayHeader';
+import { dkey, today as todayFn } from '../domain/dates';
+import { pendingDay } from '../domain/days';
+import type { DayRating, Habit } from '../domain/types';
+import { GymPage } from '../features/gym/GymPage';
+import { ProgramPanel } from '../features/gym/ProgramPanel';
 import { HabitPanel } from '../features/habits/HabitPanel';
-import { HabitsView } from '../features/habits/HabitsView';
+import { TodayPage } from '../features/habits/TodayPage';
+import { JournalPanel } from '../features/mood/JournalPanel';
+import { MoodPage } from '../features/mood/MoodPage';
 import { SettingsPanel } from '../features/settings/SettingsPanel';
-import type { Habit } from '../domain/types';
-import { isReduced, motionConfigValue, useMotionPref } from '../lib/motionPref';
+import { StudyPage } from '../features/focus/StudyPage';
 import { toast } from '../lib/toast';
 import { useAppStore } from '../store/useAppStore';
 import { Header } from './Header';
+import type { View } from './nav';
 
-/** One sheet at a time, as a single discriminated state rather than two booleans. */
-type Sheet = { kind: 'habit'; habit: Habit | null } | { kind: 'settings' } | null;
+/** One sheet at a time, as a single discriminated state rather than a row of booleans. */
+type Sheet =
+  | { kind: 'habit'; habit: Habit | null }
+  | { kind: 'settings' }
+  | { kind: 'journal'; dateKey: string; rating: DayRating | null; required: boolean }
+  | { kind: 'program'; programId: string | null }
+  | null;
 
 export function App() {
+  const [view, setView] = useState<View>('today');
   const [sheet, setSheet] = useState<Sheet>(null);
 
   /**
    * Stable handlers, so the page below does not re-render when a sheet opens.
    *
    * Every section is memoised; an inline arrow would defeat that by handing each one a new
-   * prop on every render. Opening a panel used to re-render the whole day — five photo
-   * cards under Motion's `layout` (which re-measures all of them), two hand-drawn charts
-   * and the meal list — on the same frame the panel began its spring.
+   * prop on every render. Opening a panel used to re-render the whole day — photo cards
+   * under Motion's `layout` and hand-drawn charts — on the same frame the panel began its
+   * spring.
    */
   const openNewHabit = useCallback(() => setSheet({ kind: 'habit', habit: null }), []);
   const openHabit = useCallback((habit: Habit) => setSheet({ kind: 'habit', habit }), []);
   const openSettings = useCallback(() => setSheet({ kind: 'settings' }), []);
+  const openJournal = useCallback(
+    (dateKey: string, rating: DayRating | null) =>
+      setSheet({ kind: 'journal', dateKey, rating, required: false }),
+    [],
+  );
+  const openProgram = useCallback(
+    (programId: string | null) => setSheet({ kind: 'program', programId }),
+    [],
+  );
   const closeSheet = useCallback(() => setSheet(null), []);
-  const goHome = useCallback(() => window.scrollTo({ top: 0, behavior: 'smooth' }), []);
+  const navigate = useCallback((next: View) => {
+    setView(next);
+    window.scrollTo({ top: 0 });
+  }, []);
 
-  const motionPref = useMotionPref((s) => s.pref);
-
-  // CSS and Motion have to agree, so the resolved answer is mirrored onto <html>
-  // and every stylesheet rule keys off that rather than off the media query.
+  // The Gym page is night-dark. The theme lives on <html>, so the header, the page and a
+  // sheet opened from it all switch together; every neutral is a CSS variable.
   useEffect(() => {
-    document.documentElement.dataset.motion = isReduced(motionPref) ? 'reduced' : 'full';
-  }, [motionPref]);
+    document.documentElement.dataset.theme = view === 'gym' ? 'night' : '';
+  }, [view]);
 
   /**
-   * Tell CSS that a sheet is open, so the glass can stop being glass.
+   * Yesterday, if it was left open, has to be closed before anything else.
    *
-   * `backdrop-filter` is nearly free while nothing moves over it, and ruinous the moment
-   * something does: the panel's full-screen scrim makes the compositor re-evaluate every
-   * filter beneath it on every frame of the spring. Measured at 409 ms on the worst frame
-   * the sheet is open, so nobody can see what they are giving up.
+   * Checked on start and whenever the date rolls over while the app is open. The sheet
+   * cannot be dismissed — that is the point of it — and only ever asks for one day.
    */
+  const days = useAppStore((s) => s.data.days);
+  const since = useAppStore((s) => s.data.since);
+  const [dayKey, setDayKey] = useState(() => dkey(todayFn()));
   useEffect(() => {
-    document.documentElement.dataset.sheet = sheet ? 'open' : '';
-  }, [sheet]);
+    const id = setInterval(() => setDayKey(dkey(todayFn())), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  const pending = pendingDay(days, todayFn(), since);
+  useEffect(() => {
+    if (pending && !(sheet?.kind === 'journal' && sheet.dateKey === pending)) {
+      setSheet({ kind: 'journal', dateKey: pending, rating: null, required: true });
+    }
+    // `dayKey` re-runs this when midnight passes with the app open.
+  }, [pending, dayKey, sheet]);
 
   const justDone = useAppStore((s) => s.justDone);
   const clearJustDone = useAppStore((s) => s.clearJustDone);
@@ -67,22 +96,46 @@ export function App() {
   }, [justDone, clearJustDone]);
 
   return (
-    <MotionConfig reducedMotion={motionConfigValue(motionPref)}>
+    // Animations are always on — not a setting, and not the operating system's call either.
+    // Windows ships animation effects off on many machines, which used to freeze this app.
+    <MotionConfig reducedMotion="never">
       <div className="min-h-screen flex flex-col">
-        <Header onHome={goHome} onAddHabit={openNewHabit} onSettings={openSettings} />
+        <Header
+          view={view}
+          onNavigate={navigate}
+          onAddHabit={openNewHabit}
+          onSettings={openSettings}
+        />
 
         {/* `mx-auto` — without it the whole app hugs the left edge of a wide window. */}
-        <main className="flex-1 w-full max-w-[1500px] mx-auto px-5 md:px-8 py-9 md:py-11 space-y-section">
-          {/* The day in the order it is lived: the date, what the clock is due to ask of
-              you, what you are doing this minute, what you meant to do today, and last —
-              because it moves slowest — what you ate and what you weigh. */}
-          <DayHeader />
-          <FocusSection onSettings={openSettings} />
-          <HabitsView onAdd={openNewHabit} onEdit={openHabit} />
-          <NutritionSection />
+        <main className="flex-1 w-full max-w-[1500px] mx-auto px-5 md:px-8 py-9 md:py-11">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={view}
+              className="space-y-section"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.12 } }}
+              transition={{ type: 'spring', stiffness: 280, damping: 32, mass: 0.9 }}
+            >
+              {view === 'today' ? (
+                <TodayPage
+                  onAddHabit={openNewHabit}
+                  onEditHabit={openHabit}
+                  onCloseDay={openJournal}
+                />
+              ) : view === 'study' ? (
+                <StudyPage onSettings={openSettings} />
+              ) : view === 'gym' ? (
+                <GymPage onEditProgram={openProgram} />
+              ) : (
+                <MoodPage onWrite={openJournal} />
+              )}
+            </motion.div>
+          </AnimatePresence>
         </main>
 
-        {/* One AnimatePresence for both sheets, so closing one and opening the other
+        {/* One AnimatePresence for every sheet, so closing one and opening the next
             crossfades instead of cutting. */}
         <AnimatePresence mode="wait">
           {sheet?.kind === 'habit' ? (
@@ -115,6 +168,20 @@ export function App() {
 
           {sheet?.kind === 'settings' ? (
             <SettingsPanel key="settings" onClose={closeSheet} />
+          ) : null}
+
+          {sheet?.kind === 'journal' ? (
+            <JournalPanel
+              key={`journal-${sheet.dateKey}`}
+              dateKey={sheet.dateKey}
+              initialRating={sheet.rating}
+              required={sheet.required}
+              onClose={closeSheet}
+            />
+          ) : null}
+
+          {sheet?.kind === 'program' ? (
+            <ProgramPanel key="program" programId={sheet.programId} onClose={closeSheet} />
           ) : null}
         </AnimatePresence>
 
