@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { addDays, DAY, dkey, longDate, pkey, today, WEEK } from './dates';
+
+describe('dates', () => {
+  it('formats a local calendar key', () => {
+    expect(dkey(new Date(2026, 0, 5))).toBe('2026-01-05');
+  });
+
+  it('round-trips a key through pkey', () => {
+    const k = '2026-09-26';
+    expect(dkey(pkey(k))).toBe(k);
+  });
+
+  it('keeps the key local across a DST-style late hour', () => {
+    // 23:30 local must still belong to the same calendar day, not to the next UTC day.
+    expect(dkey(new Date(2026, 2, 29, 23, 30))).toBe('2026-03-29');
+  });
+
+  it('starts today at local midnight', () => {
+    const t = today();
+    expect([t.getHours(), t.getMinutes(), t.getSeconds(), t.getMilliseconds()]).toEqual([
+      0, 0, 0, 0,
+    ]);
+  });
+
+  it('shifts days in both directions', () => {
+    expect(dkey(addDays(pkey('2026-03-01'), -1))).toBe('2026-02-28');
+    expect(dkey(addDays(pkey('2026-12-31'), 1))).toBe('2027-01-01');
+  });
+
+  it('orders the week Monday-first with JS getDay indices', () => {
+    expect(WEEK).toEqual([1, 2, 3, 4, 5, 6, 0]);
+  });
+
+  it('renders the header date in English', () => {
+    expect(longDate(new Date(2026, 8, 26))).toBe('Saturday, 26 September');
+  });
+
+  it('has a day in milliseconds', () => {
+    expect(DAY).toBe(24 * 60 * 60 * 1000);
+  });
+});

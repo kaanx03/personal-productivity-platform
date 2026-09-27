@@ -1,0 +1,28 @@
+[package]
+name = "aura"
+version = "0.1.0"
+description = "Aura — habit tracking and quitting"
+authors = ["Aura"]
+edition = "2021"
+
+[lib]
+# The `_lib` suffix keeps the lib name from colliding with the bin name on Windows.
+# See https://github.com/rust-lang/cargo/issues/8519
+name = "aura_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
