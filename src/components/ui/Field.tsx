@@ -22,14 +22,26 @@ export function TextInput({
 }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
   return (
     <input
-      className={`${inputClass} ${invalid ? 'shadow-[inset_0_0_0_1.5px_theme(colors.danger.DEFAULT)]' : ''} ${className}`}
+      // `!` because the well's own `shadow-inset` is emitted later in the stylesheet and
+      // silently won: the red edge was never drawn, and the only sign of a missing name
+      // was the message.
+      className={`${inputClass} ${invalid ? '!shadow-[inset_0_0_0_1.5px_theme(colors.danger.DEFAULT)]' : ''} ${className}`}
       aria-invalid={invalid || undefined}
       {...rest}
     />
   );
 }
 
-/** Label, control, and its supporting line, aligned the same way everywhere. */
+/**
+ * Label, control, and its supporting line, aligned the same way everywhere.
+ *
+ * An error sits at the right end of the label row, not on a line of its own under the
+ * control. That row is always there, so a message appearing or clearing moves nothing:
+ * as a new line it pushed every field below it down, and the whole form jumped the moment
+ * it was submitted. `leading-none` keeps the message inside the label's line height, so
+ * the row cannot grow by the two pixels the larger text would otherwise add. A hint is
+ * always present when given, so it can stay below — it never appears or disappears.
+ */
 export function Field({
   label,
   hint,
@@ -42,20 +54,29 @@ export function Field({
   children: (id: string, describedBy: string | undefined) => ReactNode;
 }) {
   const id = useId();
-  const helpId = error ? `${id}-err` : hint ? `${id}-hint` : undefined;
+  const errorId = error ? `${id}-err` : undefined;
+  const hintId = hint ? `${id}-hint` : undefined;
+  const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined;
 
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="block font-ui text-label uppercase text-ink-3 mb-2">
-        {label}
-      </label>
-      {children(id, helpId)}
-      {error ? (
-        <p id={helpId} className="fade-in mt-2 text-meta text-danger">
-          {error}
-        </p>
-      ) : hint ? (
-        <p id={helpId} className="mt-2 text-meta text-ink-4">
+      <div className="flex items-baseline justify-between gap-3 mb-2">
+        <label htmlFor={id} className="block font-ui text-label uppercase text-ink-3">
+          {label}
+        </label>
+        {error ? (
+          <p
+            id={errorId}
+            role="alert"
+            className="fade-in min-w-0 truncate text-meta leading-none text-danger"
+          >
+            {error}
+          </p>
+        ) : null}
+      </div>
+      {children(id, describedBy)}
+      {hint ? (
+        <p id={hintId} className="mt-2 text-meta text-ink-4">
           {hint}
         </p>
       ) : null}

@@ -60,10 +60,14 @@ export function HabitPanel({
   const [unit, setUnit] = useState(habit?.unit ?? '');
   const [days, setDays] = useState<Weekday[]>(habit?.days ?? [0, 1, 2, 3, 4, 5, 6]);
   const [category, setCategory] = useState<HabitCategory>(habit?.category ?? 'default');
-  const [touched, setTouched] = useState(false);
+  // Set only by pressing Add, and cleared by editing that field. Leaving the name empty
+  // and moving on is not a mistake yet — it used to flag on blur, and even on tapping a
+  // day, which scolded a form nobody had tried to submit.
+  const [nameMissing, setNameMissing] = useState(false);
+  const [daysMissing, setDaysMissing] = useState(false);
 
-  const nameError = touched && !name.trim() ? 'Give it a name.' : undefined;
-  const daysError = touched && !days.length ? 'Pick at least one day.' : undefined;
+  const nameError = nameMissing ? 'Give it a name.' : undefined;
+  const daysError = daysMissing ? 'Pick at least one day.' : undefined;
   const preview = categoryImage(category);
   const timeUnit = isTimeUnit(unit);
 
@@ -90,7 +94,8 @@ export function HabitPanel({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    setTouched(true);
+    setNameMissing(!name.trim());
+    setDaysMissing(!days.length);
     if (!name.trim() || !days.length) return;
     onSubmit({
       name: name.trim(),
@@ -187,8 +192,10 @@ export function HabitPanel({
               invalid={Boolean(nameError)}
               maxLength={40}
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              onBlur={() => setTouched(true)}
+              onChange={(e) => {
+                setName(e.target.value);
+                setNameMissing(false);
+              }}
               placeholder="Morning run"
             />
           )}
@@ -295,7 +302,7 @@ export function HabitPanel({
                     aria-label={D3[d]}
                     onClick={() => {
                       setDays((prev) => (on ? prev.filter((x) => x !== d) : [...prev, d]));
-                      setTouched(true);
+                      setDaysMissing(false);
                     }}
                     className={`pressable flex-1 h-10 rounded font-ui text-button-sm ${
                       on
