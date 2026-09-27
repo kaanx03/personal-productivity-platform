@@ -1,4 +1,4 @@
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { snappy } from '../../lib/motion';
 import { Icon } from './Icon';
@@ -47,6 +47,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     className = '',
     children,
     disabled,
+    // Never the browser's default of "submit": inside a form, a Cancel or a close button
+    // used to submit it — saving a rename that was being abandoned, or creating the day
+    // whose name was just dismissed. Submitting is asked for with `type="submit"`.
+    type = 'button',
     ...rest
   },
   ref,
@@ -57,6 +61,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   return (
     <motion.button
       ref={ref}
+      type={type}
       disabled={off}
       aria-busy={loading || undefined}
       whileHover={off || !lift ? undefined : { y: -1 }}
@@ -151,7 +156,16 @@ export const IconButton = forwardRef<
   HTMLButtonElement,
   Base & { icon: string; label: string; variant?: ButtonVariant; size?: ButtonSize }
 >(function IconButton(
-  { icon, label, variant = 'ghost', size = 'md', className = '', disabled, ...rest },
+  {
+    icon,
+    label,
+    variant = 'ghost',
+    size = 'md',
+    className = '',
+    disabled,
+    type = 'button',
+    ...rest
+  },
   ref,
 ) {
   const box = size === 'lg' ? 'h-11 w-11' : size === 'md' ? 'h-10 w-10' : 'h-8 w-8';
@@ -160,6 +174,7 @@ export const IconButton = forwardRef<
   return (
     <motion.button
       ref={ref}
+      type={type}
       aria-label={label}
       title={label}
       disabled={disabled}
@@ -173,3 +188,81 @@ export const IconButton = forwardRef<
     </motion.button>
   );
 });
+
+/**
+ * A destructive action that asks once.
+ *
+ * The first press arms it — the button turns red and says what the second press will do —
+ * and a second press within four seconds does it. Otherwise it quietly disarms. That is
+ * the whole confirmation: no dialog to read, but no one-click loss of a day's program or a
+ * small icon-only form; it arms into a compact labelled button in the same place.
+ */
+export function ConfirmButton({
+  children,
+  confirm = 'Yes, delete',
+  onConfirm,
+  size = 'md',
+  icon,
+  label,
+  className = '',
+}: {
+  children?: ReactNode;
+  confirm?: string;
+  onConfirm: () => void;
+  size?: ButtonSize;
+  /** Icon-only form: the glyph, and the name a screen reader hears. */
+  icon?: string;
+  label?: string;
+  className?: string;
+}) {
+  const [armed, setArmed] = useState(false);
+
+  useEffect(() => {
+    if (!armed) return;
+    const id = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(id);
+  }, [armed]);
+
+  if (armed) {
+    return (
+      <Button
+        size={size}
+        variant="danger"
+        icon="delete"
+        className={className}
+        type="button"
+        onClick={() => {
+          setArmed(false);
+          onConfirm();
+        }}
+        autoFocus
+      >
+        {confirm}
+      </Button>
+    );
+  }
+  if (icon && label) {
+    return (
+      <IconButton
+        icon={icon}
+        label={label}
+        size={size}
+        className={className}
+        type="button"
+        onClick={() => setArmed(true)}
+      />
+    );
+  }
+  return (
+    <Button
+      size={size}
+      variant="ghost"
+      icon="delete"
+      className={`text-danger ${className}`}
+      type="button"
+      onClick={() => setArmed(true)}
+    >
+      {children}
+    </Button>
+  );
+}

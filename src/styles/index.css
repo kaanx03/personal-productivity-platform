@@ -41,8 +41,10 @@
   --c-surface-hover: 248 246 242;
   --c-ink: 26 24 21;
   --c-ink-2: 81 76 69;
-  --c-ink-3: 123 116 106;
-  --c-ink-4: 168 162 152;
+  /* ink-3 and ink-4 were 4.4:1 and 2.5:1 against paper — secondary text failed WCAG AA
+     everywhere it was used. Both now clear 4.5:1 on paper and on the sunken well. */
+  --c-ink-3: 103 95 85;
+  --c-ink-4: 115 107 97;
   --c-action: 28 26 22;
   --c-action-hover: 46 43 37;
   --c-action-press: 14 13 11;
@@ -64,8 +66,8 @@
   --c-surface-hover: 31 29 26;
   --c-ink: 244 241 235;
   --c-ink-2: 206 201 192;
-  --c-ink-3: 152 146 137;
-  --c-ink-4: 112 107 99;
+  --c-ink-3: 168 162 152;
+  --c-ink-4: 148 142 133;
   --c-action: 244 241 235;
   --c-action-hover: 255 255 255;
   --c-action-press: 222 218 211;
@@ -107,16 +109,18 @@
     outline: none;
   }
 
+  /* `!important`, deliberately. A shadow utility on a button (`shadow-raise`), an inline
+     box-shadow too, and every one of them silently replaced the halo: a keyboard audit
   :focus-visible {
     outline: none;
-    box-shadow: theme('boxShadow.focus');
+    box-shadow: theme('boxShadow.focus') !important;
     border-radius: inherit;
   }
 
   .on-dark :focus-visible,
   .on-dark:focus-visible,
   [data-theme='night'] :focus-visible {
-    box-shadow: theme('boxShadow.focus-dark');
+    box-shadow: theme('boxShadow.focus-dark') !important;
   }
 
   /* ── except text fields ──
@@ -132,14 +136,14 @@
   select:focus-visible {
     box-shadow:
       inset 0 0 0 1px rgba(22, 23, 27, 0.22),
-      0 1px 2px rgba(22, 23, 27, 0.05);
+      0 1px 2px rgba(22, 23, 27, 0.05) !important;
   }
 
   .on-dark input:focus-visible,
   .on-dark textarea:focus-visible,
   [data-theme='night'] input:focus-visible,
   [data-theme='night'] textarea:focus-visible {
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55) !important;
   }
 
   /* ── No native spinners ──
@@ -209,6 +213,19 @@
   .pressable:disabled {
     opacity: 0.38;
     cursor: not-allowed;
+  }
+
+  /* ── Depth at night ──
+     A shadow is dark on dark and simply vanishes, which left a secondary button — the
+     same colour as the card under it — looking like loose text. On the night page depth
+     is an edge instead: a faint light hairline round anything raised, fainter round a
+     card. */
+  [data-theme='night'] .shadow-raise {
+    box-shadow: inset 0 0 0 1px rgb(var(--c-ink) / 0.16);
+  }
+
+  [data-theme='night'] .shadow-card {
+    box-shadow: inset 0 0 0 1px rgb(var(--c-ink) / 0.07);
   }
 
   .lift {

@@ -1,6 +1,6 @@
 import { addDays, dkey, pkey } from './dates';
 import { weekStart } from './focus';
-import type { Exercise, LiftEntry, LiftMap, Muscle } from './types';
+import type { Exercise, LiftEntry, LiftMap, Muscle, Program } from './types';
 
 /**
  * Lifting: what was moved, and whether it is going up.
@@ -214,4 +214,209 @@ export function paddedBounds(values: number[], minWindow = 10): { min: number; m
   const hi = Math.max(...values);
   const pad = Math.max(minWindow / 2, (hi - lo) * 0.2);
   return { min: Math.max(0, lo - pad), max: hi + pad };
+}
+
+// ── Set by set ─────────────────────────────────────────────────────────────
+
+/** One set as it is shown and logged: a row of weight and reps. */
+export type SetRow = { entryId: string; kg: number; reps: number };
+
+/**
+ * Lines unrolled into single sets, in order. The workout logs one set per line now; an
+ * older line of `3 × 8` still reads back as three rows.
+ */
+export function expandSets(entries: LiftEntry[]): SetRow[] {
+  return entries.flatMap((e) =>
+    Array.from({ length: Math.max(1, e.sets) }, () => ({ entryId: e.id, kg: e.kg, reps: e.reps })),
+  );
+}
+
+/** `80 × 8`, or `BW × 12` for bodyweight. */
+export const setLabel = (kg: number, reps: number): string =>
+  `${kg > 0 ? kg.toLocaleString('en-US', { maximumFractionDigits: 2 }) : 'BW'} × ${reps}`;
+
+/**
+ * The last time an exercise was trained before `beforeKey` — the "previous" column. Today
+ * is excluded on purpose: set 2 today should be compared with set 2 last time, not with
+ * set 1 from ten minutes ago.
+ */
+export function previousSession(
+  lifts: LiftMap,
+  exerciseId: string,
+  beforeKey: string,
+): Session | undefined {
+  const earlier = sessionsOf(lifts, exerciseId).filter((s) => s.key < beforeKey);
+  return earlier[earlier.length - 1];
+}
+
+export type WorkoutDay = {
+  key: string;
+  date: Date;
+  entries: LiftEntry[];
+  /** Exercise ids in the order they were first logged that day. */
+  exerciseIds: string[];
+  sets: number;
+  volume: number;
+};
+
+/** Every day with lifting, newest first. */
+export function workoutDays(lifts: LiftMap, limit = Infinity): WorkoutDay[] {
+  return Object.keys(lifts)
+    .filter((k) => lifts[k].length > 0)
+    .sort((a, b) => (a < b ? 1 : -1))
+    .slice(0, limit)
+    .map((key) => {
+      const entries = lifts[key];
+      return {
+        key,
+        date: pkey(key),
+        entries,
+        exerciseIds: byExercise(entries).map((g) => g.exerciseId),
+        sets: setsOf(entries),
+        volume: volumeOf(entries),
+      };
+    });
+}
+
+/**
+ * Which program a day's exercises belong to: the one sharing the most exercises with it.
+ * Ties go to the program listed first; no overlap at all is no program.
+ */
+export function matchProgram(programs: Program[], exerciseIds: string[]): Program | undefined {
+  let best: Program | undefined;
+  let score = 0;
+  for (const p of programs) {
+    const n = p.exerciseIds.filter((id) => exerciseIds.includes(id)).length;
+    if (n > score) {
+      best = p;
+      score = n;
+    }
+  }
+  return best;
+}
+
+/** The most recent day a program was the day's match, if it ever was. */
+export function programLastDone(
+  programs: Program[],
+  lifts: LiftMap,
+  programId: string,
+): string | undefined {
+  return workoutDays(lifts).find((d) => matchProgram(programs, d.exerciseIds)?.id === programId)
+    ?.key;
+}
+
+/** Everything lifted in the Monday-first week `today` is in. */
+export function weekVolume(lifts: LiftMap, today: Date): number {
+  return trainingWeek(lifts, today).reduce((n, d) => n + volumeOf(liftsOn(lifts, d.key)), 0);
+}
+
+// ── Programs ───────────────────────────────────────────────────────────────
+
+export type ProgramTemplate = {
+  id: string;
+  name: string;
+  days: { name: string; exerciseIds: string[] }[];
+};
+
+/**
+ * Ready-made splits, so a program is one press rather than a form. Every exercise here is
+ * in the library, and each day stays editable afterwards.
+ */
+export const PROGRAM_TEMPLATES: readonly ProgramTemplate[] = [
+  {
+    id: 'upper-lower',
+    name: 'Upper / Lower',
+    days: [
+      {
+        name: 'Upper',
+        exerciseIds: [
+          'bench-press',
+          'barbell-row',
+          'overhead-press',
+          'lat-pulldown',
+          'barbell-curl',
+          'tricep-pushdown',
+        ],
+      },
+      {
+        name: 'Lower',
+        exerciseIds: [
+          'squat',
+          'romanian-deadlift',
+          'leg-press',
+          'leg-curl',
+          'calf-raise',
+          'cable-crunch',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'push-pull-legs',
+    name: 'Push / Pull / Legs',
+    days: [
+      {
+        name: 'Push',
+        exerciseIds: [
+          'bench-press',
+          'incline-db-press',
+          'overhead-press',
+          'lateral-raise',
+          'tricep-pushdown',
+        ],
+      },
+      {
+        name: 'Pull',
+        exerciseIds: ['deadlift', 'barbell-row', 'lat-pulldown', 'face-pull', 'barbell-curl'],
+      },
+      {
+        name: 'Legs',
+        exerciseIds: ['squat', 'leg-press', 'romanian-deadlift', 'leg-curl', 'calf-raise'],
+      },
+    ],
+  },
+  {
+    id: 'full-body',
+    name: 'Full body',
+    days: [
+      {
+        name: 'Full body',
+        exerciseIds: ['squat', 'bench-press', 'barbell-row', 'overhead-press', 'romanian-deadlift'],
+      },
+    ],
+  },
+];
+
+/**
+ * Which day of the program to open on. The day today's sets belong to, if any; otherwise
+ * the one after the last day trained, in program order — trained Upper yesterday, so
+ * Lower today. With no history it is the first day.
+ */
+export function nextProgram(
+  programs: Program[],
+  lifts: LiftMap,
+  todayKey: string,
+): Program | undefined {
+  if (!programs.length) return undefined;
+  const today = liftsOn(lifts, todayKey);
+  if (today.length) {
+    const match = matchProgram(
+      programs,
+      today.map((l) => l.exerciseId),
+    );
+    if (match) return match;
+  }
+  const last = workoutDays(lifts).find((d) => d.key < todayKey);
+  const lastMatch = last ? matchProgram(programs, last.exerciseIds) : undefined;
+  if (!lastMatch) return programs[0];
+  return programs[(programs.indexOf(lastMatch) + 1) % programs.length];
+}
+
+/** An exercise moved one place up or down a day's list; out of range changes nothing. */
+export function moveItem<T>(list: readonly T[], index: number, by: -1 | 1): T[] {
+  const to = index + by;
+  if (index < 0 || index >= list.length || to < 0 || to >= list.length) return [...list];
+  const next = [...list];
+  [next[index], next[to]] = [next[to], next[index]];
+  return next;
 }

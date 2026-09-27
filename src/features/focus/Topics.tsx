@@ -1,6 +1,6 @@
 import { forwardRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Button } from '../../components/ui/Button';
+import { Button, ConfirmButton } from '../../components/ui/Button';
 import { TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
 import { formatDuration } from '../../domain/duration';
@@ -212,14 +212,15 @@ const TopicRow = forwardRef<HTMLLIElement, TopicRowProps>(function TopicRow(
           {active ? 'On' : 'Focus'}
         </button>
       )}
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label={`Remove ${topic.name}`}
-        className="pressable grid place-items-center w-7 h-7 shrink-0 rounded text-ink-4 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-action-soft hover:text-ink"
-      >
-        <Icon name="close" className="text-[15px]" />
-      </button>
+      {/* Asks once: a topic carries the focus time spent on it. */}
+      <ConfirmButton
+        size="sm"
+        icon="close"
+        label={`Remove ${topic.name}`}
+        confirm="Remove"
+        onConfirm={onRemove}
+        className="shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+      />
     </motion.li>
   );
 });

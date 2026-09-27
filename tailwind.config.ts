@@ -24,9 +24,6 @@ export default {
     extend: {
       fontFamily: {
         display: ['GT Standard L', ...FALLBACK],
-        // The Gym page's voice: the display cut, compressed and black. The one place type
-        // is allowed to shout.
-        compressed: ['GT Standard L Compressed', 'Impact', ...FALLBACK],
         sans: ['GT Standard M', ...FALLBACK],
         ui: ['GT Standard S', ...FALLBACK],
         mono: ['GT Standard Mono', 'ui-monospace', 'Consolas', 'monospace'],
@@ -34,11 +31,6 @@ export default {
 
       fontSize: {
         display: ['40px', { lineHeight: '44px', letterSpacing: '-0.024em', fontWeight: '300' }],
-        // The Gym page's compressed black: posters, not paragraphs. Uppercase is allowed
-        // at these two sizes and nowhere else outside `label`. Nothing smaller — below
-        // about 40px the black compressed cut closes up and stops being legible.
-        poster: ['96px', { lineHeight: '84px', letterSpacing: '0.004em', fontWeight: '900' }],
-        'poster-md': ['44px', { lineHeight: '42px', letterSpacing: '0.01em', fontWeight: '900' }],
         'display-sm': ['30px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '300' }],
 
         'title-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.016em', fontWeight: '500' }],
@@ -117,7 +109,7 @@ export default {
          */
         scale: {
           0: '#d9dade',
-          1: '#d1544c',
+          1: '#c4473f',
           2: '#e3883c',
           3: '#e8c249',
           4: '#55a45c',
