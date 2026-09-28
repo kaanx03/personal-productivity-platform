@@ -491,10 +491,18 @@ pnpm tauri dev    # full desktop app
 pnpm images       # re-encode images/ into src/assets/backgrounds/ (Windows only)
 pnpm icon         # redraw the app mark and expand it into src-tauri/icons
 pnpm build        # typecheck + production bundle
+pnpm package      # the installer → src-tauri/target/release/bundle/nsis/
 pnpm lint         # ESLint
 pnpm format       # Prettier --write
 pnpm test         # Vitest
 ```
+
+`pnpm tauri dev` is for working on the code. For everyday use the app is built once with
+`pnpm package` — one NSIS `Aura_<version>_x64-setup.exe`, installed per user (no admin
+prompt) — and opened from the Start menu; an update is the same command and the new
+installer run over the old one. Both read the same `%APPDATA%\com.aura.desktop\aura.db`,
+because the identifier is the same, so installing or updating never touches the record.
+The installer is unsigned: SmartScreen asks once (More info → Run anyway).
 
 The app mark is the header's dot on the `action` ink — `scripts/make-icon.ps1` draws it for
 the binary, `public/icon.svg` is the same mark for the browser tab. The window icon comes
