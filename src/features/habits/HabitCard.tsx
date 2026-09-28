@@ -10,8 +10,48 @@ import { scaleColor } from '../../domain/scale';
 import type { Habit } from '../../domain/types';
 import { bouncy, smooth, snappy } from '../../lib/motion';
 
+/**
+ * How big the wall draws this card. `lg` is one or two habits filling the width, `md` three
+ * side by side, `sm` the grid of four and more. The photograph scales with the card; the
+ * type and the padding step up with it, so a lone habit reads as a hero rather than a
+ * small card blown up.
+ */
+export type HabitCardSize = 'sm' | 'md' | 'lg';
+
+const SIZE: Record<
+  HabitCardSize,
+  { pad: string; title: string; figure: string; check: string; footer: string }
+> = {
+  sm: {
+    pad: 'p-5',
+    title: 'text-title-sm',
+    figure: 'text-num-lg',
+    check: 'text-title-md',
+    footer: '',
+  },
+  md: {
+    pad: 'p-5 lg:p-6',
+    title: 'text-title-sm lg:text-title-md',
+    figure: 'text-num-lg',
+    check: 'text-title-md',
+    footer: '',
+  },
+  // The footer stops at a readable width: a stepper or a button stretched across an
+  // 880px card is a bar, not a control.
+  lg: {
+    pad: 'p-5 md:p-7 lg:p-8',
+    title: 'text-title-sm md:text-title-lg',
+    figure: 'text-num-lg md:text-num-xl',
+    check: 'text-title-md md:text-title-lg',
+    footer: 'md:max-w-[360px]',
+  },
+};
+
 type HabitCardProps = {
   habit: Habit;
+  size?: HabitCardSize;
+  /** CSS aspect ratio of the card; the wall picks it with the size. */
+  aspect?: string;
   value: number;
   streak: number;
   /** True for one render after the goal is reached, so the stamp lands once. */
@@ -37,6 +77,8 @@ type HabitCardProps = {
  */
 export function HabitCard({
   habit,
+  size = 'sm',
+  aspect = '5 / 4',
   value,
   streak,
   celebrating,
@@ -53,11 +95,12 @@ export function HabitCard({
   // `90 of 360 time`. The unit word is dropped because the figure already carries it.
   const timeUnit = isTimeUnit(habit.unit);
   const figure = timeUnit ? formatDuration : num;
+  const z = SIZE[size];
 
   return (
     <motion.article
       className="group relative overflow-hidden rounded-md bg-ink shadow-card hover:shadow-raise-hover transition-shadow duration-2 ease-out"
-      style={{ aspectRatio: '5 / 4' }}
+      style={{ aspectRatio: aspect }}
       animate={celebrating ? { scale: [1, 0.972, 1] } : {}}
       transition={smooth}
     >
@@ -101,9 +144,9 @@ export function HabitCard({
         <Icon name="more_horiz" className="text-[18px]" />
       </motion.button>
 
-      <div className="on-dark absolute inset-x-0 bottom-0 z-10 p-5">
+      <div className={`on-dark absolute inset-x-0 bottom-0 z-10 ${z.pad}`}>
         <div className="flex items-baseline justify-between gap-3">
-          <h3 className="font-sans text-title-sm text-white truncate">{habit.name}</h3>
+          <h3 className={`font-sans ${z.title} text-white truncate`}>{habit.name}</h3>
           <AnimatePresence initial={false}>
             {streak > 0 ? (
               <motion.span
@@ -125,7 +168,7 @@ export function HabitCard({
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.span
                 key={done ? 'done' : 'not'}
-                className="font-display text-title-md text-white"
+                className={`font-display ${z.check} text-white`}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
@@ -136,7 +179,7 @@ export function HabitCard({
             </AnimatePresence>
           ) : (
             <>
-              <span className="figure text-num-lg text-white">
+              <span className={`figure ${z.figure} text-white`}>
                 {/* Counts at the habit's own precision, so pages go 10 → 11 rather than
                     drifting through 10.1, 10.2 on the way. */}
                 <AnimatedNumber value={value} step={habit.step} format={figure} />
@@ -183,7 +226,7 @@ export function HabitCard({
 
         {/* The footer swaps between the stepper and Undo; crossfading keeps the card
             from changing height under the pointer. */}
-        <div className="mt-4 min-h-[40px]">
+        <div className={`mt-4 min-h-[40px] ${z.footer}`}>
           <AnimatePresence mode="wait" initial={false}>
             {done || habit.type === 'check' ? (
               // The key carries `done`, so finishing actually swaps the button rather

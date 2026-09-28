@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Toast } from '../components/ui/Toast';
 import { dkey, today as todayFn } from '../domain/dates';
@@ -49,11 +49,22 @@ export function App() {
     window.scrollTo({ top: 0 });
   }, []);
 
-  // The Gym page is night-dark. The theme lives on <html>, so the header, the page and a
-  // sheet opened from it all switch together; every neutral is a CSS variable.
+  /**
+   * The Gym page is night-dark. The theme lives on <html>, so the header, the page and a
+   * sheet opened from it all switch together; every neutral is a CSS variable.
+   *
+   * It switches once the old page has faded out, not on the click: flipping it at once
+   * repainted the page still leaving in the other theme — a flash of Today in black on the
+   * way to Gym. `themeView` follows `view` from `onExitComplete`, and the canvas eases
+   * between the two while nothing is on it.
+   */
+  const [themeView, setThemeView] = useState<View>(view);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const settleTheme = useCallback(() => setThemeView(viewRef.current), []);
   useEffect(() => {
-    document.documentElement.dataset.theme = view === 'gym' ? 'night' : '';
-  }, [view]);
+    document.documentElement.dataset.theme = themeView === 'gym' ? 'night' : '';
+  }, [themeView]);
 
   /**
    * Yesterday, if it was left open, has to be closed before anything else.
@@ -69,6 +80,14 @@ export function App() {
     return () => clearInterval(id);
   }, []);
   const pending = pendingDay(days, todayFn(), since);
+
+  /**
+   * The page remounts when the date rolls over, so every section re-reads "today" at
+   * in its records), and so do the habit wall and the day's figures. Study is the exception
+   * — a running timer lives in its state, and a session that crosses midnight must not be
+   * thrown away; it re-reads the day on its own tick.
+   */
+  const pageKey = view === 'study' ? view : `${view}:${dayKey}`;
   useEffect(() => {
     if (pending && !(sheet?.kind === 'journal' && sheet.dateKey === pending)) {
       setSheet({ kind: 'journal', dateKey: pending, rating: null, required: true });
@@ -103,9 +122,9 @@ export function App() {
 
         {/* `mx-auto` — without it the whole app hugs the left edge of a wide window. */}
         <main className="flex-1 w-full max-w-[1500px] mx-auto px-5 md:px-8 py-9 md:py-11">
-          <AnimatePresence mode="wait" initial={false}>
+          <AnimatePresence mode="wait" initial={false} onExitComplete={settleTheme}>
             <motion.div
-              key={view}
+              key={pageKey}
               className="space-y-section"
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -117,6 +136,7 @@ export function App() {
                   onAddHabit={openNewHabit}
                   onEditHabit={openHabit}
                   onCloseDay={openJournal}
+                  onNavigate={navigate}
                 />
               ) : view === 'study' ? (
                 <StudyPage onSettings={openSettings} />
