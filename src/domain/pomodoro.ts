@@ -101,3 +101,56 @@ export const roundInCycle = (rounds: number, interval: number): number => {
   const every = Math.max(1, Math.round(interval));
   return (rounds % every) + 1;
 };
+
+// ── The session ─────────────────────────────────────────────────────────
+
+export type TimerStatus = 'idle' | 'running' | 'paused';
+
+/**
+ * Where the timer is, as stored. Running holds a deadline (`endsAt`), paused holds what
+ * was left; idle holds neither, since an idle timer shows its whole phase.
+ */
+export type TimerSession = {
+  phase: PomodoroPhase;
+  /** Focus sessions finished — drives the long-break interval. */
+  rounds: number;
+  status: TimerStatus;
+  endsAt: number | null;
+  pausedMs: number;
+};
+
+export const IDLE_SESSION: TimerSession = {
+  phase: 'focus',
+  rounds: 0,
+  status: 'idle',
+  endsAt: null,
+  pausedMs: 0,
+};
+
+/**
+ * A stored session, checked. Storage is editable and outlives versions: anything malformed
+ * starts idle rather than running a timer with no deadline.
+ */
+export function readSession(raw: unknown): TimerSession {
+  if (!raw || typeof raw !== 'object') return IDLE_SESSION;
+  const s = raw as Partial<TimerSession>;
+  const phase = PHASES.includes(s.phase as PomodoroPhase) ? (s.phase as PomodoroPhase) : 'focus';
+  const rounds =
+    typeof s.rounds === 'number' && Number.isFinite(s.rounds)
+      ? Math.max(0, Math.floor(s.rounds))
+      : 0;
+  if (s.status === 'running' && typeof s.endsAt === 'number' && Number.isFinite(s.endsAt)) {
+    return { phase, rounds, status: 'running', endsAt: s.endsAt, pausedMs: 0 };
+  }
+  if (s.status === 'paused' && typeof s.pausedMs === 'number' && s.pausedMs > 0) {
+    return { phase, rounds, status: 'paused', endsAt: null, pausedMs: s.pausedMs };
+  }
+  return { ...IDLE_SESSION, phase, rounds };
+}
+
+/** What is left of the phase at `now`: the deadline's distance, the paused rest, or all of it. */
+export function sessionLeft(s: TimerSession, totalMs: number, now: number): number {
+  if (s.status === 'running' && s.endsAt !== null) return Math.max(0, s.endsAt - now);
+  if (s.status === 'paused') return Math.min(totalMs, s.pausedMs);
+  return totalMs;
+}
