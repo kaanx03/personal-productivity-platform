@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Button } from '../../components/ui/Button';
-import { Segmented } from '../../components/ui/Field';
+import { useEffect, useState } from 'react';
+import { Button, ConfirmButton } from '../../components/ui/Button';
+import { Segmented, TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
 import { Panel } from '../../components/ui/Panel';
 import { Select } from '../../components/ui/Select';
@@ -8,8 +8,14 @@ import { Stepper } from '../../components/ui/Stepper';
 import { formatDuration } from '../../domain/duration';
 import { TIMER_LIMITS, type TimerSettings } from '../../domain/pomodoro';
 import { BURN_LIMITS, EAT_LIMITS, useDailyPref } from '../../lib/dailyPref';
+import { NAME_MAX, useProfile } from '../../lib/profilePref';
+import { useThemeMode } from '../../lib/themePref';
+import { WIDGETS, WIDGET_LABEL, useWidgetPref } from '../../lib/widgetPref';
 import { useTimerSettings } from '../../lib/timerPref';
+import { dataDir } from '../../lib/platform';
 import { toast } from '../../lib/toast';
+import { dailyBackup } from '../../db/client';
+import { hasStash, loadSampleData, restoreData } from '../../store/sample';
 import { useAppStore } from '../../store/useAppStore';
 
 
@@ -23,9 +29,26 @@ import { useAppStore } from '../../store/useAppStore';
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const data = useAppStore((s) => s.data);
   const wipe = useAppStore((s) => s.wipe);
+  const setArchived = useAppStore((s) => s.setArchived);
+  const removeHabit = useAppStore((s) => s.removeHabit);
+  const habits = useAppStore((s) => s.data.habits);
+  const archived = habits.filter((h) => h.archived);
+  // Read on each render: loading the sample sets a stash, restoring removes it.
+  const stashed = hasStash();
+  // Where the database file is — only in the desktop app; a browser has no such folder.
+  const [dir, setDir] = useState<string | null>(null);
+  useEffect(() => {
+    void dataDir().then(setDir);
+  }, []);
   const timer = useTimerSettings((s) => s.settings);
   const setTimer = useTimerSettings((s) => s.set);
   const daily = useDailyPref((s) => s.pref);
+  const setProfile = useProfile((s) => s.set);
+  const themeMode = useThemeMode((s) => s.mode);
+  const setThemeMode = useThemeMode((s) => s.set);
+  const widgets = useWidgetPref((s) => s.open);
+  const toggleWidget = useWidgetPref((s) => s.toggle);
+  const [nameDraft, setNameDraft] = useState(() => useProfile.getState().profile.name);
   const setDaily = useDailyPref((s) => s.set);
   const [confirming, setConfirming] = useState(false);
   const hasData =
@@ -41,6 +64,66 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   return (
     <Panel title="Settings" onClose={onClose}>
       <div className="space-y-0">
+        <Row title="You" body="Your name greets you on Today. It stays on this computer.">
+          <TextInput
+            value={nameDraft}
+            maxLength={NAME_MAX}
+            placeholder="Your name"
+            aria-label="Your name"
+            onChange={(e) => {
+              // The field keeps what is typed, spaces and all; the stored name is tidied.
+              setNameDraft(e.target.value);
+              setProfile({ name: e.target.value, welcomed: true });
+            }}
+            className="max-w-[320px]"
+          />
+        </Row>
+
+        <Row
+          title="Appearance"
+          body="Light, dark, or the same as the system. The Gym page stays dark either way."
+        >
+          <div className="max-w-[360px]">
+            <Segmented
+              label="Appearance"
+              value={themeMode}
+              onChange={setThemeMode}
+              options={[
+                { value: 'light', label: 'Light' },
+                { value: 'dark', label: 'Dark' },
+                { value: 'system', label: 'System' },
+              ]}
+            />
+          </div>
+        </Row>
+
+        <Row
+          title="Desktop widgets"
+          body="Small cards on the desktop, below your windows: drag one by its title to place it. They stay while Aura runs in the tray."
+        >
+          <div className="flex flex-wrap gap-2">
+            {WIDGETS.map((w) => {
+              const on = widgets[w];
+              return (
+                <button
+                  key={w}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggleWidget(w)}
+                  className={`pressable h-9 px-3.5 rounded flex items-center gap-1.5 font-ui text-button-sm ${
+                    on
+                      ? 'bg-action text-on-action hover:bg-action-hover'
+                      : 'bg-surface-sunken text-ink-2 hover:bg-surface-sunken-hover'
+                  }`}
+                >
+                  <Icon name={on ? 'check' : 'add'} className="text-[15px]" />
+                  {WIDGET_LABEL[w]}
+                </button>
+              );
+            })}
+          </div>
+        </Row>
+
         <Row
         >
           <div>
@@ -48,6 +131,19 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             <Select
               label="Location"
               icon="location_on"
+            />
+          </div>
+        </Row>
+
+        <Row
+        >
+          <div className="max-w-[240px]">
+            <Segmented
+              onChange={(v) => setRemind(v === 'on')}
+              options={[
+                { value: 'on', label: 'On' },
+                { value: 'off', label: 'Off' },
+              ]}
             />
           </div>
         </Row>
@@ -138,6 +234,102 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
               </p>
             </div>
           </div>
+        </Row>
+
+        {dir ? (
+          <Row
+            title="Your data"
+            body="Kept on this computer only, in a database file. A copy is made each day, and the last seven are kept."
+          >
+            <p className="font-mono text-meta text-ink-2 break-all">{dir}</p>
+            <Button
+              size="sm"
+              variant="secondary"
+              icon="backup"
+              className="mt-3"
+              onClick={() => {
+                void dailyBackup(true).then(() => toast.done('Copy saved.'));
+              }}
+            >
+              Save a copy now
+            </Button>
+          </Row>
+        ) : null}
+
+        {archived.length ? (
+          <Row
+            title="Archived habits"
+            body="Off the wall, with their history kept. Restore one to put it back."
+          >
+            <ul className="divide-y divide-hairline">
+              {archived.map((h) => (
+                <li key={h.id} className="flex items-center gap-3 py-2">
+                  <span className="min-w-0 flex-1 text-body-sm text-ink truncate">{h.name}</span>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon="unarchive"
+                    onClick={() => {
+                      setArchived(h.id, false);
+                      toast.done(`${h.name} restored.`);
+                    }}
+                  >
+                    Restore
+                  </Button>
+                  <ConfirmButton
+                    size="sm"
+                    icon="delete"
+                    label={`Delete ${h.name}`}
+                    confirm="Delete"
+                    onConfirm={() => {
+                      removeHabit(h.id);
+                      toast(`${h.name} deleted.`, 'neutral', 'delete');
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          </Row>
+        ) : null}
+
+        <Row
+          title="Sample data"
+          body={
+            data.sample
+              ? 'You are looking at sample data. Your own record is set aside until you restore it.'
+              : 'Fill every page with made-up data to look around. Your own record is set aside and comes back with Restore.'
+          }
+        >
+          {data.sample ? (
+            stashed ? (
+              <Button
+                variant="primary"
+                icon="restore"
+                onClick={() => {
+                  if (restoreData()) toast.done('Your data is back.');
+                  else toast.fail('Could not bring your data back.');
+                }}
+              >
+                Restore my data
+              </Button>
+            ) : (
+              <Button icon="delete_sweep" onClick={() => wipe()}>
+                Clear sample data
+              </Button>
+            )
+          ) : (
+            <ConfirmButton
+              confirm="Replace for now"
+              onConfirm={() => {
+                void loadSampleData().then((ok) => {
+                  if (ok) toast.done('Sample data loaded. Restore yours from here.');
+                  else toast.fail('Could not set your data aside, so nothing was replaced.');
+                });
+              }}
+            >
+              Load sample data
+            </ConfirmButton>
+          )}
         </Row>
 
         <Row

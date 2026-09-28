@@ -10,6 +10,7 @@
 | _New / edit habit_ (panel) | Slides in from the top right.                                                      |
 | _Journal_ (panel)          | Rating + ~200 words. Yesterday's, if left open, cannot be dismissed.               |
 | _Add exercise_ (panel)     | Search + muscle filter; tick to add to the day; create your own inline.            |
+| _Welcome_ (panel)          | First open only: what to call you. Skippable, never asked again.                   |
 
 **The wall's shape follows the count** (`wallFor` in `HabitsView`): one habit is a single
 large card centred at up to 880px (16:9), two split the width (3:2), three stand side by
@@ -17,6 +18,30 @@ side (1:1), and from four on it is the old grid (5:4). `HabitCard` takes a `size
 (`lg`/`md`/`sm`) that steps the padding and type up with the card. The stepper and the
 Mark done / Undo button span the card at every size — `lg` once stopped them at 360px,
 and the owner wanted them as long as on the other cards.
+
+**Linked habits** (`domain/links.ts`) fill themselves from a page, so the same work is never
+entered twice. The link is **inferred from the photo and the unit — the form does not ask**
+(the owner wanted the habit form left as it is):
+
+| Photo               | Type / unit                                    | Reads                                            |
+| ------------------- | ---------------------------------------------- | ------------------------------------------------ |
+| Studying, Deep work | check, or `time` / typed minutes / typed hours | the day's focus minutes (a check: any focus)     |
+| Strength            | check, or `sets` / `workouts`                  | saved workouts that day, plus today's open draft |
+|                     |                                                | once it has a set ("entered" is what counts)     |
+| Journalling         | check, or `words`                              | the day's close (`days[key]`), or its word count |
+
+**"Times a week, any days"** (`Habit.perWeek`, 1–6; `domain/weekly.ts`, kept apart from the
+ported `habits.ts`): the form's Days field offers On set days · Times a week. A weekly
+habit sits on the wall every day until the week's number is reached, then steps aside for
+the rest of the week except on a day it was done (`showsOn`, `dueOn`). The card reads
+"2 of 4 this week" and its streak counts weeks ("3w"); a weekly gym habit makes the Gym
+hero read "Trained 2 of 4 this week".
+
+**Archive** (`Habit.archived`): the edit sheet's Archive takes a habit off the wall and out
+of every "today" count, with its history kept; Settings lists archived habits with Restore
+and Delete. Not a habits management screen — that stays removed. The edit sheet also has
+**Last 7 days**: press a day to mark or unmark it; a day its page filled is shown done and
+locked ("From Gym").
 
 **Still removed — do not reintroduce:** quitting (quits, cravings, relapses, seals,
 currency), the Progress/calendar screen, the sidebar, and the separate Habits management
@@ -42,7 +67,9 @@ history.
 | Styling         | Tailwind CSS v3.4 — the design system lives in `tailwind.config.ts`      |
 | State           | Zustand                                                                  |
 | Animation       | Motion (`motion/react`) — springs and layout animation                   |
-| Database        | SQLite via `@tauri-apps/plugin-sql` + SQL migration files (phase 3)      |
+| Database        | SQLite via `@tauri-apps/plugin-sql` + SQL migration files (`src-tauri`)  |
+| Notifications   | `tauri-plugin-notification` (approved September 2026)                    |
+| Tray            | Tauri's own `tray-icon` feature — no extra crate                         |
 | Dates           | date-fns (`en-US` locale)                                                |
 | Font            | GT Standard (local, `fonts/GT-Standard`), Open Sans as fallback          |
 | Icons           | Material Symbols Outlined via the `material-symbols` npm package (local) |
@@ -60,12 +87,14 @@ src/
 ├─ app/                 # App.tsx (view + sheet state, theme), Header (tabs), nav.ts
 ├─ components/ui/       # Button, Field (+TextArea), Select, Stepper, Panel, TrendChart, AnimatedNumber, AutoHeight, Toast, Icon
 ├─ features/
-│  ├─ habits/           # TodayPage, DayHeader, HabitsView (the wall), HabitCard, HabitPanel, Overview
-│  ├─ focus/            # StudyPage = FocusTimer + FocusWeek + Topics; useFocusTimer
+│  ├─ habits/           # TodayPage, DayHeader, HabitsView (the wall), HabitCard, HabitPanel, Overview,
+│  │                    #   useHabitLogs (effective logs), useLinkedCompletion
+│  ├─ focus/            # StudyPage = FocusTimer + FocusWeek + Topics + StudyGoals; timerStore (the
+│  │                    #   session, above the pages), useFocusTimer + useTimerEngine, FocusChip
 │  ├─ gym/              # GymPage, Workout (today + chooser), WorkoutEditor (the draft), ExercisePicker, Progress
 │  ├─ nutrition/        # NutritionCard (eaten/burned) + WeightCard — shown on Gym
-│  ├─ mood/             # MoodPage, CloseDayCard, JournalPanel, RatingPicker
-│  └─ settings/         # SettingsPanel
+│  ├─ mood/             # MoodPage, CloseDayCard, JournalPanel, RatingPicker, Insights
+│  └─ settings/         # SettingsPanel, WelcomePanel
 ├─ domain/              # PURE functions + tests (no UI, no DB)
 │  ├─ dates.ts          # dkey, pkey, addDays, WEEK, timeOfDay
 │  ├─ habits.ts         # isScheduled, isDone, streak, bestStreak, rate, dayRatio, consistency
@@ -78,13 +107,16 @@ src/
 │  ├─ gym.ts            # library, workouts → lifts, the draft and commitDraft, plans, e1RM, sessions
 │  ├─ study.ts          # subjects from topics, status cycle
 │  ├─ days.ts           # ratings, word count, pendingDay, rating series and stats
+│  ├─ links.ts          # linked habits: linkOf, linkedValue, effectiveLogs, plannedWeekdays
+│  ├─ weekly.ts         # "times a week": weekDone, showsOn, weeklyStreak, dueOn, activeHabits
+│  ├─ insights.ts       # what goes with a good day: insights, bestWeekday
 │  ├─ chart.ts          # smooth path + gridline scale, for the hand-drawn area chart
 │  ├─ contrast.ts       # WCAG luminance and contrast — the palette is tested against it
 │  ├─ format.ts         # num, pct, plural, decimalsForStep
 │  └─ *.test.ts
-├─ db/                  # (phase 3) migrations, client, repositories
+├─ db/                  # rows.ts (state ⇄ tables, diffRows — pure, tested), client.ts, boot.ts
 ├─ store/               # Zustand store (persisted) + seed data
-├─ lib/                 # motion.ts (springs), timerPref, dailyPref, toast
+├─ lib/                 # platform.ts (every Tauri call), motion.ts, timerPref, dailyPref, profilePref,
 └─ styles/              # index.css (system), fonts.css (GT Standard faces), tokens.test.ts
 ```
 
@@ -220,6 +252,13 @@ one does; the range pushes Latin Extended and currency symbols to Open Sans.
   achromatic. It switches from `AnimatePresence`'s `onExitComplete`, once the old page has
   faded — switching on the click repainted the leaving page in the other theme, a flash of
   Today in black. The canvas and the header ease between the two.
+- **Dark mode** (`lib/themePref.ts`: Light · Dark · System, default System) is the same night
+  theme on every page; the Gym page is night in both modes. It is set in Settings and by the
+  sun/moon button in the header (which, from System, flips to the opposite of what shows).
+  `main.tsx` applies it before the first render so a dark window never opens white. Changing
+  the mode is the one theme switch made with a page on screen, so it runs inside
+  `document.startViewTransition` (a cross-fade) where the webview has it. The sheet scrim has
+  its own token, `scrim` — `bg-ink/35` turned into a white wash at night.
 
 ### Motion
 
@@ -305,36 +344,39 @@ One icon family throughout: Material Symbols Outlined, `wght 350`, sized per use
 
 ## Data model
 
-```sql
-habits(id TEXT PK, name TEXT, type TEXT CHECK(type IN ('check','count')),
-       target REAL, unit TEXT, step REAL,
-       days TEXT,            -- JSON array, JS getDay(): 0=Sunday … 6=Saturday
-       created TEXT,         -- 'YYYY-MM-DD'
-       category TEXT,        -- background image key
-       sort INTEGER, archived INTEGER DEFAULT 0)
+**The record is a SQLite file** — `aura.db` in the app's config folder (on Windows
+`%APPDATA%\com.aura.desktop`), not the WebView's `localStorage`, which a cleared cache or a
+reinstalled WebView could take with it. Nothing to install: the SQL plugin compiles SQLite
+into the program.
 
-habit_logs(habit_id TEXT, date TEXT, value REAL, PRIMARY KEY(habit_id, date))
+- The app still works on one in-memory `AppState` (the Zustand store, same actions as
+  ever). `db/boot.ts` loads it **before the first render**; `db/client.ts` writes it back
+  a quarter-second after each change settles. `diffRows` (`db/rows.ts`, pure and tested)
+  compares by reference — the store is immutable — so only the slices and days that
+  changed become upserts and deletes. Writes are batched per table and idempotent; a
+  failed flush is sent again.
+- **The first run on SQLite imports** what earlier versions kept in
+  `localStorage['aura.data']`, and keeps that copy as `aura.data.backup` instead of
+  deleting it.
+- **One writer.** Only the main window writes the database. A widget window loads the same
+  file, reloads on the `aura:changed` event, and sends its actions (`aura:action`) to the
+  main window.
+- **Backups**: once a day on start the WAL is checkpointed and `backup_db` (a Rust command,
+  std only) copies the file to `backups/aura-<weekday>.db` — seven rotating days. Settings
+  shows the folder and has "Save a copy now".
+- **In a browser** (`pnpm dev`, the tests, the audit) there is no database: the store keeps
+  zustand's `persist` to `localStorage`, and a second tab follows the first. Under Tauri
+  the `persist` storage is a no-op.
 
-focus_log(date TEXT PK, minutes REAL)
-meals(id TEXT PK, date TEXT, label TEXT, kcal REAL)
-weights(date TEXT PK, kg REAL)
-
-settings(key TEXT PK, value TEXT)   -- last_backup, sample_loaded …
-```
-
-`AppState` is **persisted to `localStorage`** (`aura.data`) with zustand's `persist`
-middleware — part of zustand, not a new dependency — until phase 3 moves it to SQLite.
-`normalizeState` fills every missing field on read, so an older save loads with empty
-history for anything it predates rather than crashing. A fresh install starts empty (no
-sample data; `?sample` in development loads `seed()` for screenshots).
+`normalizeState` fills every missing field on read — from a database written by an older
+version as much as from an old save. A fresh install starts empty; **Settings → Sample
+data** swaps in `seed()` to look around (your record is set aside in `localStorage`, and in
+the desktop app the database is copied first) and **Restore my data** puts it back.
 
 `lifts` is **no longer stored**. It was `lifts[dateKey] = [{ exerciseId, sets, reps, kg }]`,
 written set by set; `normalizeState` turns an old save's `lifts` into one saved workout per
 day (`workoutsFromLifts`). The `LiftMap` shape lives on as a view — `liftsOf(workouts)` —
 because progress, the week and the hero all read it.
-
-Backup is not in the UI any more (the owner removed it); the backup shape would be
-`AppState` itself.
 
 `step` is how much one press adds when logging, and it comes from the unit preset in
 `domain/units.ts` — **the form never asks for it.** A field called "Step" sitting under a
@@ -355,6 +397,12 @@ eating goal. Today's card shows what was eaten, its bar toward the eating goal, 
 burn as a small line under it. The bars are still ink, not the ramp. Calories are
 **a number only** — the "what did you eat" field was removed at the owner's
 request; entries are added with `label: ''`, and older ones keep their names.
+
+**Name and greeting.** The name (`profilePref`, used as typed, max 40) turns Today's eyebrow
+into "Good morning, Kaan · Monday, 28 September" (`greeting` in `domain/dates.ts`: morning
+5–12, afternoon 12–17, evening otherwise — "good night" is a goodbye). The first open shows
+the Welcome sheet once — after yesterday's required journal, never over another sheet —
+and Skip counts as answered.
 
 **The day's close.** From 20:00 (`DAY_CLOSE_HOUR`) Today shows a rating card; picking a
 rating opens the journal with it chosen. The entry cannot be saved under 150 words
@@ -411,6 +459,10 @@ list every lift down the left side, so each new exercise made the card a row tal
 Changes are first-to-latest. A single session or a single weigh-in is drawn as a point
 with its value, never an empty box.
 
+**Tray.** Closing the main window hides it; the app stays in the tray (Open Aura · Widgets ▸
+· Quit), so the reminders and widgets keep working. Quit asks the page to write what is
+pending, then exits (Rust exits anyway after 1.5 s).
+
 **Study.** One topic can be _on_; `logFocus` credits its minutes to the day and to that
 topic. Marking a topic done stops the crediting.
 
@@ -419,6 +471,13 @@ display is derived from `Date.now()`, so a sleeping or throttled machine cannot 
 Finishing and skipping both credit the **whole** session — Skip means "I am done with this
 one", not "throw this one away". Resetting or switching phase by hand banks only the
 minutes that actually elapsed, because those are abandonments rather than finishes.
+
+**The session lives above the pages** (`features/focus/timerStore.ts`), persisted to
+`localStorage` (`aura.timer.session`, checked by `readSession`). It used to be the Study
+page's component state: going to Today to tick a habit ended a running session and its
+minutes were never credited. `useTimerEngine` in `App` ends phases on any page (and one
+that ran out while the app was closed is credited on open); `FocusChip` shows the countdown
+in the header everywhere but Study, one press back to it.
 
 Day-of-week indexing stays JS `getDay()`: `0 = Sunday … 6 = Saturday`; the week is
 displayed Monday-first (`WEEK = [1,2,3,4,5,6,0]`), and `focus.ts` derives its Monday from
@@ -446,10 +505,6 @@ just keeps the Tauri logo. After `pnpm icon`, confirm the binary actually took i
 than trusting the PNGs on disk.
 
 ## Phases
-
-Phase 0 setup ✅ · Phase 1 domain ✅ · Phase 2 UI ✅ (+ pages, persisted to localStorage) ·
-Phase 3 SQLite ·
-Phase 4 backup · Phase 5 desktop features · Phase 6 polish · Phase 7 packaging.
 
 `ROADMAP.md` is the original plan and is **out of date** — it describes quitting, a daily
 rating, and a backup format that no longer apply. Treat this file as current.

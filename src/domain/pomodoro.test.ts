@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_TIMER,
+  IDLE_SESSION,
   TIMER_LIMITS,
   clampSettings,
   clock,
   nextPhase,
   phaseMs,
   phaseProgress,
+  readSession,
   roundInCycle,
+  sessionLeft,
 } from './pomodoro';
 
 describe('clock', () => {
@@ -110,5 +113,44 @@ describe('clampSettings', () => {
 
   it('rounds fractional minutes to whole ones', () => {
     expect(clampSettings({ ...DEFAULT_TIMER, focus: 25.6 }).focus).toBe(26);
+  });
+});
+
+describe('readSession', () => {
+  it('keeps a running session with its deadline', () => {
+    expect(readSession({ phase: 'short', rounds: 2, status: 'running', endsAt: 1000 })).toEqual({
+      phase: 'short',
+      rounds: 2,
+      status: 'running',
+      endsAt: 1000,
+      pausedMs: 0,
+    });
+  });
+
+  it('keeps a paused session with what was left', () => {
+    const s = readSession({ phase: 'focus', rounds: 1, status: 'paused', pausedMs: 60_000 });
+    expect(s.status).toBe('paused');
+    expect(s.pausedMs).toBe(60_000);
+  });
+
+  it('starts idle when the shape is wrong', () => {
+    expect(readSession(null)).toEqual(IDLE_SESSION);
+    expect(readSession({ status: 'running' }).status).toBe('idle');
+    expect(readSession({ phase: 'nap', rounds: -3 })).toEqual(IDLE_SESSION);
+  });
+});
+
+describe('sessionLeft', () => {
+  const total = 25 * 60_000;
+  it('counts down to the deadline and stops at zero', () => {
+    const s = { ...IDLE_SESSION, status: 'running' as const, endsAt: 10_000 };
+    expect(sessionLeft(s, total, 4_000)).toBe(6_000);
+    expect(sessionLeft(s, total, 20_000)).toBe(0);
+  });
+  it('holds while paused and is the whole phase when idle', () => {
+    expect(sessionLeft({ ...IDLE_SESSION, status: 'paused', pausedMs: 5_000 }, total, 0)).toBe(
+      5_000,
+    );
+    expect(sessionLeft(IDLE_SESSION, total, 0)).toBe(total);
   });
 });

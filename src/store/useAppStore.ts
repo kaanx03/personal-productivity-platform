@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import { dkey, today } from '../domain/dates';
 import { isRating } from '../domain/days';
 import {
@@ -27,6 +27,7 @@ import type {
   WorkoutSet,
 } from '../domain/types';
 import { emptyState, seed } from './seed';
+import { isTauri } from '../lib/platform';
 
 /**
  * Everything the app has recorded, saved to `localStorage` as it changes.
@@ -46,6 +47,13 @@ const todayKey = (): string => dkey(today());
 export type HabitDraft = Omit<Habit, 'id' | 'created'>;
 
 const STORAGE_KEY = 'aura.data';
+
+/** A storage that keeps nothing — the desktop app's store is saved by `src/db`. */
+const NO_STORAGE: StateStorage = {
+  getItem: () => null,
+  setItem: () => {},
+  removeItem: () => {},
+};
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -116,6 +124,8 @@ type Store = {
   /** Habit id that just hit its goal, for one render, so the card can celebrate once. */
   justDone: string | null;
   clearJustDone: () => void;
+  /** Celebrate a habit a page finished — the Study timer, a saved workout, the journal. */
+  markJustDone: (habitId: string) => void;
 
   setValue: (habitId: string, dateKey: string, value: number) => void;
   addValue: (habitId: string, delta: number) => void;
@@ -126,6 +136,14 @@ type Store = {
    * Fractional: the display rounds, the total does not.
    */
   logFocus: (minutes: number) => void;
+  /**
+   * Sets a day's focus total outright — what a Study-linked habit's stepper writes, so the
+   * card and the Study page move together. Never below zero; topics are not touched, since
+   * a correction on the card is not a session on any one of them. Clears that habit's own
+   * manual entry for the day, which would otherwise hold the value up (`effectiveLogs`
+   * takes the larger of the two).
+   */
+  setFocusOn: (dateKey: string, minutes: number, habitId?: string) => void;
 
 
   /** Moves today's count by `delta`, never below zero. */
@@ -170,9 +188,12 @@ type Store = {
   /** Rates and journals a day. Writing again replaces the entry. */
   closeDay: (dateKey: string, rating: DayRating, text: string) => void;
 
+
   addHabit: (draft: HabitDraft) => void;
   updateHabit: (id: string, draft: HabitDraft) => void;
   removeHabit: (id: string) => void;
+  /** Off the wall with its history kept, or back on it. */
+  setArchived: (id: string, archived: boolean) => void;
   reorderHabits: (ids: string[]) => void;
 
   /** The demo set. Not offered in the UI any more; `?sample` in development loads it. */
@@ -193,6 +214,8 @@ export const useAppStore = create<Store>()(
         justDone: null,
 
         clearJustDone: () => set({ justDone: null }),
+
+        markJustDone: (habitId) => set({ justDone: habitId }),
 
         setValue: (habitId, dateKey, value) =>
           patch((d) => ({
@@ -233,6 +256,18 @@ export const useAppStore = create<Store>()(
                 )
               : d.topics,
           }));
+        },
+
+        setFocusOn: (dateKey, minutes, habitId) => {
+          if (!Number.isFinite(minutes)) return;
+          const m = Math.max(0, Math.round(minutes * 100) / 100);
+          patch((d) => {
+            const logs =
+              habitId && d.logs[dateKey]?.[habitId]
+                ? { ...d.logs, [dateKey]: { ...d.logs[dateKey], [habitId]: 0 } }
+                : d.logs;
+            return { focus: { ...d.focus, [dateKey]: m }, logs };
+          });
         },
 
           const k = dateKey ?? todayKey();
@@ -434,6 +469,8 @@ export const useAppStore = create<Store>()(
 
         removeWorkout: (id) => patch((d) => ({ workouts: d.workouts.filter((w) => w.id !== id) })),
 
+
+
         closeDay: (dateKey, rating, text) => {
           if (!isRating(rating)) return;
           patch((d) => ({
@@ -450,6 +487,13 @@ export const useAppStore = create<Store>()(
           patch((d) => ({ habits: d.habits.map((h) => (h.id === id ? { ...h, ...draft } : h)) })),
 
         removeHabit: (id) => patch((d) => ({ habits: d.habits.filter((h) => h.id !== id) })),
+
+        setArchived: (id, archived) =>
+          patch((d) => ({
+            habits: d.habits.map((h) =>
+              h.id === id ? { ...h, archived: archived || undefined } : h,
+            ),
+          })),
 
         reorderHabits: (ids) =>
           patch((d) => ({
@@ -468,7 +512,10 @@ export const useAppStore = create<Store>()(
     {
       name: STORAGE_KEY,
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      // In the desktop app the record is the SQLite file (`src/db`); `localStorage` is only
+      // where a browser session keeps it. The desktop store therefore persists nowhere
+      // here — `db/boot.ts` loads it and `db/client.ts` writes it.
+      storage: createJSONStorage(() => (isTauri() ? NO_STORAGE : localStorage)),
       // Only the record is saved — never `justDone` or anything else that is a moment.
       partialize: (s) => ({ data: s.data }),
       merge: (persisted, current) => ({

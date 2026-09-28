@@ -87,6 +87,7 @@ export default {
         'ink-3': v('ink-3'),
         'ink-4': v('ink-4'),
 
+        scrim: v('scrim'),
         hairline: 'rgb(var(--c-ink) / 0.08)',
         'hairline-strong': 'rgb(var(--c-ink) / 0.14)',
 

@@ -3,6 +3,8 @@ import { Button, IconButton } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icon';
 import { snappy } from '../lib/motion';
 import { NAV, type View } from './nav';
+import { FocusChip } from '../features/focus/FocusChip';
+import { useDarkMode, useThemeMode } from '../lib/themePref';
 
 type HeaderProps = {
   view: View;
@@ -76,6 +78,8 @@ export function Header({ view, onNavigate, onAddHabit, onSettings }: HeaderProps
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
+          <FocusChip hidden={view === 'study'} onOpen={() => onNavigate('study')} />
+          <ThemeToggle />
           <IconButton icon="tune" label="Settings" size="md" onClick={onSettings} />
           {view === 'today' ? (
             <Button variant="primary" icon="add" onClick={onAddHabit}>
@@ -85,5 +89,23 @@ export function Header({ view, onNavigate, onAddHabit, onSettings }: HeaderProps
         </div>
       </div>
     </header>
+  );
+}
+
+/**
+ * One press between light and dark. From "follow the system" it picks the opposite of what
+ * is showing, so the press always visibly does something; Settings can set it back to
+ * following the system.
+ */
+function ThemeToggle() {
+  const dark = useDarkMode();
+  const setMode = useThemeMode((s) => s.set);
+  return (
+    <IconButton
+      icon={dark ? 'light_mode' : 'dark_mode'}
+      label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+      size="md"
+      onClick={() => setMode(dark ? 'light' : 'dark')}
+    />
   );
 }

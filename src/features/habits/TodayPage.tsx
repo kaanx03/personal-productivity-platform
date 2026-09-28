@@ -28,7 +28,12 @@ function TodayPageInner({
     <>
       <DayHeader />
       <CloseDayCard onCloseDay={onCloseDay} />
-      <HabitsView onAdd={onAddHabit} onEdit={onEditHabit} />
+      <HabitsView
+        onAdd={onAddHabit}
+        onEdit={onEditHabit}
+        onNavigate={onNavigate}
+        onCloseDay={onCloseDay}
+      />
       <Overview onNavigate={onNavigate} />
     </>
   );

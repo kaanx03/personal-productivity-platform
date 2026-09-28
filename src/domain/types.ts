@@ -45,6 +45,13 @@ export type Habit = {
   created: string;
   /** Picks the card's photograph. */
   category: HabitCategory;
+  /**
+   * "Times a week, any days": the habit wants this many done days in each Monday-first week
+   * and does not mind which. `days` is then all seven. Absent for a habit on set days.
+   */
+  perWeek?: number;
+  /** Off the wall and out of the day's count, with its history kept. Restored from Settings. */
+  archived?: boolean;
 };
 
 /** `logs[dateKey][habitId] = value`. */
@@ -162,6 +169,12 @@ export type LiftMap = Record<string, LiftEntry[]>;
 // ── The day itself ───────────────────────────────────────────────────────
 
 export type DayRating = 1 | 2 | 3 | 4 | 5;
+
+
+
+/**
+ */
+};
 
 /** How the day went, 1–5, and the journal written when it was closed. */
 export type DayEntry = { rating: DayRating; text: string; closedAt: number };

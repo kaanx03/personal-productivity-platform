@@ -50,6 +50,9 @@
   --c-action-press: 14 13 11;
   --c-action-soft: 241 238 232;
   --c-on-action: 255 255 255;
+  /* What a sheet's scrim darkens the page with. Its own token, not ink: ink turns bone-white
+     at night, and the scrim washed a dark page grey instead of dimming it. */
+  --c-scrim: 26 24 21;
 }
 
 /* ── Night ──
@@ -73,6 +76,7 @@
   --c-action-press: 222 218 211;
   --c-action-soft: 40 37 34;
   --c-on-action: 18 17 15;
+  --c-scrim: 0 0 0;
 }
 
 @layer base {
@@ -339,4 +343,23 @@
   transition:
     width var(--dur-4) var(--ease-out),
     background-color var(--dur-4) var(--ease-out);
+}
+
+/* ── Theme change ──
+   Switching light and dark is the one theme change made with a page on screen; the view
+   transition cross-fades the window on the enter/exit duration instead of cutting. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-3);
+  animation-timing-function: var(--ease-out);
+}
+
+/* ── Desktop widgets ──
+   A widget's window is transparent and frameless; only its card is drawn. Nothing
+   scrolls the window itself, so the page's reserved scrollbar gutter is dropped too. */
+html.widget,
+html.widget body {
+  background: transparent;
+  overflow: hidden;
+  scrollbar-gutter: auto;
 }

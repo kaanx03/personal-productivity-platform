@@ -2,12 +2,22 @@ import { memo } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
+import type { View } from '../../app/nav';
 import { dkey, today as todayFn } from '../../domain/dates';
-import { habitValue, isScheduled, streak } from '../../domain/habits';
-import type { Habit } from '../../domain/types';
+import { habitValue, streak } from '../../domain/habits';
+import { doneByLink, focusFactor, linkOf, type HabitLink } from '../../domain/links';
+import type { DayRating, Habit } from '../../domain/types';
+import { dueOn, isWeekly, weekDone, weeklyStreak } from '../../domain/weekly';
 import { cardVariants, smooth } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
 import { HabitCard, type HabitCardSize } from './HabitCard';
+import { useHabitLogs, useLinkSources } from './useHabitLogs';
+
+/** The page each link opens. The journal is a sheet, not a page, so it is handled apart. */
+const LINK_VIEW: Record<Exclude<HabitLink, 'journal'>, View> = {
+  focus: 'study',
+  gym: 'gym',
+};
 
 /**
  * The wall's shape follows how many habits are due, so a short day does not sit in one
@@ -34,16 +44,33 @@ function wallFor(n: number): { grid: string; size: HabitCardSize; aspect: string
  * neighbours aside rather than teleporting them, deleting one shrinks it away and lets the
  * gap close. That is the difference between a list that updates and an interface that
  * moves. The day's headline lives in `DayHeader` — it belongs to the day, not to the wall.
+ *
+ * A linked habit (`domain/links.ts`) reads its value from its page: the logs here are the
+ * effective ones, and its controls write to the page rather than beside it — a study
+ * habit's stepper sets the day's focus time, a journal habit's button opens the journal.
  */
-function HabitsViewInner({ onAdd, onEdit }: { onAdd: () => void; onEdit: (habit: Habit) => void }) {
+function HabitsViewInner({
+  onAdd,
+  onEdit,
+  onNavigate,
+  onCloseDay,
+}: {
+  onAdd: () => void;
+  onEdit: (habit: Habit) => void;
+  onNavigate: (view: View) => void;
+  onCloseDay: (dateKey: string, rating: DayRating | null) => void;
+}) {
   const data = useAppStore((s) => s.data);
+  const logs = useHabitLogs();
+  const src = useLinkSources();
   const justDone = useAppStore((s) => s.justDone);
   const setValue = useAppStore((s) => s.setValue);
+  const setFocusOn = useAppStore((s) => s.setFocusOn);
   const toggleComplete = useAppStore((s) => s.toggleComplete);
 
   const t = todayFn();
   const key = dkey(t);
-  const scheduled = data.habits.filter((h) => isScheduled(h, t));
+  const scheduled = data.habits.filter((h) => dueOn(logs, h, t));
   const wall = wallFor(scheduled.length);
 
   return (
@@ -53,33 +80,61 @@ function HabitsViewInner({ onAdd, onEdit }: { onAdd: () => void; onEdit: (habit:
           {/* `popLayout` takes a leaving card out of flow immediately, so its neighbours
               start closing the gap while it is still shrinking. */}
           <AnimatePresence mode="popLayout" initial={false}>
-            {scheduled.map((habit) => (
-              <motion.div
-                key={habit.id}
-                layout
-                variants={cardVariants}
-                initial="initial"
-                animate="animate"
-                exit="exit"
-                transition={smooth}
-              >
-                <HabitCard
-                  habit={habit}
-                  size={wall.size}
-                  aspect={wall.aspect}
-                  value={habitValue(data.logs, habit, key)}
-                  streak={streak(data.logs, habit, t)}
-                  celebrating={justDone === habit.id}
-                  onSetValue={(next) => setValue(habit.id, key, next)}
-                  onToggle={() => toggleComplete(habit.id)}
-                  onEdit={() => onEdit(habit)}
-                />
-              </motion.div>
-            ))}
+            {scheduled.map((habit) => {
+              const link = linkOf(habit);
+              const factor = link === 'focus' ? focusFactor(habit) : null;
+              const openLink =
+                link === 'journal'
+                  ? () => onCloseDay(key, null)
+                  : link
+                    ? () => onNavigate(LINK_VIEW[link])
+                    : undefined;
+              return (
+                <motion.div
+                  key={habit.id}
+                  layout
+                  variants={cardVariants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  transition={smooth}
+                >
+                  <HabitCard
+                    habit={habit}
+                    size={wall.size}
+                    aspect={wall.aspect}
+                    value={habitValue(logs, habit, key)}
+                    streak={isWeekly(habit) ? weeklyStreak(logs, habit, t) : streak(logs, habit, t)}
+                    week={
+                      isWeekly(habit)
+                        ? { done: weekDone(logs, habit, t), of: habit.perWeek ?? 7 }
+                        : undefined
+                    }
+                    celebrating={justDone === habit.id}
+                    link={link}
+                    linkDone={doneByLink(habit, src, key)}
+                    onOpenLink={openLink}
+                    onSetValue={(next) =>
+                      // A study habit counted in time is the day's focus time: setting it
+                      // here sets it on the Study page too.
+                      factor
+                        ? setFocusOn(key, next / factor, habit.id)
+                        : setValue(habit.id, key, next)
+                    }
+                    onToggle={
+                      link === 'journal' && habit.type === 'check' && openLink
+                        ? openLink
+                        : () => toggleComplete(habit.id)
+                    }
+                    onEdit={() => onEdit(habit)}
+                  />
+                </motion.div>
+              );
+            })}
           </AnimatePresence>
         </motion.div>
       ) : (
-        <Empty hasHabits={data.habits.length > 0} onAdd={onAdd} />
+        <Empty hasHabits={data.habits.some((h) => !h.archived)} onAdd={onAdd} />
       )}
     </>
   );
