@@ -1,6 +1,7 @@
 import { wordCount } from './days';
 import { isTimeUnit } from './duration';
 import { workoutSets } from './gym';
+import type { DayMap, FocusMap, Habit, LogMap, Workout, WorkoutDraft } from './types';
 
 /**
  * Habits that fill themselves from the pages.
@@ -15,6 +16,7 @@ import { workoutSets } from './gym';
  * it is, and a habit that fits no rule simply stays a manual one.
  */
 
+export type HabitLink = 'focus' | 'gym' | 'journal';
 
 /** What a linked habit reads. All of it is already in `AppState`. */
 export type LinkSources = {
@@ -24,7 +26,7 @@ export type LinkSources = {
   days: DayMap;
 };
 
-/** The name of the page a link reads from, for the card's tag and its button. */
+/** The name of the page a link reads from, for the card's button and the form's preview. */
 export const LINK_LABEL: Record<HabitLink, string> = {
   focus: 'Study',
   gym: 'Gym',
@@ -65,28 +67,25 @@ export function focusFactor(habit: Pick<Habit, 'unit'>): number | null {
 /**
  * Where a habit's value comes from, if anywhere.
  *
- *  - The study and focus photos read the Study timer — a "just do it" habit counts on a
- *    day with any focus time, a counted one wants a duration (`time`, or a typed hours or
- *    minutes).
+ *  - The studying photo reads the Study timer — a "just do it" habit counts on a day with
+ *    any focus time, a counted one wants a duration (`time`, or a typed hours or minutes).
+ *    Only that photo: deep work is not always study, and the owner wanted it left manual.
  *  - The strength photo reads the Gym page — a "just do it" habit is done on a day with a
  *    workout, a counted one can count `sets` or `workouts`.
  *  - The journal photo reads the day's close — done once it is written, or counted in
  *    `words`.
  *
- * Anything else stays manual.
  */
 export function linkOf(habit: Pick<Habit, 'type' | 'unit' | 'category'>): HabitLink | null {
   const check = habit.type === 'check';
   const u = unitOf(habit);
   switch (habit.category) {
     case 'studying':
-    case 'focus':
       return check || focusFactor(habit) !== null ? 'focus' : null;
     case 'strength':
       return check || u === 'sets' || u === 'workouts' ? 'gym' : null;
     case 'journal':
       return check || u === 'words' ? 'journal' : null;
-    case 'reading':
     default:
       return null;
   }
@@ -123,8 +122,6 @@ export function linkedValue(habit: Habit, src: LinkSources, dateKey: string): nu
     const day = workoutsFor(src, dateKey);
     if (check) return day.length ? habit.target : 0;
     return unitOf(habit) === 'sets' ? day.reduce((n, w) => n + workoutSets(w), 0) : day.length;
-  }
-    return check ? (n > 0 ? habit.target : 0) : n;
   }
   if (link === 'journal') {
     const entry = src.days[dateKey];

@@ -4,7 +4,7 @@
 
 | Page / panel               | Does                                                                               |
 | -------------------------- | ---------------------------------------------------------------------------------- |
-| **Study**                  | The focus timer, its week, and subjects → topics that collect focus time.          |
+| **Study**                  | The focus timer, its week, and the day's topics, which collect focus time.         |
 | **Gym**                    | Night theme. Today's workout (entered, then saved), progress, body.                |
 | **Mood**                   | Day ratings over 30/90 days and every journal entry.                               |
 | _New / edit habit_ (panel) | Slides in from the top right.                                                      |
@@ -17,25 +17,28 @@ large card centred at up to 880px (16:9), two split the width (3:2), three stand
 side (1:1), and from four on it is the old grid (5:4). `HabitCard` takes a `size`
 (`lg`/`md`/`sm`) that steps the padding and type up with the card. The stepper and the
 Mark done / Undo button span the card at every size — `lg` once stopped them at 360px,
-and the owner wanted them as long as on the other cards.
+and the owner wanted them as long as on the other cards. The stamp sits at 11% from the top
+and 10% from the right, which keeps it clear of the title row and the streak on every card
+the window allows (it is at least 900 wide; only a 768px browser with two habits touches).
 
 **Linked habits** (`domain/links.ts`) fill themselves from a page, so the same work is never
 entered twice. The link is **inferred from the photo and the unit — the form does not ask**
-(the owner wanted the habit form left as it is):
+(the owner wanted the habit form left as it is). Only the Studying photo reads the timer —
+Deep work stays manual, at the owner's request, since deep work is not always study:
 
-| Photo               | Type / unit                                    | Reads                                            |
-| ------------------- | ---------------------------------------------- | ------------------------------------------------ |
-| Studying, Deep work | check, or `time` / typed minutes / typed hours | the day's focus minutes (a check: any focus)     |
-| Strength            | check, or `sets` / `workouts`                  | saved workouts that day, plus today's open draft |
-|                     |                                                | once it has a set ("entered" is what counts)     |
-| Journalling         | check, or `words`                              | the day's close (`days[key]`), or its word count |
+| Photo       | Type / unit                                    | Reads                                            |
+| ----------- | ---------------------------------------------- | ------------------------------------------------ |
+| Studying    | check, or `time` / typed minutes / typed hours | the day's focus minutes (a check: any focus)     |
+| Strength    | check, or `sets` / `workouts`                  | saved workouts that day, plus today's open draft |
+|             |                                                | once it has a set ("entered" is what counts)     |
+| Journalling | check, or `words`                              | the day's close (`days[key]`), or its word count |
 
 **"Times a week, any days"** (`Habit.perWeek`, 1–6; `domain/weekly.ts`, kept apart from the
 ported `habits.ts`): the form's Days field offers On set days · Times a week. A weekly
 habit sits on the wall every day until the week's number is reached, then steps aside for
-the rest of the week except on a day it was done (`showsOn`, `dueOn`). The card reads
-"2 of 4 this week" and its streak counts weeks ("3w"); a weekly gym habit makes the Gym
-hero read "Trained 2 of 4 this week".
+the rest of the week except on a day it was done (`showsOn`, `dueOn`). On the card only the
+streak shows it, counted in weeks ("3w") — it also read "2 of 4 this week" until the owner
+found that too much. A weekly gym habit makes the Gym hero read "Trained 2 of 4 this week".
 
 **Archive** (`Habit.archived`): the edit sheet's Archive takes a habit off the wall and out
 of every "today" count, with its history kept; Settings lists archived habits with Restore
@@ -105,7 +108,7 @@ src/
 │  ├─ focus.ts          # the focus week: weekStart, focusWeek, totals
 │  ├─ nutrition.ts      # meal and burn totals, net, weight series and bounds
 │  ├─ gym.ts            # library, workouts → lifts, the draft and commitDraft, plans, e1RM, sessions
-│  ├─ study.ts          # subjects from topics, status cycle
+│  ├─ study.ts          # subjects from topics, status cycle, topicsOn (the day's list)
 │  ├─ days.ts           # ratings, word count, pendingDay, rating series and stats
 │  ├─ links.ts          # linked habits: linkOf, linkedValue, effectiveLogs, plannedWeekdays
 │  ├─ weekly.ts         # "times a week": weekDone, showsOn, weeklyStreak, dueOn, activeHabits
@@ -206,13 +209,6 @@ size and a name, checks overflow and headings, and tabs through each page for fo
 
 `tailwind.config.ts` is the single source. Do not hard-code a colour, size, radius, or
 duration that is not in it.
-
-Every neutral (canvas, surfaces, ink, action, `on-action`) is a CSS variable holding an
-RGB triplet, defined in `index.css` and read as `rgb(var(--c-…) / <alpha-value>)`. That is
-what lets the Gym page go night-dark: `App` sets `data-theme="night"` on `<html>` while it
-is open, and the same components — cards, steppers, sheets, the header — invert with it.
-So: text on `bg-action` is `text-on-action`, never `text-white`; an SVG fill that should
-follow ink uses `style={{ stopColor: 'rgb(var(--c-ink))' }}`.
 
 ### Typography — GT Standard
 
@@ -465,6 +461,12 @@ pending, then exits (Rust exits anyway after 1.5 s).
 
 **Study.** One topic can be _on_; `logFocus` credits its minutes to the day and to that
 topic. Marking a topic done stops the crediting.
+
+**Topics are the day's list** (`topicsOn` in `domain/study.ts`). A topic finished today
+stays until midnight, then drops off; one still to study or being studied carries over to
+the next day. The page remounts on `view:dayKey`, so no timer is involved, and nothing is
+deleted — the time a topic collected is already in the day's focus, which the week keeps.
+The owner chose carrying over for the unfinished ones.
 
 The timer holds a deadline, never a counter: running state is an `endsAt` timestamp and the
 display is derived from `Date.now()`, so a sleeping or throttled machine cannot cost minutes.

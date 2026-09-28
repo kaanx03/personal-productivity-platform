@@ -7,7 +7,7 @@ import { dkey, today as todayFn } from '../../domain/dates';
 import { habitValue, streak } from '../../domain/habits';
 import { doneByLink, focusFactor, linkOf, type HabitLink } from '../../domain/links';
 import type { DayRating, Habit } from '../../domain/types';
-import { dueOn, isWeekly, weekDone, weeklyStreak } from '../../domain/weekly';
+import { dueOn, isWeekly, weeklyStreak } from '../../domain/weekly';
 import { cardVariants, smooth } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
 import { HabitCard, type HabitCardSize } from './HabitCard';
@@ -105,11 +105,7 @@ function HabitsViewInner({
                     aspect={wall.aspect}
                     value={habitValue(logs, habit, key)}
                     streak={isWeekly(habit) ? weeklyStreak(logs, habit, t) : streak(logs, habit, t)}
-                    week={
-                      isWeekly(habit)
-                        ? { done: weekDone(logs, habit, t), of: habit.perWeek ?? 7 }
-                        : undefined
-                    }
+                    weekly={isWeekly(habit)}
                     celebrating={justDone === habit.id}
                     link={link}
                     linkDone={doneByLink(habit, src, key)}

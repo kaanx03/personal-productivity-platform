@@ -133,13 +133,6 @@ const HABITS: SeedHabit[] = [
     category: 'journal',
   },
   {
-    type: 'count',
-    target: 1,
-    step: 1,
-    days: ALL,
-    category: 'reading',
-  },
-  {
     // Archived: off the wall, restorable from Settings.
     id: 'cold',
     name: 'Cold shower',
@@ -190,6 +183,7 @@ export function seed(): AppState {
     for (const h of habits) {
       if (!h.days.includes(d.getDay() as Weekday)) continue;
       // A linked habit's days come from its page — the workouts, the focus time, the
+      // journal — not from invented manual entries.
       if (linkOf(h)) continue;
       const x = r();
       if (x < p) {
@@ -286,7 +280,8 @@ export function seed(): AppState {
       status: 'done',
       minutes: 125,
       created,
-      doneOn: dkey(addDays(t, -9)),
+      // Finished today, so the sample shows it on the list until midnight.
+      doneOn: dkey(t),
     },
     { id: 't3', subject: 'Java', name: 'Generics', status: 'doing', minutes: 75, created },
     { id: 't4', subject: 'Java', name: 'Streams and lambdas', status: 'todo', minutes: 0, created },
@@ -396,13 +391,6 @@ export function seed(): AppState {
       closedAt: addDays(t, -i).getTime() + 22 * 3_600_000,
     };
   }
-      {
-      },
-      {
-      },
-    ],
-  };
-
   // Yesterday is closed, so the sample does not open on the must-close sheet.
   days[dkey(addDays(t, -1))] ??= { rating: 4, text: LINES.join(' '), closedAt: 0 };
 

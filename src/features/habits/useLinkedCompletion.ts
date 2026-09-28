@@ -46,6 +46,7 @@ export function useLinkedCompletion(quiet: boolean): void {
       if (!habit || isDone(logs, habit, key)) continue;
       const link = linkOf(habit);
       if (!quiet) {
+        // "Journal done — from Journal." says the page twice; the name alone is enough then.
         const from =
           link && LINK_LABEL[link].toLowerCase() !== habit.name.trim().toLowerCase()
             ? ` — from ${LINK_LABEL[link]}`

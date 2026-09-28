@@ -3,9 +3,17 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Button, ConfirmButton } from '../../components/ui/Button';
 import { TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
+import { dkey, today as todayFn } from '../../domain/dates';
 import { formatDuration } from '../../domain/duration';
 import { scaleColor, scaleLabel } from '../../domain/scale';
-import { STATUS_LABEL, nextStatus, subjectRatio, subjectsOf } from '../../domain/study';
+import {
+  STATUS_LABEL,
+  cleanName,
+  nextStatus,
+  subjectRatio,
+  subjectsOf,
+  topicsOn,
+} from '../../domain/study';
 import type { Topic } from '../../domain/types';
 import { smooth, snappy } from '../../lib/motion';
 import { toast } from '../../lib/toast';
@@ -13,6 +21,10 @@ import { useAppStore } from '../../store/useAppStore';
 
 /**
  * What is being studied: subjects, and the topics under each.
+ *
+ * The list is the day's. A topic finished today stays until midnight and then drops off;
+ * what is still open carries over (`topicsOn`). The page remounts when the date changes,
+ * so no timer is needed — and nothing is deleted, the minutes are in the week already.
  *
  * A topic moves through three states by pressing its label — to study, studying, done.
  * One topic at a time can be *on*: the focus timer credits its minutes there as well as
@@ -27,8 +39,12 @@ export function Topics() {
   const removeTopic = useAppStore((s) => s.removeTopic);
   const setActiveTopic = useAppStore((s) => s.setActiveTopic);
 
-  const subjects = subjectsOf(topics);
-  const [subject, setSubject] = useState(() => subjects[0]?.name ?? '');
+  const shown = topicsOn(topics, dkey(todayFn()));
+  const subjects = subjectsOf(shown);
+  // On a fresh list, the subject last studied is still the likeliest one.
+  const [subject, setSubject] = useState(
+    () => subjects[0]?.name ?? cleanName(topics[topics.length - 1]?.subject ?? ''),
+  );
   const [name, setName] = useState('');
 
   function submit(e: React.FormEvent) {
@@ -43,7 +59,7 @@ export function Topics() {
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="font-sans text-title-md text-ink">Topics</h2>
         <p className="text-meta text-ink-3">
-          {topics.filter((t) => t.status === 'done').length} of {topics.length} done
+          {shown.filter((t) => t.status === 'done').length} of {shown.length} done
         </p>
       </div>
 
@@ -137,7 +153,9 @@ export function Topics() {
         </div>
       ) : (
         <p className="mt-6 text-body-sm text-ink-4">
-          No topics yet. Add a subject and the first thing to learn in it.
+          {topics.length
+            ? 'Nothing on the list. Finished topics clear at midnight.'
+            : 'No topics yet. Add a subject and the first thing to learn in it.'}
         </p>
       )}
     </section>

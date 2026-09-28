@@ -22,6 +22,15 @@ export const nextStatus = (s: TopicStatus): TopicStatus =>
 /** Trimmed and with runs of spaces collapsed, so "java " and "Java" meet as one subject. */
 export const cleanName = (s: string): string => s.trim().replace(/\s+/g, ' ');
 
+/**
+ * The topics on the list on a day. The list starts each day with what is still open: a
+ * topic finished today stays until midnight, then drops off. Unfinished ones carry over.
+ * Nothing is deleted — the minutes a finished topic collected are already in the day's
+ * focus time, which the week keeps.
+ */
+export const topicsOn = (topics: readonly Topic[], dateKey: string): Topic[] =>
+  topics.filter((t) => t.status !== 'done' || t.doneOn === dateKey);
+
 export type Subject = {
   name: string;
   topics: Topic[];

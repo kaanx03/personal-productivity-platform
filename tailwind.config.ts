@@ -101,6 +101,8 @@ export default {
           soft: v('action-soft'),
         },
         'on-action': v('on-action'),
+        // Text on a white pane over a photograph. Dark in both themes — see `index.css`.
+        'on-white': v('on-white'),
 
         danger: { DEFAULT: '#c0392f', soft: '#fdeeec', ink: '#8a231b' },
 

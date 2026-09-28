@@ -188,7 +188,6 @@ type Store = {
   /** Rates and journals a day. Writing again replaces the entry. */
   closeDay: (dateKey: string, rating: DayRating, text: string) => void;
 
-
   addHabit: (draft: HabitDraft) => void;
   updateHabit: (id: string, draft: HabitDraft) => void;
   removeHabit: (id: string) => void;
@@ -468,8 +467,6 @@ export const useAppStore = create<Store>()(
         discardDraft: () => patch(() => ({ workoutDraft: null })),
 
         removeWorkout: (id) => patch((d) => ({ workouts: d.workouts.filter((w) => w.id !== id) })),
-
-
 
         closeDay: (dateKey, rating, text) => {
           if (!isRating(rating)) return;
