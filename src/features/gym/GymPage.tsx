@@ -1,4 +1,5 @@
 import { memo, useMemo } from 'react';
+import { motion } from 'motion/react';
 import { categoryImage } from '../../assets/backgrounds';
 import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
 import { dkey, longDate, today as todayFn } from '../../domain/dates';
@@ -14,6 +15,7 @@ import {
 } from '../../domain/gym';
 import { latestWeight, weightSeries } from '../../domain/nutrition';
 import type { Workout } from '../../domain/types';
+import { smooth } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
 import { NutritionCard } from '../nutrition/NutritionCard';
 import { WeightCard } from '../nutrition/WeightCard';
@@ -21,6 +23,16 @@ import { Progress } from './Progress';
 import { WorkoutCard } from './Workout';
 
 const D1 = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+/**
+ * Each section rises in after the one above it. The page used to arrive all at once — a
+ * dark page of four cards appearing on one frame read as a cut, not an arrival.
+ */
+const rise = (i: number) => ({
+  initial: { opacity: 0, y: 18 },
+  animate: { opacity: 1, y: 0 },
+  transition: { ...smooth, delay: i * 0.07 },
+});
 
 /**
  * The Gym, on the night theme.
@@ -65,7 +77,8 @@ function GymPageInner() {
 
   return (
     <>
-      <section
+      <motion.section
+        {...rise(0)}
         className="on-dark relative isolate overflow-hidden rounded-lg px-6 md:px-9 py-7 md:py-8"
         aria-label="Gym"
       >
@@ -121,15 +134,23 @@ function GymPageInner() {
             Body weight <span className="text-white">{weight.kg.toFixed(1)} kg</span>
           </p>
         ) : null}
-      </section>
+      </motion.section>
 
-      <WorkoutCard workouts={workouts} programs={programs} exercises={exercises} lifts={lifts} />
+      <motion.div {...rise(1)}>
+        <WorkoutCard workouts={workouts} programs={programs} exercises={exercises} lifts={lifts} />
+      </motion.div>
 
-      <Progress lifts={lifts} exercises={exercises} />
+      <motion.div {...rise(2)}>
+        <Progress lifts={lifts} exercises={exercises} />
+      </motion.div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <WeightCard />
-        <NutritionCard />
+        <motion.div {...rise(3)} className="grid">
+          <WeightCard />
+        </motion.div>
+        <motion.div {...rise(3.6)} className="grid">
+          <NutritionCard />
+        </motion.div>
       </div>
     </>
   );

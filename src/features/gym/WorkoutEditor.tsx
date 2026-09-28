@@ -1,4 +1,4 @@
-import { forwardRef, useState } from 'react';
+import { forwardRef, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Button, ConfirmButton, IconButton } from '../../components/ui/Button';
 import { TextInput } from '../../components/ui/Field';
@@ -61,6 +61,11 @@ export function WorkoutEditor({
   // removal. A set logged or removed changes their height, and that must not set every
   // block below sliding (it read as the whole list stretching like a spring).
   const order = ids.join(',');
+  // The exercises cascade in when the editor opens; one added later just arrives.
+  const opened = useRef(false);
+  useEffect(() => {
+    opened.current = true;
+  }, []);
 
   function save() {
     const saved = saveDraft();
@@ -124,10 +129,11 @@ export function WorkoutEditor({
       </div>
 
       <div className="px-3 md:px-4 pt-4 grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
-        <AnimatePresence initial={false} mode="popLayout">
+        <AnimatePresence mode="popLayout">
           {listed.map((e, i) => (
             <ExerciseBlock
               key={e.exerciseId}
+              delay={opened.current ? 0 : Math.min(i, 8) * 0.05}
               exercise={byId.get(e.exerciseId)!}
               sets={e.sets}
               seed={lastEntry(lifts, e.exerciseId)}
@@ -220,6 +226,8 @@ type BlockProps = {
   seed?: { kg: number; reps: number };
   /** The list's order; the block animates its position only when this changes. */
   order: string;
+  /** How long to wait before rising in — the cascade when the editor opens. */
+  delay: number;
   onUp?: () => void;
   onDown?: () => void;
   onRemove: () => void;
@@ -229,11 +237,19 @@ type BlockProps = {
 const COLS = 'grid grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_112px] items-center gap-x-3';
 
 /**
+ * Three sets tall — the usual count — whatever was logged. The table used to grow a row per
+ * set, so five sets of one exercise made its card, and the one beside it, keep stretching.
+ * A fourth set scrolls inside the box, which follows the newest down.
+ */
+const SET_ROW = 44;
+const SET_BOX = SET_ROW * 3;
+
+/**
  * One exercise: its sets so far and the next set, ready to go.
  * Forwards its ref: the list animates it with `AnimatePresence mode="popLayout"`.
  */
 const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBlock(
-  { exercise, sets, seed, order, onUp, onDown, onRemove },
+  { exercise, sets, seed, order, delay, onUp, onDown, onRemove },
   ref,
 ) {
   const addDraftSet = useAppStore((s) => s.addDraftSet);
@@ -248,6 +264,17 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
     addDraftSet(exercise.id, next.kg, next.reps);
   }
 
+  // Follow a new set to the bottom of the box — only on an add; a removal stays put.
+  const listRef = useRef<HTMLDivElement>(null);
+  const seen = useRef(sets.length);
+  useEffect(() => {
+    const list = listRef.current;
+    if (list && sets.length > seen.current) {
+      list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
+    }
+    seen.current = sets.length;
+  }, [sets.length]);
+
   return (
     <motion.div
       ref={ref}
@@ -255,10 +282,10 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
       // the rows inside were stretched with it — the gap under the header in the old card.
       layout="position"
       layoutDependency={order}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={smooth}
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.14 } }}
+      transition={{ ...smooth, delay }}
       className="rounded-md bg-surface-sunken/60 px-3 md:px-4 py-4 min-w-0"
     >
       <div className="flex items-start justify-between gap-3 px-1">
@@ -312,53 +339,65 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
             <span />
           </div>
 
-          {/* A logged set appears in place — the table grows at once rather than easing
-            open. A removed one folds away, and the rows under it close up behind it. Each
-            row keys on its own id, so removing set 1 leaves the rest where they are
-            instead of re-mounting every row after it. */}
-          <AnimatePresence initial={false}>
-            {sets.map((s, i) => (
-              <motion.div
-                key={s.id}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                transition={{ opacity: snappy, height: smooth }}
-                className="overflow-hidden"
-              >
-                <div className={`${COLS} h-11 px-1 border-b border-hairline`}>
-                  <span className="grid place-items-center w-7 h-7 rounded-full bg-action text-on-action figure text-num-sm">
-                    {i + 1}
-                  </span>
-                  <span className="flex justify-center">
-                    <InlineNumber
-                      label={`Set ${i + 1} weight`}
-                      value={s.kg}
-                      display={s.kg > 0 ? kgFigure(s.kg) : 'BW'}
-                      unit="kg"
-                      onCommit={(v) => updateDraftSet(exercise.id, s.id, { kg: v })}
-                    />
-                  </span>
-                  <span className="flex justify-center">
-                    <InlineNumber
-                      label={`Set ${i + 1} reps`}
-                      value={s.reps}
-                      display={String(s.reps)}
-                      onCommit={(v) => updateDraftSet(exercise.id, s.id, { reps: v })}
-                    />
-                  </span>
-                  <span className="flex justify-end">
-                    <IconButton
-                      icon="close"
-                      label={`Remove set ${i + 1}`}
-                      size="sm"
-                      onClick={() => removeDraftSet(exercise.id, s.id)}
-                    />
-                  </span>
-                </div>
-              </motion.div>
-            ))}
-          </AnimatePresence>
+          {/* The logged sets, in a box three rows tall. A new set slides up into place; a
+            removed one folds away and the rows under it close up behind it. Each row keys
+            on its own id, so removing set 1 leaves the rest where they are instead of
+            re-mounting every row after it. */}
+          <div
+            ref={listRef}
+            className="overflow-y-auto overscroll-contain"
+            style={{ height: SET_BOX }}
+            aria-label={`${exercise.name} sets`}
+          >
+            {sets.length ? null : (
+              <p className="h-full grid place-items-center text-meta text-ink-4">
+                No sets yet — the first is ready below.
+              </p>
+            )}
+            <AnimatePresence initial={false}>
+              {sets.map((s, i) => (
+                <motion.div
+                  key={s.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0, height: SET_ROW }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ opacity: snappy, y: smooth, height: smooth }}
+                  className="overflow-hidden"
+                >
+                  <div className={`${COLS} h-11 px-1 border-b border-hairline`}>
+                    <span className="grid place-items-center w-7 h-7 rounded-full bg-action text-on-action figure text-num-sm">
+                      {i + 1}
+                    </span>
+                    <span className="flex justify-center">
+                      <InlineNumber
+                        label={`Set ${i + 1} weight`}
+                        value={s.kg}
+                        display={s.kg > 0 ? kgFigure(s.kg) : 'BW'}
+                        unit="kg"
+                        onCommit={(v) => updateDraftSet(exercise.id, s.id, { kg: v })}
+                      />
+                    </span>
+                    <span className="flex justify-center">
+                      <InlineNumber
+                        label={`Set ${i + 1} reps`}
+                        value={s.reps}
+                        display={String(s.reps)}
+                        onCommit={(v) => updateDraftSet(exercise.id, s.id, { reps: v })}
+                      />
+                    </span>
+                    <span className="flex justify-end">
+                      <IconButton
+                        icon="close"
+                        label={`Remove set ${i + 1}`}
+                        size="sm"
+                        onClick={() => removeDraftSet(exercise.id, s.id)}
+                      />
+                    </span>
+                  </div>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
 
           {/* The next set: filled in, one press to log. Enter in either field logs it too. */}
           <div className={`${COLS} pt-2.5 px-1`}>

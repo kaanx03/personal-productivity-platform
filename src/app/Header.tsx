@@ -27,7 +27,7 @@ type HeaderProps = {
  */
 export function Header({ view, onNavigate, onAddHabit, onSettings }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-40 bg-canvas border-b border-hairline">
+    <header className="sticky top-0 z-40 bg-canvas border-b border-hairline transition-colors duration-3 ease-out">
       {/* Same container as `main`, so the mark sits directly above the first card. */}
       <div className="h-16 w-full max-w-[1500px] mx-auto px-5 md:px-8 flex items-center gap-3 md:gap-6">
         <motion.button
