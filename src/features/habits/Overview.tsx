@@ -7,8 +7,8 @@ import { RATING_LABEL, isEvening, ratingColor, ratingSeries, ratingStats } from 
 import { formatDuration } from '../../domain/duration';
 import { focusOn, focusTotal, focusWeek } from '../../domain/focus';
 import { num, plural } from '../../domain/format';
-import { habitValue, isScheduled } from '../../domain/habits';
-import { habitsLinkedTo, plannedWeekdays } from '../../domain/links';
+import { habitValue } from '../../domain/habits';
+import { habitsLinkedTo, plannedPerWeek, plannedWeekdays } from '../../domain/links';
 import {
   lastWorkout,
   liftsOf,
@@ -27,6 +27,7 @@ import {
   weightSeries,
 } from '../../domain/nutrition';
 import { scaleColor } from '../../domain/scale';
+import { dueOn } from '../../domain/weekly';
 import { useDailyPref } from '../../lib/dailyPref';
 import { smooth, stagger } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
@@ -193,7 +194,7 @@ function StudyReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   // The first study habit due today, if any — its goal is the line that matters most here.
   const habits = useAppStore((s) => s.data.habits);
   const logs = useHabitLogs();
-  const goal = habitsLinkedTo(habits, 'focus').find((h) => isScheduled(h, t));
+  const goal = habitsLinkedTo(habits, 'focus').find((h) => dueOn(logs, h, t));
   const goalRatio = goal && goal.target > 0 ? habitValue(logs, goal, dkey(t)) / goal.target : 0;
 
   return (
@@ -249,6 +250,7 @@ function GymReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   const week = trainingWeek(liftsOf(live), t);
   const habits = useAppStore((s) => s.data.habits);
   const planned = plannedWeekdays(habits, 'gym');
+  const perWeek = plannedPerWeek(habits, 'gym');
   const sets = today.reduce((n, w) => n + workoutSets(w), 0);
   const volume = today.reduce((n, w) => n + workoutVolume(w), 0);
 
@@ -285,7 +287,9 @@ function GymReport({ index, onOpen }: { index: number; onOpen: () => void }) {
             ? `${plural(sets, 'set')} · ${num(volume)} kg`
             : planned.size
               ? `Trained ${week.filter((d) => d.trained && planned.has(pkey(d.key).getDay())).length} of ${week.filter((d) => planned.has(pkey(d.key).getDay())).length} planned days`
-              : `Trained ${week.filter((d) => d.trained).length} of 7 days this week`}
+              : perWeek
+                ? `Trained ${week.filter((d) => d.trained).length} of ${perWeek} this week`
+                : `Trained ${week.filter((d) => d.trained).length} of 7 days this week`}
         </span>
         <span className="block truncate">
           {next

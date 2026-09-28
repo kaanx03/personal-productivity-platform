@@ -19,6 +19,7 @@ import { num } from '../../domain/format';
 import type { DayRating } from '../../domain/types';
 import { smooth, stagger } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
+import { Insights } from './Insights';
 
 type Range = '30' | '90';
 
@@ -105,6 +106,8 @@ function MoodPageInner({
           ))}
         </div>
       </section>
+
+      <Insights />
 
       <section aria-label="Journal">
         <div className="flex items-baseline justify-between gap-3 mb-4">

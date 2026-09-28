@@ -25,6 +25,7 @@ import type {
   WeightMap,
   WorkoutDraft,
 } from '../domain/types';
+import { linkOf } from '../domain/links';
 
 /**
  * Sample data. Deterministic: the same seed always produces the same 90 days of history,
@@ -58,14 +59,16 @@ const HABITS: SeedHabit[] = [
     category: 'steps',
   },
   {
+    // Three times a week, any days — and done by the Gym page, not by hand.
     id: 'strength',
-    name: 'Weight training',
+    name: 'Gym',
     type: 'check',
     target: 1,
     unit: '',
     step: 1,
-    days: [1, 2, 4, 5],
+    days: ALL,
     category: 'strength',
+    perWeek: 3,
   },
   {
     id: 'study',
@@ -119,6 +122,36 @@ const HABITS: SeedHabit[] = [
     category: 'meditate',
   },
   {
+    // Filled by closing the day.
+    id: 'journal',
+    name: 'Journal',
+    type: 'check',
+    target: 1,
+    unit: '',
+    step: 1,
+    days: ALL,
+    category: 'journal',
+  },
+  {
+    type: 'count',
+    target: 1,
+    step: 1,
+    days: ALL,
+    category: 'reading',
+  },
+  {
+    // Archived: off the wall, restorable from Settings.
+    id: 'cold',
+    name: 'Cold shower',
+    type: 'check',
+    target: 1,
+    unit: '',
+    step: 1,
+    days: ALL,
+    category: 'default',
+    archived: true,
+  },
+  {
     id: 'sleep',
     name: 'In bed by 23:30',
     type: 'check',
@@ -156,6 +189,8 @@ export function seed(): AppState {
     const p = i < 14 ? 0.88 : 0.7;
     for (const h of habits) {
       if (!h.days.includes(d.getDay() as Weekday)) continue;
+      // A linked habit's days come from its page — the workouts, the focus time, the
+      if (linkOf(h)) continue;
       const x = r();
       if (x < p) {
         (logs[k] ??= {})[h.id] = h.target;
@@ -352,12 +387,22 @@ export function seed(): AppState {
   for (let i = 1; i <= 24; i++) {
     if (r() < 0.12) continue;
     const text = Array.from({ length: 16 }, (_, k) => LINES[(i + k) % LINES.length]).join(' ');
+    // Training days go a little better — enough for Mood's insights to have something to
+    // say about the sample.
+    const trained = lifts[dkey(addDays(t, -i))] !== undefined;
     days[dkey(addDays(t, -i))] = {
-      rating: (2 + Math.floor(r() * 4)) as DayRating,
+      rating: Math.min(5, 2 + Math.floor(r() * 3) + (trained ? 1 : 0)) as DayRating,
       text,
       closedAt: addDays(t, -i).getTime() + 22 * 3_600_000,
     };
   }
+      {
+      },
+      {
+      },
+    ],
+  };
+
   // Yesterday is closed, so the sample does not open on the must-close sheet.
   days[dkey(addDays(t, -1))] ??= { rating: 4, text: LINES.join(' '), closedAt: 0 };
 

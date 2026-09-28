@@ -116,6 +116,13 @@ export const useFocusSession = create<Store>((set, get) => {
   };
 });
 
+// Another window of the app — a desktop widget — started or paused the timer: follow it.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY) useFocusSession.setState(read());
+  });
+}
+
 // Kept across restarts. Only the session is written — never the actions.
 useFocusSession.subscribe((s) => {
   try {

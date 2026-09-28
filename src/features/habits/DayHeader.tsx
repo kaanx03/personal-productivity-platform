@@ -1,7 +1,8 @@
 import { memo } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { dkey, greeting, longDate, today as todayFn } from '../../domain/dates';
-import { isDone, isScheduled } from '../../domain/habits';
+import { isDone } from '../../domain/habits';
+import { dueOn } from '../../domain/weekly';
 import { scaleColor } from '../../domain/scale';
 import { smooth, snappy } from '../../lib/motion';
 import { useProfile } from '../../lib/profilePref';
@@ -25,7 +26,7 @@ function DayHeaderInner() {
 
   const t = todayFn();
   const key = dkey(t);
-  const scheduled = data.habits.filter((h) => isScheduled(h, t));
+  const scheduled = data.habits.filter((h) => dueOn(logs, h, t));
   const done = scheduled.filter((h) => isDone(logs, h, key)).length;
   const ratio = scheduled.length ? done / scheduled.length : 0;
   const allDone = scheduled.length > 0 && done === scheduled.length;

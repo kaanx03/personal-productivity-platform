@@ -1,7 +1,6 @@
 import { wordCount } from './days';
 import { isTimeUnit } from './duration';
 import { workoutSets } from './gym';
-import type { DayMap, FocusMap, Habit, LogMap, Workout, WorkoutDraft } from './types';
 
 /**
  * Habits that fill themselves from the pages.
@@ -16,7 +15,6 @@ import type { DayMap, FocusMap, Habit, LogMap, Workout, WorkoutDraft } from './t
  * it is, and a habit that fits no rule simply stays a manual one.
  */
 
-export type HabitLink = 'focus' | 'gym' | 'journal';
 
 /** What a linked habit reads. All of it is already in `AppState`. */
 export type LinkSources = {
@@ -88,6 +86,7 @@ export function linkOf(habit: Pick<Habit, 'type' | 'unit' | 'category'>): HabitL
       return check || u === 'sets' || u === 'workouts' ? 'gym' : null;
     case 'journal':
       return check || u === 'words' ? 'journal' : null;
+    case 'reading':
     default:
       return null;
   }
@@ -124,6 +123,8 @@ export function linkedValue(habit: Habit, src: LinkSources, dateKey: string): nu
     const day = workoutsFor(src, dateKey);
     if (check) return day.length ? habit.target : 0;
     return unitOf(habit) === 'sets' ? day.reduce((n, w) => n + workoutSets(w), 0) : day.length;
+  }
+    return check ? (n > 0 ? habit.target : 0) : n;
   }
   if (link === 'journal') {
     const entry = src.days[dateKey];
@@ -172,7 +173,7 @@ export const doneByLink = (habit: Habit, src: LinkSources, dateKey: string): boo
 
 /** The habits that read from one page. */
 export const habitsLinkedTo = (habits: readonly Habit[], link: HabitLink): Habit[] =>
-  habits.filter((h) => linkOf(h) === link);
+  habits.filter((h) => !h.archived && linkOf(h) === link);
 
 /**
  * The weekdays a page is planned for — the union of its linked habits' days, as JS
@@ -180,5 +181,17 @@ export const habitsLinkedTo = (habits: readonly Habit[], link: HabitLink): Habit
  * day counts the same".
  */
 export function plannedWeekdays(habits: readonly Habit[], link: HabitLink): Set<number> {
-  return new Set(habitsLinkedTo(habits, link).flatMap((h) => h.days));
+  // A weekly habit has no planned days — any four will do — so it plans none here.
+  return new Set(
+    habitsLinkedTo(habits, link)
+      .filter((h) => !h.perWeek)
+      .flatMap((h) => h.days),
+  );
 }
+
+/**
+ * How many days a week a page is planned for by its weekly habits, if any — the largest
+ * `perWeek` among them. 0 when none is weekly.
+ */
+export const plannedPerWeek = (habits: readonly Habit[], link: HabitLink): number =>
+  Math.max(0, ...habitsLinkedTo(habits, link).map((h) => h.perWeek ?? 0));

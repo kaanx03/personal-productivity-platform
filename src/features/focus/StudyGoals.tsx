@@ -1,9 +1,10 @@
 import { motion } from 'motion/react';
 import { dkey, today as todayFn } from '../../domain/dates';
 import { formatDuration } from '../../domain/duration';
-import { habitValue, isScheduled } from '../../domain/habits';
+import { habitValue } from '../../domain/habits';
 import { focusFactor, habitsLinkedTo } from '../../domain/links';
 import { scaleColor, scaleLabel } from '../../domain/scale';
+import { dueOn } from '../../domain/weekly';
 import { smooth } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
 import { useHabitLogs } from '../habits/useHabitLogs';
@@ -21,7 +22,7 @@ export function StudyGoals() {
   const logs = useHabitLogs();
   const t = todayFn();
   const key = dkey(t);
-  const goals = habitsLinkedTo(habits, 'focus').filter((h) => isScheduled(h, t));
+  const goals = habitsLinkedTo(habits, 'focus').filter((h) => dueOn(logs, h, t));
   if (!goals.length) return null;
 
   return (

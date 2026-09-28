@@ -5,7 +5,8 @@ import { Field, Segmented, TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
 import { Panel } from '../../components/ui/Panel';
 import { Stepper } from '../../components/ui/Stepper';
-import { WEEK } from '../../domain/dates';
+import { WEEK, addDays, dkey, shortDate, today as todayFn } from '../../domain/dates';
+import { isDone, isScheduled } from '../../domain/habits';
 import { formatDuration, isTimeUnit } from '../../domain/duration';
 import {
   CATEGORIES,
@@ -14,9 +15,11 @@ import {
   type HabitType,
   type Weekday,
 } from '../../domain/types';
-import { LINK_HINT, LINK_ICON, linkOf } from '../../domain/links';
+import { LINK_HINT, LINK_ICON, LINK_LABEL, doneByLink, linkOf } from '../../domain/links';
+import { PER_WEEK_LIMITS } from '../../domain/weekly';
 import { UNIT_PRESETS, presetFor, targetIncrement, type UnitPreset } from '../../domain/units';
-import type { HabitDraft } from '../../store/useAppStore';
+import { useAppStore, type HabitDraft } from '../../store/useAppStore';
+import { useHabitLogs, useLinkSources } from './useHabitLogs';
 
 const D3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -48,11 +51,14 @@ export function HabitPanel({
   habit,
   onSubmit,
   onDelete,
+  onArchive,
   onClose,
 }: {
   habit: Habit | null;
   onSubmit: (draft: HabitDraft) => void;
   onDelete?: () => void;
+  /** Takes the habit off the wall, history kept; restored from Settings. */
+  onArchive?: () => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(habit?.name ?? '');
@@ -61,6 +67,9 @@ export function HabitPanel({
   const [unit, setUnit] = useState(habit?.unit ?? '');
   const [days, setDays] = useState<Weekday[]>(habit?.days ?? [0, 1, 2, 3, 4, 5, 6]);
   const [category, setCategory] = useState<HabitCategory>(habit?.category ?? 'default');
+  // "On set days" or "Times a week" — the second wants a number, not particular days.
+  const [weekly, setWeekly] = useState(Boolean(habit?.perWeek));
+  const [perWeek, setPerWeek] = useState(habit?.perWeek ?? 3);
   // Set only by pressing Add, and cleared by editing that field. Leaving the name empty
   // and moving on is not a mistake yet — it used to flag on blur, and even on tapping a
   // day, which scolded a form nobody had tried to submit.
@@ -99,15 +108,17 @@ export function HabitPanel({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setNameMissing(!name.trim());
-    setDaysMissing(!days.length);
-    if (!name.trim() || !days.length) return;
+    const noDays = !weekly && !days.length;
+    setDaysMissing(noDays);
+    if (!name.trim() || noDays) return;
     onSubmit({
       name: name.trim(),
       type,
       target: type === 'check' ? 1 : Math.max(0.5, target),
       unit: type === 'check' ? '' : unit.trim(),
       step: type === 'check' ? 1 : Math.max(0.1, step),
-      days,
+      days: weekly ? [0, 1, 2, 3, 4, 5, 6] : days,
+      perWeek: weekly ? perWeek : undefined,
       category,
     });
   }
@@ -122,6 +133,11 @@ export function HabitPanel({
             <ConfirmButton className="mr-auto" onConfirm={onDelete}>
               Delete
             </ConfirmButton>
+          ) : null}
+          {onArchive ? (
+            <Button variant="secondary" icon="inventory_2" onClick={onArchive}>
+              Archive
+            </Button>
           ) : null}
           <Button variant="ghost" onClick={onClose}>
             Cancel
@@ -302,42 +318,128 @@ export function HabitPanel({
           </div>
         </div>
 
-        <Field label="Days" error={daysError}>
+        <Field label="Days" error={weekly ? undefined : daysError}>
           {() => (
-            <div className="flex gap-1.5">
-              {WEEK.map((d) => {
-                const on = days.includes(d);
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    aria-pressed={on}
-                    aria-label={D3[d]}
-                    onClick={() => {
-                      setDays((prev) => (on ? prev.filter((x) => x !== d) : [...prev, d]));
-                      setDaysMissing(false);
-                    }}
-                    className={`pressable flex-1 h-10 rounded font-ui text-button-sm ${
-                      on
-                        ? 'bg-action text-on-action'
-                        : 'bg-surface-sunken text-ink-3 hover:bg-action-soft hover:text-ink'
-                    }`}
-                  >
-                    {D3[d].slice(0, 1)}
-                  </button>
-                );
-              })}
+            <div className="space-y-2.5">
+              <Segmented
+                label="How often"
+                value={weekly ? 'weekly' : 'days'}
+                onChange={(v) => {
+                  setWeekly(v === 'weekly');
+                  setDaysMissing(false);
+                }}
+                options={[
+                  { value: 'days', label: 'On set days' },
+                  { value: 'weekly', label: 'Times a week' },
+                ]}
+              />
+              {/* The row under it swaps between the day chips and a count; both are one
+                  control high, so the sheet does not move when it changes. */}
+              {weekly ? (
+                <div className="flex items-center gap-3">
+                  <div className="w-[200px]">
+                    <Stepper
+                      label="Times a week"
+                      value={perWeek}
+                      step={1}
+                      min={PER_WEEK_LIMITS.min}
+                      max={PER_WEEK_LIMITS.max}
+                      onChange={setPerWeek}
+                    />
+                  </div>
+                  <span className="font-ui text-meta text-ink-3">times a week, any days</span>
+                </div>
+              ) : (
+                <div className="flex gap-1.5">
+                  {WEEK.map((d) => {
+                    const on = days.includes(d);
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        aria-pressed={on}
+                        aria-label={D3[d]}
+                        onClick={() => {
+                          setDays((prev) => (on ? prev.filter((x) => x !== d) : [...prev, d]));
+                          setDaysMissing(false);
+                        }}
+                        className={`pressable flex-1 h-10 rounded font-ui text-button-sm ${
+                          on
+                            ? 'bg-action text-on-action'
+                            : 'bg-surface-sunken text-ink-3 hover:bg-action-soft hover:text-ink'
+                        }`}
+                      >
+                        {D3[d].slice(0, 1)}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </Field>
 
-        {habit ? (
-          <p className="flex items-start gap-2 text-meta text-ink-4">
-            <Icon name="history" className="text-[15px] shrink-0 mt-px" />
-            Past days keep whatever you already logged; changes apply from today.
-          </p>
-        ) : null}
+        {habit ? <PastDays habit={habit} /> : null}
       </form>
     </Panel>
+  );
+}
+
+/**
+ * The seven days before today, to put right: a day that was done and not marked, or marked
+ * by mistake. Each press writes at once — it is the log, not a setting of the habit, so it
+ * does not wait for Save. A day its page filled (a linked habit) is shown and locked:
+ * unmarking it here could not remove the workout or the focus time behind it.
+ */
+function PastDays({ habit }: { habit: Habit }) {
+  const logs = useHabitLogs();
+  const src = useLinkSources();
+  const setValue = useAppStore((s) => s.setValue);
+  const link = linkOf(habit);
+  const t = todayFn();
+  const days = Array.from({ length: 7 }, (_, i) => addDays(t, i - 7));
+
+  return (
+    <div>
+      <p className="font-ui text-label uppercase text-ink-3">Last 7 days</p>
+      <div className="mt-2 grid grid-cols-7 gap-1.5">
+        {days.map((d) => {
+          const key = dkey(d);
+          const on = isDone(logs, habit, key);
+          const byPage = link !== null && doneByLink(habit, src, key);
+          const open = isScheduled(habit, d);
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={on}
+              disabled={!open || byPage}
+              title={
+                byPage && link
+                  ? `From ${LINK_LABEL[link]}`
+                  : !open
+                    ? 'Not a day for this habit'
+                    : `${shortDate(d.getTime())} · ${on ? 'done' : 'not done'}`
+              }
+              aria-label={`${D3[d.getDay()]} ${d.getDate()}, ${on ? 'done' : 'not done'}`}
+              onClick={() => setValue(habit.id, key, on ? 0 : habit.target)}
+              // A day its page filled reads as done, at full strength — it is locked, not
+              // unavailable; only a day the habit is not due on fades.
+              className={`pressable h-12 rounded flex flex-col items-center justify-center gap-0.5 ${
+                on
+                  ? 'bg-action text-on-action'
+                  : 'bg-surface-sunken text-ink-3 hover:bg-action-soft hover:text-ink'
+              } ${byPage ? 'disabled:opacity-100 disabled:cursor-default' : ''}`}
+            >
+              <span className="font-ui text-label">{D3[d.getDay()].slice(0, 1)}</span>
+              <span className="figure text-num-sm">{d.getDate()}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-meta text-ink-4">
+        Press a day to mark or unmark it. Other changes apply from today.
+      </p>
+    </div>
   );
 }

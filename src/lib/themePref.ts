@@ -49,6 +49,13 @@ export const useThemeMode = create<Store>((set) => ({
   },
 }));
 
+// Another window of the app — a desktop widget, or the main window — changed the mode.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY) useThemeMode.setState({ mode: readMode(e.newValue) });
+  });
+}
+
 /** Whether the app is dark right now — the chosen mode, or the system's while it follows it. */
 export function useDarkMode(): boolean {
   const mode = useThemeMode((s) => s.mode);

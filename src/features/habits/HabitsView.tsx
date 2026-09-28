@@ -4,16 +4,20 @@ import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import type { View } from '../../app/nav';
 import { dkey, today as todayFn } from '../../domain/dates';
-import { habitValue, isScheduled, streak } from '../../domain/habits';
+import { habitValue, streak } from '../../domain/habits';
 import { doneByLink, focusFactor, linkOf, type HabitLink } from '../../domain/links';
 import type { DayRating, Habit } from '../../domain/types';
+import { dueOn, isWeekly, weekDone, weeklyStreak } from '../../domain/weekly';
 import { cardVariants, smooth } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
 import { HabitCard, type HabitCardSize } from './HabitCard';
 import { useHabitLogs, useLinkSources } from './useHabitLogs';
 
 /** The page each link opens. The journal is a sheet, not a page, so it is handled apart. */
-const LINK_VIEW: Record<Exclude<HabitLink, 'journal'>, View> = { focus: 'study', gym: 'gym' };
+const LINK_VIEW: Record<Exclude<HabitLink, 'journal'>, View> = {
+  focus: 'study',
+  gym: 'gym',
+};
 
 /**
  * The wall's shape follows how many habits are due, so a short day does not sit in one
@@ -66,7 +70,7 @@ function HabitsViewInner({
 
   const t = todayFn();
   const key = dkey(t);
-  const scheduled = data.habits.filter((h) => isScheduled(h, t));
+  const scheduled = data.habits.filter((h) => dueOn(logs, h, t));
   const wall = wallFor(scheduled.length);
 
   return (
@@ -100,7 +104,12 @@ function HabitsViewInner({
                     size={wall.size}
                     aspect={wall.aspect}
                     value={habitValue(logs, habit, key)}
-                    streak={streak(logs, habit, t)}
+                    streak={isWeekly(habit) ? weeklyStreak(logs, habit, t) : streak(logs, habit, t)}
+                    week={
+                      isWeekly(habit)
+                        ? { done: weekDone(logs, habit, t), of: habit.perWeek ?? 7 }
+                        : undefined
+                    }
                     celebrating={justDone === habit.id}
                     link={link}
                     linkDone={doneByLink(habit, src, key)}
@@ -125,7 +134,7 @@ function HabitsViewInner({
           </AnimatePresence>
         </motion.div>
       ) : (
-        <Empty hasHabits={data.habits.length > 0} onAdd={onAdd} />
+        <Empty hasHabits={data.habits.some((h) => !h.archived)} onAdd={onAdd} />
       )}
     </>
   );

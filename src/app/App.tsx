@@ -15,6 +15,7 @@ import { WelcomePanel } from '../features/settings/WelcomePanel';
 import { StudyPage } from '../features/focus/StudyPage';
 import { useTimerEngine } from '../features/focus/useFocusTimer';
 import { useProfile } from '../lib/profilePref';
+import { useWidgetHost } from '../widgets/useWidgetHost';
 import { useDarkMode } from '../lib/themePref';
 import { toast } from '../lib/toast';
 import { useAppStore } from '../store/useAppStore';
@@ -126,12 +127,15 @@ export function App() {
   useLinkedCompletion(view === 'today');
   // The focus timer runs above the pages, so a session keeps going on any of them.
   useTimerEngine();
+  // The desktop widgets and the tray menu (desktop app only).
+  useWidgetHost();
 
   const justDone = useAppStore((s) => s.justDone);
   const clearJustDone = useAppStore((s) => s.clearJustDone);
   const addHabit = useAppStore((s) => s.addHabit);
   const updateHabit = useAppStore((s) => s.updateHabit);
   const removeHabit = useAppStore((s) => s.removeHabit);
+  const setArchived = useAppStore((s) => s.setArchived);
 
   // The stamp lands once; clearing the flag stops it replaying on the next render.
   useEffect(() => {
@@ -189,6 +193,16 @@ export function App() {
               key="habit"
               habit={sheet.habit}
               onClose={closeSheet}
+              onArchive={
+                sheet.habit
+                  ? () => {
+                      const { id, name } = sheet.habit!;
+                      setArchived(id, true);
+                      closeSheet();
+                      toast(`${name} archived. Restore it in Settings.`, 'neutral', 'inventory_2');
+                    }
+                  : undefined
+              }
               onDelete={
                 sheet.habit
                   ? () => {

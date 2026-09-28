@@ -193,3 +193,9 @@ describe('doneByLink', () => {
     expect(doneByLink(habit({ category: 'reading' }), src(), D)).toBe(false);
   });
 });
+
+    expect(linkOf(habit({ category: 'reading', unit: 'pages' }))).toBeNull();
+    expect(linkedValue(h, s, D)).toBe(2);
+    expect(effectiveLogs({}, [h], s)['2026-09-27'].h).toBe(1);
+  });
+});

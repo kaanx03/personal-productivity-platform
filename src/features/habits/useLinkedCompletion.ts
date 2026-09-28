@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { dkey, today as todayFn } from '../../domain/dates';
-import { isDone, isScheduled } from '../../domain/habits';
+import { isDone } from '../../domain/habits';
 import { doneByLink, LINK_LABEL, linkOf } from '../../domain/links';
+import { dueOn } from '../../domain/weekly';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
-import { useLinkSources } from './useHabitLogs';
+import { useHabitLogs, useLinkSources } from './useHabitLogs';
 
 /**
  * Says so when a page finishes a habit — the sixth hour on the Study timer, the first set
@@ -21,12 +22,15 @@ export function useLinkedCompletion(quiet: boolean): void {
   const logs = useAppStore((s) => s.data.logs);
   const markJustDone = useAppStore((s) => s.markJustDone);
   const src = useLinkSources();
+  // Whether a weekly habit is still due reads the page-filled days too; whether it was
+  // marked by hand reads the stored entries alone.
+  const effective = useHabitLogs();
 
   const t = todayFn();
   const key = dkey(t);
   // A string, so the effect below runs when the set changes rather than on every render.
   const done = habits
-    .filter((h) => isScheduled(h, t) && doneByLink(h, src, key))
+    .filter((h) => dueOn(effective, h, t) && doneByLink(h, src, key))
     .map((h) => h.id)
     .join(',');
 
@@ -42,7 +46,11 @@ export function useLinkedCompletion(quiet: boolean): void {
       if (!habit || isDone(logs, habit, key)) continue;
       const link = linkOf(habit);
       if (!quiet) {
-        toast.done(link ? `${habit.name} done — from ${LINK_LABEL[link]}.` : `${habit.name} done.`);
+        const from =
+          link && LINK_LABEL[link].toLowerCase() !== habit.name.trim().toLowerCase()
+            ? ` — from ${LINK_LABEL[link]}`
+            : '';
+        toast.done(`${habit.name} done${from}.`);
       }
       markJustDone(id);
     }

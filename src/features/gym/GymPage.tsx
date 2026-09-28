@@ -13,7 +13,7 @@ import {
   weekVolume,
   workoutsOn,
 } from '../../domain/gym';
-import { plannedWeekdays } from '../../domain/links';
+import { plannedPerWeek, plannedWeekdays } from '../../domain/links';
 import { latestWeight, weightSeries } from '../../domain/nutrition';
 import type { Workout } from '../../domain/types';
 import { smooth } from '../../lib/motion';
@@ -77,6 +77,8 @@ function GymPageInner() {
   // A gym habit's days are the plan: "4 days a week" reads as 4, not 7, and the days it
   // falls on are marked in the week.
   const planned = plannedWeekdays(habits, 'gym');
+  // A weekly gym habit plans a number of days, not which ones.
+  const perWeek = plannedPerWeek(habits, 'gym');
   const plannedWeek = week.filter((d) => planned.has(pkey(d.key).getDay()));
   const plannedDone = plannedWeek.filter((d) => d.trained).length;
   const weight = latestWeight(weightSeries(weights, t, 60));
@@ -122,7 +124,9 @@ function GymPageInner() {
             <p className="font-ui text-label uppercase text-white/70">
               {planned.size
                 ? `Trained ${plannedDone} of ${plannedWeek.length} planned days`
-                : `Trained ${trained} of 7 days`}
+                : perWeek
+                  ? `Trained ${trained} of ${perWeek} this week`
+                  : `Trained ${trained} of 7 days`}
             </p>
             <div className="mt-2 flex gap-1.5">
               {week.map((d, i) => {

@@ -54,6 +54,8 @@ type HabitCardProps = {
   onSetValue: (next: number) => void;
   onToggle: () => void;
   onEdit: () => void;
+  /** A weekly habit's week so far — "2 of 4 this week" — and its streak counts weeks. */
+  week?: { done: number; of: number };
   /** The page this habit fills itself from, if any (`domain/links.ts`). */
   link?: HabitLink | null;
   /** The page alone has reached the goal today — Undo cannot take that back. */
@@ -80,6 +82,7 @@ export function HabitCard({
   habit,
   size = 'sm',
   aspect = '5 / 4',
+  week,
   link = null,
   linkDone = false,
   onOpenLink,
@@ -154,31 +157,41 @@ export function HabitCard({
       <div className={`on-dark absolute inset-x-0 bottom-0 z-10 ${z.pad}`}>
         <div className="flex items-baseline justify-between gap-3">
           <h3 className={`font-sans ${z.title} text-white truncate`}>{habit.name}</h3>
-          {/* Where the habit fills itself from — small, beside the streak, so a card that
-              ticks on its own is never a mystery. */}
-          {link ? (
-            <span
-              className="ml-auto shrink-0 font-ui text-label uppercase text-white/60 flex items-center gap-1"
-              title={LINK_HINT[link]}
-            >
-              <Icon name={LINK_ICON[link]} className="text-[13px]" />
-              {LINK_LABEL[link]}
-            </span>
-          ) : null}
-          <AnimatePresence initial={false}>
-            {streak > 0 ? (
-              <motion.span
-                className="shrink-0 font-ui text-label uppercase text-white/60 flex items-center gap-1"
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.8 }}
-                transition={snappy}
-              >
-                <Icon name="local_fire_department" className="text-[13px] fill-icon" />
-                {streak}
-              </motion.span>
+          {/* The right of the title: a weekly habit's week so far, the page it fills itself
+              from, and the streak — small, so a card that ticks on its own is never a
+              mystery and the name keeps the room. */}
+          <span className="ml-auto shrink-0 flex items-baseline gap-3">
+            {week ? (
+              <span className="font-ui text-label uppercase text-white/60">
+                {week.done} of {week.of} this week
+              </span>
             ) : null}
-          </AnimatePresence>
+            {link ? (
+              <span
+                className="font-ui text-label uppercase text-white/60 flex items-center gap-1"
+                title={LINK_HINT[link]}
+              >
+                <Icon name={LINK_ICON[link]} className="text-[13px]" />
+                {LINK_LABEL[link]}
+              </span>
+            ) : null}
+            <AnimatePresence initial={false}>
+              {streak > 0 ? (
+                <motion.span
+                  className="font-ui text-label uppercase text-white/60 flex items-center gap-1"
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.8 }}
+                  transition={snappy}
+                  title={week ? `${streak} weeks in a row` : `${streak} days in a row`}
+                >
+                  <Icon name="local_fire_department" className="text-[13px] fill-icon" />
+                  {streak}
+                  {week ? 'w' : ''}
+                </motion.span>
+              ) : null}
+            </AnimatePresence>
+          </span>
         </div>
 
         <p className="mt-1.5 flex items-baseline gap-1.5 min-h-[30px]">
