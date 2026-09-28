@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button } from '../../components/ui/Button';
-import { Segmented } from '../../components/ui/Field';
+import { Segmented, TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
 import { Panel } from '../../components/ui/Panel';
 import { Select } from '../../components/ui/Select';
@@ -8,6 +8,8 @@ import { Stepper } from '../../components/ui/Stepper';
 import { formatDuration } from '../../domain/duration';
 import { TIMER_LIMITS, type TimerSettings } from '../../domain/pomodoro';
 import { BURN_LIMITS, EAT_LIMITS, useDailyPref } from '../../lib/dailyPref';
+import { NAME_MAX, useProfile } from '../../lib/profilePref';
+import { useThemeMode } from '../../lib/themePref';
 import { useTimerSettings } from '../../lib/timerPref';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
@@ -26,6 +28,10 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const timer = useTimerSettings((s) => s.settings);
   const setTimer = useTimerSettings((s) => s.set);
   const daily = useDailyPref((s) => s.pref);
+  const setProfile = useProfile((s) => s.set);
+  const themeMode = useThemeMode((s) => s.mode);
+  const setThemeMode = useThemeMode((s) => s.set);
+  const [nameDraft, setNameDraft] = useState(() => useProfile.getState().profile.name);
   const setDaily = useDailyPref((s) => s.set);
   const [confirming, setConfirming] = useState(false);
   const hasData =
@@ -41,6 +47,39 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   return (
     <Panel title="Settings" onClose={onClose}>
       <div className="space-y-0">
+        <Row title="You" body="Your name greets you on Today. It stays on this computer.">
+          <TextInput
+            value={nameDraft}
+            maxLength={NAME_MAX}
+            placeholder="Your name"
+            aria-label="Your name"
+            onChange={(e) => {
+              // The field keeps what is typed, spaces and all; the stored name is tidied.
+              setNameDraft(e.target.value);
+              setProfile({ name: e.target.value, welcomed: true });
+            }}
+            className="max-w-[320px]"
+          />
+        </Row>
+
+        <Row
+          title="Appearance"
+          body="Light, dark, or the same as the system. The Gym page stays dark either way."
+        >
+          <div className="max-w-[360px]">
+            <Segmented
+              label="Appearance"
+              value={themeMode}
+              onChange={setThemeMode}
+              options={[
+                { value: 'light', label: 'Light' },
+                { value: 'dark', label: 'Dark' },
+                { value: 'system', label: 'System' },
+              ]}
+            />
+          </div>
+        </Row>
+
         <Row
         >
           <div>

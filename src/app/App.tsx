@@ -7,10 +7,15 @@ import type { DayRating, Habit } from '../domain/types';
 import { GymPage } from '../features/gym/GymPage';
 import { HabitPanel } from '../features/habits/HabitPanel';
 import { TodayPage } from '../features/habits/TodayPage';
+import { useLinkedCompletion } from '../features/habits/useLinkedCompletion';
 import { JournalPanel } from '../features/mood/JournalPanel';
 import { MoodPage } from '../features/mood/MoodPage';
 import { SettingsPanel } from '../features/settings/SettingsPanel';
+import { WelcomePanel } from '../features/settings/WelcomePanel';
 import { StudyPage } from '../features/focus/StudyPage';
+import { useTimerEngine } from '../features/focus/useFocusTimer';
+import { useProfile } from '../lib/profilePref';
+import { useDarkMode } from '../lib/themePref';
 import { toast } from '../lib/toast';
 import { useAppStore } from '../store/useAppStore';
 import { Header } from './Header';
@@ -21,6 +26,7 @@ type Sheet =
   | { kind: 'habit'; habit: Habit | null }
   | { kind: 'settings' }
   | { kind: 'journal'; dateKey: string; rating: DayRating | null; required: boolean }
+  | { kind: 'welcome' }
   | null;
 
 export function App() {
@@ -57,14 +63,28 @@ export function App() {
    * repainted the page still leaving in the other theme — a flash of Today in black on the
    * way to Gym. `themeView` follows `view` from `onExitComplete`, and the canvas eases
    * between the two while nothing is on it.
+   *
+   * Dark mode (`themePref`) is the same night theme on every page. Changing the mode is
+   * the one switch made with the page on screen, so it cross-fades the whole window
+   * (a view transition) where the webview has them, instead of repainting in one frame.
    */
   const [themeView, setThemeView] = useState<View>(view);
   const viewRef = useRef(view);
   viewRef.current = view;
   const settleTheme = useCallback(() => setThemeView(viewRef.current), []);
+  const dark = useDarkMode();
+  const lastDark = useRef(dark);
   useEffect(() => {
-    document.documentElement.dataset.theme = themeView === 'gym' ? 'night' : '';
-  }, [themeView]);
+    const apply = () => {
+      document.documentElement.dataset.theme = themeView === 'gym' || dark ? 'night' : '';
+    };
+    const modeChanged = lastDark.current !== dark;
+    lastDark.current = dark;
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    if (modeChanged && themeView !== 'gym' && doc.startViewTransition)
+      doc.startViewTransition(apply);
+    else apply();
+  }, [themeView, dark]);
 
   /**
    * Yesterday, if it was left open, has to be closed before anything else.
@@ -83,17 +103,29 @@ export function App() {
 
   /**
    * The page remounts when the date rolls over, so every section re-reads "today" at
-   * in its records), and so do the habit wall and the day's figures. Study is the exception
-   * — a running timer lives in its state, and a session that crosses midnight must not be
-   * thrown away; it re-reads the day on its own tick.
+   * in its records), and so do the habit wall and the day's figures. The focus timer is
+   * not in any page's state (`timerStore`), so a session that crosses midnight carries on.
    */
-  const pageKey = view === 'study' ? view : `${view}:${dayKey}`;
+  const pageKey = `${view}:${dayKey}`;
   useEffect(() => {
     if (pending && !(sheet?.kind === 'journal' && sheet.dateKey === pending)) {
       setSheet({ kind: 'journal', dateKey: pending, rating: null, required: true });
     }
     // `dayKey` re-runs this when midnight passes with the app open.
   }, [pending, dayKey, sheet]);
+
+  // The first open asks for a name, once — after yesterday's journal, if that is owed, and
+  // never over another sheet.
+  const welcomed = useProfile((s) => s.profile.welcomed);
+  useEffect(() => {
+    if (!welcomed && !pending && sheet === null) setSheet({ kind: 'welcome' });
+  }, [welcomed, pending, sheet]);
+
+  // A habit a page finishes — the Study timer, a workout, the journal — is announced here,
+  // whichever page it happened on.
+  useLinkedCompletion(view === 'today');
+  // The focus timer runs above the pages, so a session keeps going on any of them.
+  useTimerEngine();
 
   const justDone = useAppStore((s) => s.justDone);
   const clearJustDone = useAppStore((s) => s.clearJustDone);
@@ -179,6 +211,8 @@ export function App() {
               }}
             />
           ) : null}
+
+          {sheet?.kind === 'welcome' ? <WelcomePanel key="welcome" onClose={closeSheet} /> : null}
 
           {sheet?.kind === 'settings' ? (
             <SettingsPanel key="settings" onClose={closeSheet} />

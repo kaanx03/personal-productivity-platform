@@ -95,7 +95,7 @@ export function Panel({
         // beneath it to repaint on every frame of the fade unless the compositor can
         // handle the opacity by itself — and beneath it is the whole day.
         style={{ willChange: 'opacity' }}
-        className="absolute inset-0 bg-ink/35"
+        className="absolute inset-0 bg-scrim/35"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
