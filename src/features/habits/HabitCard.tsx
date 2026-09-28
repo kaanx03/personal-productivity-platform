@@ -18,32 +18,26 @@ import { bouncy, smooth, snappy } from '../../lib/motion';
  */
 export type HabitCardSize = 'sm' | 'md' | 'lg';
 
-const SIZE: Record<
-  HabitCardSize,
-  { pad: string; title: string; figure: string; check: string; footer: string }
-> = {
+// The footer — the stepper, Mark done, Undo — spans the card at every size. The large
+// card used to stop it at 360px; the owner wanted it as long as on the other cards.
+const SIZE: Record<HabitCardSize, { pad: string; title: string; figure: string; check: string }> = {
   sm: {
     pad: 'p-5',
     title: 'text-title-sm',
     figure: 'text-num-lg',
     check: 'text-title-md',
-    footer: '',
   },
   md: {
     pad: 'p-5 lg:p-6',
     title: 'text-title-sm lg:text-title-md',
     figure: 'text-num-lg',
     check: 'text-title-md',
-    footer: '',
   },
-  // The footer stops at a readable width: a stepper or a button stretched across an
-  // 880px card is a bar, not a control.
   lg: {
     pad: 'p-5 md:p-7 lg:p-8',
     title: 'text-title-sm md:text-title-lg',
     figure: 'text-num-lg md:text-num-xl',
     check: 'text-title-md md:text-title-lg',
-    footer: 'md:max-w-[360px]',
   },
 };
 
@@ -226,7 +220,7 @@ export function HabitCard({
 
         {/* The footer swaps between the stepper and Undo; crossfading keeps the card
             from changing height under the pointer. */}
-        <div className={`mt-4 min-h-[40px] ${z.footer}`}>
+        <div className="mt-4 min-h-[40px]">
           <AnimatePresence mode="wait" initial={false}>
             {done || habit.type === 'check' ? (
               // The key carries `done`, so finishing actually swaps the button rather

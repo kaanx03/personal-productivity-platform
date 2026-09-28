@@ -3,14 +3,7 @@ import { motion } from 'motion/react';
 import { Icon } from '../../components/ui/Icon';
 import type { View } from '../../app/nav';
 import { dkey, pkey, shortDate, today as todayFn } from '../../domain/dates';
-import {
-  RATING_LABEL,
-  isEvening,
-  ratingColor,
-  ratingOn,
-  ratingSeries,
-  ratingStats,
-} from '../../domain/days';
+import { RATING_LABEL, isEvening, ratingColor, ratingSeries, ratingStats } from '../../domain/days';
 import { formatDuration } from '../../domain/duration';
 import { focusOn, focusTotal, focusWeek } from '../../domain/focus';
 import { num, plural } from '../../domain/format';
@@ -23,7 +16,14 @@ import {
   workoutVolume,
   workoutsOn,
 } from '../../domain/gym';
-import { burnedOn, kcalOn, latestWeight, weightChange, weightSeries } from '../../domain/nutrition';
+import {
+  burnedOn,
+  kcalGoal,
+  kcalOn,
+  latestWeight,
+  weightChange,
+  weightSeries,
+} from '../../domain/nutrition';
 import { scaleColor } from '../../domain/scale';
 import { useDailyPref } from '../../lib/dailyPref';
 import { smooth, stagger } from '../../lib/motion';
@@ -281,33 +281,30 @@ function BodyReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   const meals = useAppStore((s) => s.data.meals);
   const burned = useAppStore((s) => s.data.burned);
   const weights = useAppStore((s) => s.data.weights);
-  const target = useDailyPref((s) => s.pref.kcalTarget);
+  const eatTarget = useDailyPref((s) => s.pref.eatTarget);
   const t = todayFn();
   const key = dkey(t);
   const eaten = kcalOn(meals, key);
   const out = burnedOn(burned, key);
-  const net = eaten - out;
-  const left = target - net;
-  const filled = target > 0 ? Math.min(100, (Math.max(0, net) / target) * 100) : 0;
+  const { filled } = kcalGoal(eaten, eatTarget);
   const series = weightSeries(weights, t, 30);
   const weight = latestWeight(series);
   const change = weightChange(series);
 
   return (
     <Report index={index} icon="local_dining" title="Calories and weight" onOpen={onOpen}>
+      {/* What was eaten leads, its bar filling toward the eating goal; the burn is a small
+          line under it. It used to net the two and read "1,000 over 2,400". */}
       <Figure value={num(eaten)} unit="kcal eaten" />
       <span className="mt-4 block w-full h-[5px] rounded-sm bg-surface-sunken overflow-hidden">
         <motion.span
           className="block h-full rounded-sm bg-ink"
           initial={{ width: 0 }}
-          animate={{ width: `${filled}%` }}
+          animate={{ width: `${filled * 100}%` }}
           transition={smooth}
         />
       </span>
-      <span className="mt-2 block font-ui text-meta text-ink-3">
-        {num(out)} burned · {left >= 0 ? `${num(left)} left` : `${num(-left)} over`} of{' '}
-        {num(target)}
-      </span>
+      <span className="mt-2 block font-ui text-meta text-ink-3">{num(out)} kcal burned</span>
       <Foot>
         {weight ? (
           <>
@@ -338,7 +335,9 @@ function MoodReport({ index, onOpen }: { index: number; onOpen: () => void }) {
         unit={stats.average !== undefined ? 'average, last 7 days' : 'no days rated this week'}
       />
       {/* The week, oldest first: each day in its rating's colour, with the number in it so
-          the colour is never the only thing saying how the day went. */}
+          the colour is never the only thing saying how the day went. The number is white on
+          every colour, at the owner's request, with the same soft shadow as `RatingPicker`
+          — it is what keeps white legible on the orange and the yellow. */}
       <span className="mt-4 grid grid-cols-7 gap-1.5 w-full">
         {series.map((d) => (
           <span key={d.key} className="flex flex-col items-center gap-1 min-w-0">
@@ -346,7 +345,11 @@ function MoodReport({ index, onOpen }: { index: number; onOpen: () => void }) {
               className="grid place-items-center w-full h-8 rounded-sm figure text-num-sm"
               style={
                 d.rating
-                  ? { backgroundColor: ratingColor(d.rating), color: ratingOn(d.rating) }
+                  ? {
+                      backgroundColor: ratingColor(d.rating),
+                      color: '#ffffff',
+                      textShadow: '0 1px 2px rgba(0,0,0,0.45)',
+                    }
                   : { boxShadow: 'inset 0 0 0 1px rgb(var(--c-ink) / 0.14)' }
               }
               title={`${shortDate(d.date.getTime())} · ${d.rating ? RATING_LABEL[d.rating] : 'not rated'}`}

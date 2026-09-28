@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
+import { AutoHeight } from '../../components/ui/AutoHeight';
 import { Button, ConfirmButton, IconButton } from '../../components/ui/Button';
 import { TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
@@ -22,6 +23,18 @@ import { ExercisePicker } from './ExercisePicker';
 
 /** Plates go to the quarter kilo, so two decimals — `num` would show 50.25 as 50.3. */
 const kgFigure = (v: number): string => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
+
+/**
+ * The name and its rename form trading places, on the same spring as a delete button
+ * arming. They cross rather than taking turns: waiting for the name to leave before the
+ * form arrived made the pencil feel slow, and ate the first keystroke typed after it.
+ */
+const swap = {
+  initial: { opacity: 0, y: 4 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, transition: { duration: 0.1 } },
+  transition: snappy,
+};
 
 /**
  * A workout being entered, or a saved one being changed.
@@ -90,25 +103,33 @@ export function WorkoutEditor({
           <p className="font-ui text-label uppercase text-ink-3">
             {editing ? 'Editing' : 'New workout'} · {when}
           </p>
-          {renaming ? (
-            <RenameForm
-              name={draft.name}
-              onDone={(next) => {
-                if (next) renameDraft(next);
-                setRenaming(false);
-              }}
-            />
-          ) : (
-            <div className="mt-1 flex items-center gap-1.5 min-w-0">
-              <h2 className="font-display text-display-sm text-ink truncate">{name}</h2>
-              <IconButton
-                icon="edit"
-                label="Rename workout"
-                size="sm"
-                onClick={() => setRenaming(true)}
-              />
-            </div>
-          )}
+          {/* The name and its rename form fade one into the other, and the header's height
+              follows — it used to cut between them, and everything under it jumped. */}
+          <AutoHeight transition={snappy}>
+            <AnimatePresence mode="popLayout" initial={false}>
+              {renaming ? (
+                <motion.div key="rename" {...swap}>
+                  <RenameForm
+                    name={draft.name}
+                    onDone={(next) => {
+                      if (next) renameDraft(next);
+                      setRenaming(false);
+                    }}
+                  />
+                </motion.div>
+              ) : (
+                <motion.div key="name" {...swap} className="mt-1 flex items-center gap-1.5 min-w-0">
+                  <h2 className="font-display text-display-sm text-ink truncate">{name}</h2>
+                  <IconButton
+                    icon="edit"
+                    label="Rename workout"
+                    size="sm"
+                    onClick={() => setRenaming(true)}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </AutoHeight>
           <p className="text-meta text-ink-3 mt-1">
             {plural(ids.length, 'exercise')} · {plural(sets, 'set')}
             {sets ? ` · ${num(workoutVolume(draft))} kg` : ''}
@@ -128,23 +149,31 @@ export function WorkoutEditor({
         </div>
       </div>
 
-      <div className="px-3 md:px-4 pt-4 grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
-        <AnimatePresence mode="popLayout">
-          {listed.map((e, i) => (
-            <ExerciseBlock
-              key={e.exerciseId}
-              delay={opened.current ? 0 : Math.min(i, 8) * 0.05}
-              exercise={byId.get(e.exerciseId)!}
-              sets={e.sets}
-              seed={lastEntry(lifts, e.exerciseId)}
-              order={order}
-              onUp={i > 0 ? () => setDraftExercises(moveItem(ids, i, -1)) : undefined}
-              onDown={i < ids.length - 1 ? () => setDraftExercises(moveItem(ids, i, 1)) : undefined}
-              onRemove={() => setDraftExercises(ids.filter((x) => x !== e.exerciseId))}
-            />
-          ))}
-        </AnimatePresence>
-      </div>
+      {/* A removed block leaves the flow at once (`popLayout`), so the others can slide into
+          its place; the box follows the list's height, or the card and the whole page under
+          it dropped by a block's height in one frame. `relative`: a popped block is
+          positioned against this grid, not the page. */}
+      <AutoHeight>
+        <div className="relative px-3 md:px-4 pt-4 grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
+          <AnimatePresence mode="popLayout">
+            {listed.map((e, i) => (
+              <ExerciseBlock
+                key={e.exerciseId}
+                delay={opened.current ? 0 : Math.min(i, 8) * 0.05}
+                exercise={byId.get(e.exerciseId)!}
+                sets={e.sets}
+                seed={lastEntry(lifts, e.exerciseId)}
+                order={order}
+                onUp={i > 0 ? () => setDraftExercises(moveItem(ids, i, -1)) : undefined}
+                onDown={
+                  i < ids.length - 1 ? () => setDraftExercises(moveItem(ids, i, 1)) : undefined
+                }
+                onRemove={() => setDraftExercises(ids.filter((x) => x !== e.exerciseId))}
+              />
+            ))}
+          </AnimatePresence>
+        </div>
+      </AutoHeight>
 
       {/* The one way in, and it looks like a button: it used to be a dropdown that read as
           a text field, and nobody found it. */}
@@ -255,6 +284,9 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
   const addDraftSet = useAppStore((s) => s.addDraftSet);
   const updateDraftSet = useAppStore((s) => s.updateDraftSet);
   const removeDraftSet = useAppStore((s) => s.removeDraftSet);
+  // Leaving, it stays above the blocks sliding into its place — under them, it was covered
+  // before it had visibly gone, and a removal read as a cut.
+  const present = useIsPresent();
 
   const start = sets[sets.length - 1] ?? seed;
   const [kg, setKg] = useState(start?.kg ?? 20);
@@ -284,9 +316,9 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
       layoutDependency={order}
       initial={{ opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.14 } }}
+      exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2 } }}
       transition={{ ...smooth, delay }}
-      className="rounded-md bg-surface-sunken/60 px-3 md:px-4 py-4 min-w-0"
+      className={`rounded-md bg-surface-sunken/60 px-3 md:px-4 py-4 min-w-0 ${present ? '' : 'z-10'}`}
     >
       <div className="flex items-start justify-between gap-3 px-1">
         <div className="min-w-0">

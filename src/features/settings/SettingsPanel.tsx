@@ -7,7 +7,7 @@ import { Select } from '../../components/ui/Select';
 import { Stepper } from '../../components/ui/Stepper';
 import { formatDuration } from '../../domain/duration';
 import { TIMER_LIMITS, type TimerSettings } from '../../domain/pomodoro';
-import { KCAL_LIMITS, useDailyPref } from '../../lib/dailyPref';
+import { BURN_LIMITS, EAT_LIMITS, useDailyPref } from '../../lib/dailyPref';
 import { useTimerSettings } from '../../lib/timerPref';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
@@ -54,18 +54,33 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
 
         <Row
           title="Calories"
-          body="The daily target the Gym page's calorie card counts against. It is a line to see, not a limit the app enforces."
+          body="Two daily goals, each with its own bar on the calorie card: what to eat and what to burn."
         >
-          <div className="max-w-[220px]">
-            <Stepper
-              label="Daily calorie target"
-              value={daily.kcalTarget}
-              step={50}
-              min={KCAL_LIMITS.min}
-              max={KCAL_LIMITS.max}
-              unit="kcal"
-              onChange={(kcalTarget) => setDaily({ kcalTarget })}
-            />
+          <div className="grid grid-cols-2 gap-x-4">
+            <div className="min-w-0">
+              <p className="font-ui text-label uppercase text-ink-3 mb-2">Eat</p>
+              <Stepper
+                label="Calories to eat each day"
+                value={daily.eatTarget}
+                step={50}
+                min={EAT_LIMITS.min}
+                max={EAT_LIMITS.max}
+                unit="kcal"
+                onChange={(eatTarget) => setDaily({ eatTarget })}
+              />
+            </div>
+            <div className="min-w-0">
+              <p className="font-ui text-label uppercase text-ink-3 mb-2">Burn</p>
+              <Stepper
+                label="Calories to burn each day"
+                value={daily.burnTarget}
+                step={50}
+                min={BURN_LIMITS.min}
+                max={BURN_LIMITS.max}
+                unit="kcal"
+                onChange={(burnTarget) => setDaily({ burnTarget })}
+              />
+            </div>
           </div>
         </Row>
 

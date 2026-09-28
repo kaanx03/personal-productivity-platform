@@ -13,27 +13,47 @@ export type DailyPref = {
    *
    * There used to be an "auto" mode that followed the machine's time zone, plus free
    */
-  /** Daily calorie target. */
-  kcalTarget: number;
+  /**
+   * Calories to eat in a day — a goal to reach, not a ceiling. It used to be one target
+   * that the burn was netted against; the owner wanted eating and burning as two goals.
+   */
+  eatTarget: number;
+  /** Calories to burn in a day, counted on their own. */
+  burnTarget: number;
 };
 
 export const DEFAULT_DAILY: DailyPref = {
-  kcalTarget: 2200,
+  eatTarget: 2200,
+  burnTarget: 500,
 };
 
-export const KCAL_LIMITS = { min: 800, max: 6000 } as const;
+export const EAT_LIMITS = { min: 800, max: 6000 } as const;
+export const BURN_LIMITS = { min: 50, max: 3000 } as const;
 
 const clampNumber = (n: number, min: number, max: number, fallback: number): number =>
   Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 
 /**
  */
+type Stored = Partial<DailyPref> & {
+  lat?: number;
+  lng?: number;
+  kcalTarget?: number;
+};
 
 export function clampDaily(p: Stored): DailyPref {
       : undefined;
   return {
-    kcalTarget: Math.round(
-      clampNumber(p.kcalTarget ?? NaN, KCAL_LIMITS.min, KCAL_LIMITS.max, DEFAULT_DAILY.kcalTarget),
+    eatTarget: Math.round(
+      clampNumber(
+        p.eatTarget ?? p.kcalTarget ?? NaN,
+        EAT_LIMITS.min,
+        EAT_LIMITS.max,
+        DEFAULT_DAILY.eatTarget,
+      ),
+    ),
+    burnTarget: Math.round(
+      clampNumber(p.burnTarget ?? NaN, BURN_LIMITS.min, BURN_LIMITS.max, DEFAULT_DAILY.burnTarget),
     ),
   };
 }

@@ -7,7 +7,7 @@ import { Icon } from '../../components/ui/Icon';
 import { Stepper } from '../../components/ui/Stepper';
 import { dkey, today as todayFn } from '../../domain/dates';
 import { num } from '../../domain/format';
-import { burnedOn, kcalOn, mealsOn } from '../../domain/nutrition';
+import { burnedOn, kcalGoal, kcalOn, mealsOn } from '../../domain/nutrition';
 import { useDailyPref } from '../../lib/dailyPref';
 import { smooth, snappy } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
@@ -20,16 +20,16 @@ type Side = 'in' | 'out';
 /**
  * Calories in and out.
  *
- * Two lists behind one switch: what was eaten, and what was burned. The big figure is what
- * was eaten; the line under it nets the burn against it, and "left" is the target minus
- * that net — a hard session buys back what it cost.
+ * Two goals, each with its own bar: what to eat and what to burn (both set in Settings).
+ * Eating is a goal to reach, not an allowance — it used to be one target with the burn
+ * netted against it, which the owner replaced with the two. Two lists sit behind one
+ * switch: what was eaten, and what was burned.
  *
  * Only the number is asked for. There was a field for what was eaten, and the owner never
  * wanted to type it — the calories are the entry. Older entries keep their names.
  *
- * A log, not a habit — so there is no ramp and no colour here. Going over the target is
- * information, not a failure, and the bar says so by simply filling past its own end rather
- * than turning red. The judgement is the user's; the app's job is the arithmetic.
+ * A log, not a habit — so there is no ramp and no colour here. Going past a goal is
+ * information, not a failure: the bar stops full and the line says by how much.
  */
 export function NutritionCard() {
   const meals = useAppStore((s) => s.data.meals);
@@ -38,17 +38,13 @@ export function NutritionCard() {
   const removeMeal = useAppStore((s) => s.removeMeal);
   const addBurn = useAppStore((s) => s.addBurn);
   const removeBurn = useAppStore((s) => s.removeBurn);
-  const target = useDailyPref((s) => s.pref.kcalTarget);
+  const eatTarget = useDailyPref((s) => s.pref.eatTarget);
+  const burnTarget = useDailyPref((s) => s.pref.burnTarget);
   const [side, setSide] = useState<Side>('in');
 
   const key = dkey(todayFn());
   const eaten = kcalOn(meals, key);
   const out = burnedOn(burned, key);
-  const total = eaten;
-  const net = eaten - out;
-  const left = target - net;
-  const filled = target > 0 ? Math.min(100, (Math.max(0, net) / target) * 100) : 0;
-  const over = net > target;
   const entries = side === 'in' ? mealsOn(meals, key) : (burned[key] ?? []);
 
   const [kcal, setKcal] = useState(400);
@@ -83,50 +79,10 @@ export function NutritionCard() {
       className="rounded-md bg-surface shadow-card p-6 md:p-7 flex flex-col"
       aria-label="Calories today"
     >
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-sans text-title-md text-ink">Calories</h2>
-        <p className="font-ui text-meta text-ink-4">{num(target)} target</p>
-      </div>
+      <h2 className="font-sans text-title-md text-ink">Calories</h2>
 
-      <p className="mt-4 flex items-baseline gap-2">
-        <span className="figure text-num-xl text-ink">
-          <AnimatedNumber value={total} step={KCAL_STEP} format={num} />
-        </span>
-        <span className="font-ui text-meta text-ink-3">kcal</span>
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span
-            key={over ? 'over' : 'left'}
-            className="ml-auto font-ui text-meta text-ink-3"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={snappy}
-          >
-            {over ? `${num(-left)} over` : `${num(left)} left`}
-          </motion.span>
-        </AnimatePresence>
-      </p>
-
-      <div
-        className="mt-3 h-[5px] rounded-sm bg-surface-sunken overflow-hidden"
-        role="progressbar"
-        aria-valuenow={Math.round(filled)}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label="Calories against target"
-      >
-        <motion.div
-          className="h-full rounded-sm bg-ink"
-          initial={false}
-          animate={{ width: `${filled}%` }}
-          transition={smooth}
-        />
-      </div>
-
-      <p className="mt-2.5 font-ui text-meta text-ink-3">
-        <span className="text-ink-2">{num(out)}</span> burned ·{' '}
-        <span className="text-ink-2">{num(net)}</span> net
-      </p>
+      <Goal value={eaten} target={eatTarget} verb="eaten" size="xl" className="mt-4" />
+      <Goal value={out} target={burnTarget} verb="burned" size="lg" className="mt-4" />
 
       <div className="mt-5">
         <Segmented
@@ -210,5 +166,70 @@ export function NutritionCard() {
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * One goal: the day's figure against its target, what is still to go, and its bar. Eating
+ * leads at the card's large size; burning follows a size down.
+ */
+function Goal({
+  value,
+  target,
+  verb,
+  size,
+  className = '',
+}: {
+  value: number;
+  target: number;
+  verb: 'eaten' | 'burned';
+  size: 'xl' | 'lg';
+  className?: string;
+}) {
+  const { filled, toGo, over } = kcalGoal(value, target);
+  const state = over > 0 ? 'over' : toGo > 0 ? 'toGo' : 'reached';
+
+  return (
+    <div className={className}>
+      <p className="flex items-baseline gap-2">
+        <span className={`figure text-ink ${size === 'xl' ? 'text-num-xl' : 'text-num-lg'}`}>
+          <AnimatedNumber value={value} step={KCAL_STEP} format={num} />
+        </span>
+        <span className="font-ui text-meta text-ink-3">
+          / {num(target)} kcal {verb}
+        </span>
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span
+            key={state}
+            className="ml-auto font-ui text-meta text-ink-3"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={snappy}
+          >
+            {state === 'over'
+              ? `${num(over)} over`
+              : state === 'toGo'
+                ? `${num(toGo)} to go`
+                : 'Goal reached'}
+          </motion.span>
+        </AnimatePresence>
+      </p>
+      <div
+        className="mt-2.5 h-[5px] rounded-sm bg-surface-sunken overflow-hidden"
+        role="progressbar"
+        aria-valuenow={Math.round(filled * 100)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={`Calories ${verb} against the goal`}
+      >
+        <motion.div
+          className="h-full rounded-sm bg-ink"
+          initial={false}
+          animate={{ width: `${filled * 100}%` }}
+          transition={smooth}
+        />
+      </div>
+    </div>
   );
 }

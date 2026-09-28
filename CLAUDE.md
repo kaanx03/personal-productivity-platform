@@ -14,8 +14,9 @@
 **The wall's shape follows the count** (`wallFor` in `HabitsView`): one habit is a single
 large card centred at up to 880px (16:9), two split the width (3:2), three stand side by
 side (1:1), and from four on it is the old grid (5:4). `HabitCard` takes a `size`
-(`lg`/`md`/`sm`) that steps the padding and type up with the card; on `lg` the stepper and
-button stop at 360px, because a control stretched across 880px is a bar.
+(`lg`/`md`/`sm`) that steps the padding and type up with the card. The stepper and the
+Mark done / Undo button span the card at every size — `lg` once stopped them at 360px,
+and the owner wanted them as long as on the other cards.
 
 **Still removed — do not reintroduce:** quitting (quits, cravings, relapses, seals,
 currency), the Progress/calendar screen, the sidebar, and the separate Habits management
@@ -57,7 +58,7 @@ Target platforms: Windows first, then macOS. Linux secondary.
 ```
 src/
 ├─ app/                 # App.tsx (view + sheet state, theme), Header (tabs), nav.ts
-├─ components/ui/       # Button, Field (+TextArea), Select, Stepper, Panel, TrendChart, AnimatedNumber, Toast, Icon
+├─ components/ui/       # Button, Field (+TextArea), Select, Stepper, Panel, TrendChart, AnimatedNumber, AutoHeight, Toast, Icon
 ├─ features/
 │  ├─ habits/           # TodayPage, DayHeader, HabitsView (the wall), HabitCard, HabitPanel, Overview
 │  ├─ focus/            # StudyPage = FocusTimer + FocusWeek + Topics; useFocusTimer
@@ -115,6 +116,11 @@ src/
 11. **Never animate `backgroundColor` with Motion on an element whose class also sets it.**
     Motion writes an inline style that outlives the gesture and silently overrides the
     class. Hover colour is a CSS `hover:` class; Motion handles transform and opacity.
+    The reverse holds too: **never let Motion move or fade a `.pressable` element.** Its
+    CSS transition on transform and opacity eases every frame Motion writes, so a layout
+    slide jumped to the new place, swung back toward the old one and sprang forward again
+    (the workout templates did this). Motion animates a wrapper; `.pressable` stays on the
+    button inside.
 13. **Animate only transform and opacity on a big surface — and not `scale` on one that
     clips.** The panel is rounded, `overflow-hidden`, and carries an 80px-blur shadow;
     scaling it made the compositor re-rasterize the clip and the shadow every step. Cold
@@ -248,6 +254,18 @@ and removing set 1 re-stretched the whole list. The workout editor's blocks use
 `layout="position"` with `layoutDependency` set to the exercise order, so only a move, an
 add or a removal slides them. Inside, a new set row appears at once (opacity only) and a
 removed one folds its own `height` to 0; rows key on their own id, so the rest stay put.
+A removed exercise pops out of the flow (`popLayout`, against a `relative` grid) so the
+rest can slide into its place, and stays above them while it fades — under them it was
+covered before it had visibly gone. The list sits in `AutoHeight`, which follows its
+content's height with `smooth`: without it the card, and the page under it, dropped by a
+block's height in one frame. The same pair — pop, slide, `AutoHeight` — deletes a saved
+plan in the workout chooser (a deleted plan named after a template brings the template
+back, and the templates make room before it fades in), and `AutoHeight` carries the swap
+between a workout's name and its rename form — on `snappy`, the two crossing rather than
+taking turns, the same spring a delete button arms on. A deleted saved workout instead folds its own height away
+(`Fold` in `Workout.tsx`) and takes the rule above it; deleting the last one folds the list
+while the empty state opens. `AutoHeight` and `Fold` clip only while they move, so a focus
+halo at their edge is never cut off.
 
 **Charts redraw, they do not re-cut.** A finished pomodoro or a new weigh-in moves a curve,
 and swapping the shape between two frames reads as a glitch. Both charts animate their `d`
@@ -260,12 +278,14 @@ instead of tweening nonsense. Figures that jump by a whole session go through
 ### Components
 
 `Button` / `IconButton` (five variants, loading and disabled; `type="button"` unless told),
-`ConfirmButton` (two-step destructive action), `Panel` (the top-right
+`ConfirmButton` (two-step destructive action; each state pops in where the other was, and
+its `className` places the wrapper — reveal it on `focus-within`), `Panel` (the top-right
 sheet: focus trap, Escape, animated exit via `AnimatePresence`; `dismissible={false}` for
 a sheet that must be finished, `wide` for writing), `Stepper` (hold to repeat, click to
 type, `onSubmit` fires on Enter — **never a native number spinner**), `Select` (the
 dropdown: portalled popover, grouped options, keyboard, never a native `<select>`),
-`Field` / `TextInput` / `TextArea` / `Segmented`, `AnimatedNumber`, `Toast`, `Icon`.
+`Field` / `TextInput` / `TextArea` / `Segmented`, `AnimatedNumber`, `AutoHeight` (a box
+whose height follows its content with a spring), `Toast`, `Icon`.
 Compose these rather than restyling an element inline.
 
 A child of `<AnimatePresence mode="popLayout">` must forward its ref (Motion measures the
@@ -325,6 +345,16 @@ by 1.
 displayed through `formatDuration` — `45m`, `1h 30m`, `6h` — including inside `Stepper`,
 which takes a `format` for the display and an `editUnit` (`min`) for the raw field.
 Anything comparing against it goes through `isTimeUnit`, which is case-insensitive.
+
+**Calories have two goals, eat and burn** (`eatTarget`, `burnTarget` in `dailyPref`), set
+in Settings, each with its own bar on the Gym card (`kcalGoal`: filled, to go, over).
+Eating is a goal to reach, not an allowance — until September 2026 there was one target
+with the burn netted against it, and Today read "1,000 over 2,400" on a day of simply
+eating. Nothing is netted now. An older save's single `kcalTarget` reads back as the
+eating goal. Today's card shows what was eaten, its bar toward the eating goal, and the
+burn as a small line under it. The bars are still ink, not the ramp. Calories are
+**a number only** — the "what did you eat" field was removed at the owner's
+request; entries are added with `label: ''`, and older ones keep their names.
 
 **The day's close.** From 20:00 (`DAY_CLOSE_HOUR`) Today shows a rating card; picking a
 rating opens the journal with it chosen. The entry cannot be saved under 150 words

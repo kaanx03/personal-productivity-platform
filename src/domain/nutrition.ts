@@ -4,9 +4,9 @@ import type { BurnMap, MealEntry, MealMap, WeightMap } from './types';
 /**
  * Calories and weight.
  *
- * Both are logs, not habits: there is no streak and no ramp here. A day under target is
- * not a green day and a day over it is not a red one — the number is the number, and the
- * judgement is the user's.
+ * Both are logs, not habits: there is no streak and no ramp here. Calories eaten and burned
+ * each have a daily goal, but a day short of one is not a red day — the number is the
+ * number, and the judgement is the user's.
  */
 
 export const mealTotal = (entries: MealEntry[]): number =>
@@ -23,9 +23,25 @@ export const burnedOn = (burned: BurnMap, key: string): number => mealTotal(burn
 export const netKcal = (meals: MealMap, burned: BurnMap, key: string): number =>
   kcalOn(meals, key) - burnedOn(burned, key);
 
-/** What is left of the day's allowance — negative once it is spent. */
-export const kcalLeft = (meals: MealMap, key: string, target: number): number =>
-  target - kcalOn(meals, key);
+/**
+ * How far a day has come toward a calorie goal — eating and burning each have their own,
+ * counted separately. `filled` is the bar, 0 to 1 and full at the goal; `toGo` is what is
+ * still short of it and `over` what is past it, so at most one of them is ever non-zero.
+ *
+ * Eating is a goal to reach, not an allowance to stay under: this replaced a single target
+ * that the burn was netted against, which read "1,000 over" on a day of simply eating.
+ */
+export function kcalGoal(
+  value: number,
+  target: number,
+): { filled: number; toGo: number; over: number } {
+  const v = Math.max(0, value);
+  return {
+    filled: target > 0 ? Math.min(1, v / target) : 0,
+    toGo: Math.max(0, target - v),
+    over: Math.max(0, v - target),
+  };
+}
 
 export type WeightPoint = { key: string; date: Date; kg: number };
 

@@ -1,4 +1,11 @@
-import { forwardRef, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import {
+  forwardRef,
+  useEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { snappy } from '../../lib/motion';
 import { Icon } from './Icon';
@@ -187,6 +194,11 @@ export const IconButton = forwardRef<
  * and a second press within four seconds does it. Otherwise it quietly disarms. That is
  * the whole confirmation: no dialog to read, but no one-click loss of a day's program or a
  * small icon-only form; it arms into a compact labelled button in the same place.
+ *
+ * Each state pops in where the other was — it used to cut, and the red appeared from
+ * nowhere. Confirming leaves it armed: whatever it deleted is on its way out, and the
+ * control fading with it should still say what was done. `className` is for placing it
+ * (`mr-auto`, a hover reveal) and sits on the wrapper, so reveal it on `focus-within`.
  */
 export function ConfirmButton({
   children,
@@ -207,6 +219,12 @@ export function ConfirmButton({
   className?: string;
 }) {
   const [armed, setArmed] = useState(false);
+  // The first render shows as it is; only a change of state pops.
+  const settled = useRef(false);
+
+  useEffect(() => {
+    settled.current = true;
+  }, []);
 
   useEffect(() => {
     if (!armed) return;
@@ -214,46 +232,42 @@ export function ConfirmButton({
     return () => clearTimeout(id);
   }, [armed]);
 
-  if (armed) {
-    return (
-      <Button
-        size={size}
-        variant="danger"
-        icon="delete"
-        className={className}
-        type="button"
-        onClick={() => {
-          setArmed(false);
-          onConfirm();
-        }}
-        autoFocus
-      >
-        {confirm}
-      </Button>
-    );
-  }
-  if (icon && label) {
-    return (
-      <IconButton
-        icon={icon}
-        label={label}
-        size={size}
-        className={className}
-        type="button"
-        onClick={() => setArmed(true)}
-      />
-    );
-  }
-  return (
+  const control = armed ? (
+    <Button size={size} variant="danger" icon="delete" type="button" onClick={onConfirm} autoFocus>
+      {confirm}
+    </Button>
+  ) : icon && label ? (
+    <IconButton
+      icon={icon}
+      label={label}
+      size={size}
+      type="button"
+      onClick={() => setArmed(true)}
+    />
+  ) : (
     <Button
       size={size}
       variant="ghost"
       icon="delete"
-      className={`text-danger ${className}`}
+      className="text-danger"
       type="button"
       onClick={() => setArmed(true)}
     >
       {children}
     </Button>
+  );
+
+  return (
+    <span className={`inline-flex ${className}`}>
+      <motion.span
+        key={armed ? 'armed' : 'idle'}
+        className="inline-flex"
+        initial={settled.current ? { opacity: 0, scale: 0.9 } : false}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={snappy}
+      >
+        {control}
+      </motion.span>
+    </span>
   );
 }

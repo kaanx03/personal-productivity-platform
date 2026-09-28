@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   burnedOn,
-  kcalLeft,
+  kcalGoal,
   kcalOn,
   latestWeight,
   mealTotal,
@@ -43,15 +43,23 @@ describe('mealsOn / kcalOn', () => {
   });
 });
 
-describe('kcalLeft', () => {
-  const meals: MealMap = { d: [entry(1800)] };
-
-  it('counts down from the target', () => {
-    expect(kcalLeft(meals, 'd', 2200)).toBe(400);
+describe('kcalGoal', () => {
+  it('fills toward the goal and says what is still to go', () => {
+    expect(kcalGoal(1500, 2000)).toEqual({ filled: 0.75, toGo: 500, over: 0 });
   });
 
-  it('goes negative once the target is passed, rather than stopping at zero', () => {
-    expect(kcalLeft(meals, 'd', 1500)).toBe(-300);
+  it('is full at the goal, with nothing to go and nothing over', () => {
+    expect(kcalGoal(2000, 2000)).toEqual({ filled: 1, toGo: 0, over: 0 });
+  });
+
+  it('stops the bar at full and counts what is past it', () => {
+    expect(kcalGoal(2300, 2000)).toEqual({ filled: 1, toGo: 0, over: 300 });
+  });
+
+  it('starts empty, and a zero or broken target draws nothing', () => {
+    expect(kcalGoal(0, 500)).toEqual({ filled: 0, toGo: 500, over: 0 });
+    expect(kcalGoal(300, 0).filled).toBe(0);
+    expect(kcalGoal(-50, 500).toGo).toBe(500);
   });
 });
 
