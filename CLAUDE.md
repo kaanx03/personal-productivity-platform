@@ -2,14 +2,20 @@
 
 ## Scope
 
-| Page / panel               | Does                                                                         |
-| -------------------------- | ---------------------------------------------------------------------------- |
-| **Study**                  | The focus timer, its week, and subjects → topics that collect focus time.    |
-| **Gym**                    | Night theme. Today's workout (entered, then saved), progress, body.          |
-| **Mood**                   | Day ratings over 30/90 days and every journal entry.                         |
-| _New / edit habit_ (panel) | Slides in from the top right.                                                |
-| _Journal_ (panel)          | Rating + ~200 words. Yesterday's, if left open, cannot be dismissed.         |
-| _Add exercise_ (panel)     | Search + muscle filter; tick to add to the day; create your own inline.      |
+| Page / panel               | Does                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| **Study**                  | The focus timer, its week, and subjects → topics that collect focus time.          |
+| **Gym**                    | Night theme. Today's workout (entered, then saved), progress, body.                |
+| **Mood**                   | Day ratings over 30/90 days and every journal entry.                               |
+| _New / edit habit_ (panel) | Slides in from the top right.                                                      |
+| _Journal_ (panel)          | Rating + ~200 words. Yesterday's, if left open, cannot be dismissed.               |
+| _Add exercise_ (panel)     | Search + muscle filter; tick to add to the day; create your own inline.            |
+
+**The wall's shape follows the count** (`wallFor` in `HabitsView`): one habit is a single
+large card centred at up to 880px (16:9), two split the width (3:2), three stand side by
+side (1:1), and from four on it is the old grid (5:4). `HabitCard` takes a `size`
+(`lg`/`md`/`sm`) that steps the padding and type up with the card; on `lg` the stepper and
+button stop at 360px, because a control stretched across 880px is a bar.
 
 **Still removed — do not reintroduce:** quitting (quits, cravings, relapses, seals,
 currency), the Progress/calendar screen, the sidebar, and the separate Habits management
@@ -53,7 +59,7 @@ src/
 ├─ app/                 # App.tsx (view + sheet state, theme), Header (tabs), nav.ts
 ├─ components/ui/       # Button, Field (+TextArea), Select, Stepper, Panel, TrendChart, AnimatedNumber, Toast, Icon
 ├─ features/
-│  ├─ habits/           # TodayPage, DayHeader, HabitsView (the wall), HabitCard, HabitPanel
+│  ├─ habits/           # TodayPage, DayHeader, HabitsView (the wall), HabitCard, HabitPanel, Overview
 │  ├─ focus/            # StudyPage = FocusTimer + FocusWeek + Topics; useFocusTimer
 │  ├─ gym/              # GymPage, Workout (today + chooser), WorkoutEditor (the draft), ExercisePicker, Progress
 │  ├─ nutrition/        # NutritionCard (eaten/burned) + WeightCard — shown on Gym
@@ -205,7 +211,9 @@ one does; the range pushes Latin Extended and currency symbols to Open Sans.
   accent hue.**
 - `danger` is the single red, for destructive actions only.
 - **Night** (`data-theme="night"`, the Gym page) is the same warm neutrals inverted. Still
-  achromatic.
+  achromatic. It switches from `AnimatePresence`'s `onExitComplete`, once the old page has
+  faded — switching on the click repainted the leaving page in the other theme, a flash of
+  Today in black. The canvas and the header ease between the two.
 
 ### Motion
 
@@ -349,6 +357,14 @@ owner's request.
   no sets deletes the workout.
 - A saved workout is shown **read-only** (every exercise and set), with Edit (reopens it as
   a draft) and Delete. Only today's are shown.
+- **Every set table is three rows tall** (`SET_BOX`, 3 × 44px), in the editor and in the
+  saved view alike: three sets is the usual count, and a table that grew a row per set
+  made a five-set exercise's card — and the one beside it — keep stretching. A fourth set
+  scrolls inside the box, and the box follows a new set down.
+- **The page arrives in steps.** Each section rises in after the one above (`rise` in
+  `GymPage`), the exercise blocks cascade when the editor opens (one added later just
+  arrives), and the card's three states — today, choosing, editing — cross-fade instead
+  of cutting.
 
 Exercises are added with a large dashed "+ Add exercise" button — never a dropdown; the
 first version used one, it read as a text field and nobody found it — which opens a
@@ -356,9 +372,12 @@ search + muscle-filter picker, the pattern Hevy and Strong use. The library has 
 twenty exercises per muscle — barbell, dumbbell, cable and machine — and a test holds it
 there. Your own exercises are created from the picker and join the library.
 
-**Progress** spans the page: every lift trained is listed on the left (heaviest now and
-the change since the first session); the chosen one is charted large on the right with the
-heaviest weight per session, the best ever, the Epley estimated 1RM, and recent sessions.
+**Progress** spans the page and is **one height whatever the history holds**. Pick a
+muscle (all six always shown; one with nothing trained is disabled and says so), then one
+of its trained lifts from a strip of pills that scrolls sideways (a vertical wheel scrolls
+it too); the chosen lift is charted with the heaviest weight per session, the best ever,
+the Epley estimated 1RM, and every session in a box that scrolls inside itself. It used to
+list every lift down the left side, so each new exercise made the card a row taller.
 Changes are first-to-latest. A single session or a single weigh-in is drawn as a point
 with its value, never an empty box.
 
