@@ -14,6 +14,8 @@ export function useLinkSources(): LinkSources {
   const workoutDraft = useAppStore((s) => s.data.workoutDraft);
   const days = useAppStore((s) => s.data.days);
   return useMemo(
+    () => ({ focus, workouts, workoutDraft, days }),
+    [focus, workouts, workoutDraft, days],
   );
 }
 

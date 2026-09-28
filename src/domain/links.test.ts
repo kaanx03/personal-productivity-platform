@@ -60,11 +60,17 @@ const src = (over: Partial<LinkSources> = {}): LinkSources => ({
 });
 
 describe('linkOf', () => {
-  it('reads the Study timer for study and focus photos measured in time', () => {
+  it('reads the Study timer for the studying photo measured in time', () => {
     expect(linkOf(habit({ category: 'studying', unit: 'time', target: 360 }))).toBe('focus');
-    expect(linkOf(habit({ category: 'focus', unit: 'minutes' }))).toBe('focus');
+    expect(linkOf(habit({ category: 'studying', unit: 'minutes' }))).toBe('focus');
     expect(linkOf(habit({ category: 'studying', unit: 'Hours' }))).toBe('focus');
     expect(linkOf(habit({ category: 'studying', type: 'check' }))).toBe('focus');
+  });
+
+  it('leaves the deep work photo manual — deep work is not always study', () => {
+    expect(linkOf(habit({ category: 'focus', unit: 'minutes' }))).toBeNull();
+    expect(linkOf(habit({ category: 'focus', unit: 'time' }))).toBeNull();
+    expect(linkOf(habit({ category: 'focus', type: 'check' }))).toBeNull();
   });
 
   it('leaves a study habit counted in something a timer cannot measure alone', () => {
@@ -194,8 +200,7 @@ describe('doneByLink', () => {
   });
 });
 
+describe('reading', () => {
     expect(linkOf(habit({ category: 'reading', unit: 'pages' }))).toBeNull();
-    expect(linkedValue(h, s, D)).toBe(2);
-    expect(effectiveLogs({}, [h], s)['2026-09-27'].h).toBe(1);
   });
 });

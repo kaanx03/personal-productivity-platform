@@ -45,6 +45,12 @@ describe('palette contrast', () => {
     });
   }
 
+  // its text must not follow ink — at night ink is bone-white, and it read white on white.
+  it('text on a white pane stays dark in both themes', () => {
+    expect(themes.night['on-white']).toBeUndefined();
+    expect(contrast(themes.light['on-white'], [255, 255, 255])).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
   it('every ramp step has a text colour that reads on it', () => {
     for (const step of SCALE.slice(1)) {
       expect(contrast(parseHex(step.on), parseHex(step.color))).toBeGreaterThanOrEqual(AA_TEXT);

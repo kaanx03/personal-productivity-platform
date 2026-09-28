@@ -53,6 +53,9 @@
   /* What a sheet's scrim darkens the page with. Its own token, not ink: ink turns bone-white
      at night, and the scrim washed a dark page grey instead of dimming it. */
   --c-scrim: 26 24 21;
+     is white in both themes, so this is never redefined at night: `ink` there is bone-white,
+     and the button read white on white. */
+  --c-on-white: 26 24 21;
 }
 
 /* ── Night ──
