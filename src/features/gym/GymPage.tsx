@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 import { motion } from 'motion/react';
 import { categoryImage } from '../../assets/backgrounds';
 import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
-import { dkey, longDate, today as todayFn } from '../../domain/dates';
+import { dkey, longDate, pkey, today as todayFn } from '../../domain/dates';
 import { num, plural } from '../../domain/format';
 import {
   liftsOf,
@@ -13,6 +13,7 @@ import {
   weekVolume,
   workoutsOn,
 } from '../../domain/gym';
+import { plannedWeekdays } from '../../domain/links';
 import { latestWeight, weightSeries } from '../../domain/nutrition';
 import type { Workout } from '../../domain/types';
 import { smooth } from '../../lib/motion';
@@ -51,6 +52,7 @@ function GymPageInner() {
   const programs = useAppStore((s) => s.data.programs);
   const exercises = useAppStore((s) => s.data.exercises);
   const weights = useAppStore((s) => s.data.weights);
+  const habits = useAppStore((s) => s.data.habits);
 
   const t = todayFn();
   const key = dkey(t);
@@ -72,6 +74,11 @@ function GymPageInner() {
 
   const week = trainingWeek(live, t);
   const trained = week.filter((d) => d.trained).length;
+  // A gym habit's days are the plan: "4 days a week" reads as 4, not 7, and the days it
+  // falls on are marked in the week.
+  const planned = plannedWeekdays(habits, 'gym');
+  const plannedWeek = week.filter((d) => planned.has(pkey(d.key).getDay()));
+  const plannedDone = plannedWeek.filter((d) => d.trained).length;
   const weight = latestWeight(weightSeries(weights, t, 60));
   const hero = categoryImage('strength');
 
@@ -113,19 +120,39 @@ function GymPageInner() {
           <HeroStat label="This week">{`${num(weekVolume(live, t))} kg`}</HeroStat>
           <div className="min-w-0">
             <p className="font-ui text-label uppercase text-white/70">
-              Trained {trained} of 7 days
+              {planned.size
+                ? `Trained ${plannedDone} of ${plannedWeek.length} planned days`
+                : `Trained ${trained} of 7 days`}
             </p>
             <div className="mt-2 flex gap-1.5">
-              {week.map((d, i) => (
-                <span key={d.key} className="flex flex-col items-center gap-1">
-                  <span
-                    className={`w-6 h-6 rounded-sm ${d.trained ? 'bg-white' : 'bg-white/15'} ${
-                      d.key === key ? 'shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.7)]' : ''
-                    }`}
-                  />
-                  <span className="font-ui text-label text-white/60">{D1[i]}</span>
-                </span>
-              ))}
+              {week.map((d, i) => {
+                const plan = planned.size > 0 && planned.has(pkey(d.key).getDay());
+                return (
+                  <span key={d.key} className="flex flex-col items-center gap-1">
+                    <span
+                      title={plan ? 'Planned' : undefined}
+                      className={`w-6 h-6 rounded-sm ${
+                        d.trained
+                          ? 'bg-white'
+                          : plan
+                            ? 'bg-white/15 shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.55)]'
+                            : planned.size
+                              ? 'bg-white/[0.06]'
+                              : 'bg-white/15'
+                      } ${
+                        d.key === key && !d.trained && !plan
+                          ? 'shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.7)]'
+                          : ''
+                      }`}
+                    />
+                    <span
+                      className={`font-ui text-label ${plan || !planned.size ? 'text-white/70' : 'text-white/55'}`}
+                    >
+                      {D1[i]}
+                    </span>
+                  </span>
+                );
+              })}
             </div>
           </div>
         </div>

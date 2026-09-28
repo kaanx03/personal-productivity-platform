@@ -7,6 +7,7 @@ import { shortDate } from '../../domain/dates';
 import { formatDuration, isTimeUnit } from '../../domain/duration';
 import { num, pct } from '../../domain/format';
 import { scaleColor } from '../../domain/scale';
+import { LINK_HINT, LINK_ICON, LINK_LABEL, type HabitLink } from '../../domain/links';
 import type { Habit } from '../../domain/types';
 import { bouncy, smooth, snappy } from '../../lib/motion';
 
@@ -53,6 +54,12 @@ type HabitCardProps = {
   onSetValue: (next: number) => void;
   onToggle: () => void;
   onEdit: () => void;
+  /** The page this habit fills itself from, if any (`domain/links.ts`). */
+  link?: HabitLink | null;
+  /** The page alone has reached the goal today — Undo cannot take that back. */
+  linkDone?: boolean;
+  /** Opens the linked page (or, for the journal, today's entry). */
+  onOpenLink?: () => void;
 };
 
 /**
@@ -73,6 +80,9 @@ export function HabitCard({
   habit,
   size = 'sm',
   aspect = '5 / 4',
+  link = null,
+  linkDone = false,
+  onOpenLink,
   value,
   streak,
   celebrating,
@@ -89,6 +99,9 @@ export function HabitCard({
   // `90 of 360 time`. The unit word is dropped because the figure already carries it.
   const timeUnit = isTimeUnit(habit.unit);
   const figure = timeUnit ? formatDuration : num;
+  const byPage = done && linkDone && link !== null && onOpenLink !== undefined;
+  // A journal habit is done by writing the journal, so its button opens it.
+  const journal = link === 'journal' && habit.type === 'check';
   const z = SIZE[size];
 
   return (
@@ -141,6 +154,17 @@ export function HabitCard({
       <div className={`on-dark absolute inset-x-0 bottom-0 z-10 ${z.pad}`}>
         <div className="flex items-baseline justify-between gap-3">
           <h3 className={`font-sans ${z.title} text-white truncate`}>{habit.name}</h3>
+          {/* Where the habit fills itself from — small, beside the streak, so a card that
+              ticks on its own is never a mystery. */}
+          {link ? (
+            <span
+              className="ml-auto shrink-0 font-ui text-label uppercase text-white/60 flex items-center gap-1"
+              title={LINK_HINT[link]}
+            >
+              <Icon name={LINK_ICON[link]} className="text-[13px]" />
+              {LINK_LABEL[link]}
+            </span>
+          ) : null}
           <AnimatePresence initial={false}>
             {streak > 0 ? (
               <motion.span
@@ -228,10 +252,12 @@ export function HabitCard({
               // Motion `backgroundColor`: animating colour leaves an inline style behind
               // that outlives the hover and overrides whatever class comes next — which
               // is why a freshly completed card used to keep a solid white bar.
+              // A goal a page reached cannot be undone from here — the workout or the
+              // focus time is still there — so the button opens that page instead.
               <motion.button
-                key={done ? 'undo' : 'mark'}
+                key={byPage ? 'open' : done ? 'undo' : 'mark'}
                 type="button"
-                onClick={onToggle}
+                onClick={byPage ? onOpenLink : onToggle}
                 className={`w-full h-10 rounded font-ui text-button flex items-center justify-center gap-1.5 transition-colors duration-150 ease-out ${
                   done
                     ? 'bg-white/15 text-white hover:bg-white/25'
@@ -243,8 +269,17 @@ export function HabitCard({
                 whileTap={{ scale: 0.97 }}
                 transition={snappy}
               >
-                <Icon name={done ? 'undo' : 'check'} className="text-[17px]" />
-                {done ? 'Undo' : 'Mark done'}
+                <Icon
+                  name={byPage ? 'arrow_forward' : done ? 'undo' : journal ? 'edit_note' : 'check'}
+                  className="text-[17px]"
+                />
+                {byPage && link
+                  ? `Open ${LINK_LABEL[link]}`
+                  : done
+                    ? 'Undo'
+                    : journal
+                      ? 'Write journal'
+                      : 'Mark done'}
               </motion.button>
             ) : (
               <motion.div

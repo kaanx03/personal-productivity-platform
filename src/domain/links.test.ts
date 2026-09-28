@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest';
+import { isDone, streak } from './habits';
+import {
+  doneByLink,
+  effectiveLogs,
+  focusFactor,
+  linkOf,
+  linkedValue,
+  type LinkSources,
+} from './links';
+import type { Habit, Weekday, Workout, WorkoutDraft } from './types';
+
+const ALL: Weekday[] = [0, 1, 2, 3, 4, 5, 6];
+const D = '2026-09-28';
+
+function habit(over: Partial<Habit> = {}): Habit {
+  return {
+    id: 'h',
+    name: 'Habit',
+    type: 'count',
+    target: 1,
+    unit: '',
+    step: 1,
+    days: ALL,
+    created: '2026-01-01',
+    category: 'default',
+    ...over,
+  };
+}
+
+const workout = (date: string, sets: number, id = `w-${date}`): Workout => ({
+  id,
+  date,
+  name: 'Push',
+  savedAt: 1,
+  exercises: [
+    { exerciseId: 'bench', sets: Array.from({ length: sets }, () => ({ kg: 60, reps: 8 })) },
+  ],
+});
+
+const draft = (date: string, sets: number, workoutId: string | null = null): WorkoutDraft => ({
+  workoutId,
+  programId: null,
+  date,
+  name: 'Pull',
+  exercises: [
+    {
+      exerciseId: 'row',
+      sets: Array.from({ length: sets }, (_, i) => ({ id: `s${i}`, kg: 50, reps: 10 })),
+    },
+  ],
+});
+
+const src = (over: Partial<LinkSources> = {}): LinkSources => ({
+  focus: {},
+  workouts: [],
+  workoutDraft: null,
+  days: {},
+  ...over,
+});
+
+describe('linkOf', () => {
+  it('reads the Study timer for study and focus photos measured in time', () => {
+    expect(linkOf(habit({ category: 'studying', unit: 'time', target: 360 }))).toBe('focus');
+    expect(linkOf(habit({ category: 'focus', unit: 'minutes' }))).toBe('focus');
+    expect(linkOf(habit({ category: 'studying', unit: 'Hours' }))).toBe('focus');
+    expect(linkOf(habit({ category: 'studying', type: 'check' }))).toBe('focus');
+  });
+
+  it('leaves a study habit counted in something a timer cannot measure alone', () => {
+    expect(linkOf(habit({ category: 'studying', unit: 'pages' }))).toBeNull();
+  });
+
+  it('reads the Gym page for the strength photo', () => {
+    expect(linkOf(habit({ category: 'strength', type: 'check' }))).toBe('gym');
+    expect(linkOf(habit({ category: 'strength', unit: 'sets' }))).toBe('gym');
+    expect(linkOf(habit({ category: 'strength', unit: 'workouts' }))).toBe('gym');
+    expect(linkOf(habit({ category: 'strength', unit: 'kg' }))).toBeNull();
+  });
+
+  it('reads the day close for the journal photo', () => {
+    expect(linkOf(habit({ category: 'journal', type: 'check' }))).toBe('journal');
+    expect(linkOf(habit({ category: 'journal', unit: 'words' }))).toBe('journal');
+    expect(linkOf(habit({ category: 'journal', unit: 'pages' }))).toBeNull();
+  });
+
+  it('keeps every other photo manual', () => {
+    expect(linkOf(habit({ category: 'run', unit: 'time' }))).toBeNull();
+    expect(linkOf(habit({ category: 'reading', type: 'check' }))).toBeNull();
+  });
+});
+
+describe('focusFactor', () => {
+  it('is minutes for time and minutes, a sixtieth for a typed hours', () => {
+    expect(focusFactor(habit({ unit: 'time' }))).toBe(1);
+    expect(focusFactor(habit({ unit: 'min' }))).toBe(1);
+    expect(focusFactor(habit({ unit: ' hours ' }))).toBeCloseTo(1 / 60);
+    expect(focusFactor(habit({ unit: 'pages' }))).toBeNull();
+  });
+});
+
+describe('linkedValue', () => {
+  it('turns focus minutes into the habit unit', () => {
+    const s = src({ focus: { [D]: 150 } });
+    expect(linkedValue(habit({ category: 'studying', unit: 'time', target: 360 }), s, D)).toBe(150);
+    expect(linkedValue(habit({ category: 'studying', unit: 'hours', target: 6 }), s, D)).toBe(2.5);
+  });
+
+  it('counts a just-do-it study habit on any focused day', () => {
+    const h = habit({ category: 'studying', type: 'check', target: 1 });
+    expect(linkedValue(h, src({ focus: { [D]: 25 } }), D)).toBe(1);
+    expect(linkedValue(h, src({ focus: { [D]: 0.4 } }), D)).toBe(0);
+    expect(linkedValue(h, src(), D)).toBe(0);
+  });
+
+  it('counts a saved workout, or an open one with a set in it', () => {
+    const h = habit({ category: 'strength', type: 'check', target: 1 });
+    expect(linkedValue(h, src({ workouts: [workout(D, 3)] }), D)).toBe(1);
+    expect(linkedValue(h, src({ workoutDraft: draft(D, 1) }), D)).toBe(1);
+    expect(linkedValue(h, src({ workoutDraft: draft(D, 0) }), D)).toBe(0);
+    expect(linkedValue(h, src({ workouts: [workout('2026-09-27', 3)] }), D)).toBe(0);
+  });
+
+  it('counts sets and workouts, without counting an edited workout twice', () => {
+    const sets = habit({ category: 'strength', unit: 'sets', target: 12 });
+    const count = habit({ category: 'strength', unit: 'workouts', target: 1 });
+    const s = src({ workouts: [workout(D, 4, 'a'), workout(D, 5, 'b')] });
+    expect(linkedValue(sets, s, D)).toBe(9);
+    expect(linkedValue(count, s, D)).toBe(2);
+    // Editing workout "a" (4 sets) into 6: the draft replaces it.
+    const editing = { ...s, workoutDraft: draft(D, 6, 'a') };
+    expect(linkedValue(sets, editing, D)).toBe(11);
+    expect(linkedValue(count, editing, D)).toBe(2);
+  });
+
+  it('reads the journal: done once closed, or its word count', () => {
+    const days = { [D]: { rating: 4 as const, text: 'one two three four', closedAt: 1 } };
+    expect(linkedValue(habit({ category: 'journal', type: 'check' }), src({ days }), D)).toBe(1);
+    expect(
+      linkedValue(habit({ category: 'journal', unit: 'words', target: 200 }), src({ days }), D),
+    ).toBe(4);
+    expect(linkedValue(habit({ category: 'journal', type: 'check' }), src(), D)).toBe(0);
+  });
+
+  it('is zero for a manual habit', () => {
+    expect(linkedValue(habit({ category: 'reading' }), src({ focus: { [D]: 90 } }), D)).toBe(0);
+  });
+});
+
+describe('effectiveLogs', () => {
+  const study = habit({ id: 's', category: 'studying', unit: 'time', target: 360 });
+
+  it('fills a linked habit from its page', () => {
+    const logs = effectiveLogs({}, [study], src({ focus: { [D]: 360 } }));
+    expect(logs[D].s).toBe(360);
+    expect(isDone(logs, study, D)).toBe(true);
+  });
+
+  it('takes the larger of the manual entry and the page, never the sum', () => {
+    const s = src({ focus: { [D]: 120 } });
+    expect(effectiveLogs({ [D]: { s: 90 } }, [study], s)[D].s).toBe(120);
+    expect(effectiveLogs({ [D]: { s: 200 } }, [study], s)[D].s).toBe(200);
+  });
+
+  it('keeps the other habits and does not touch the stored logs', () => {
+    const stored = { [D]: { other: 3 } };
+    const out = effectiveLogs(stored, [study], src({ focus: { [D]: 30 } }));
+    expect(out[D]).toEqual({ other: 3, s: 30 });
+    expect(stored[D]).toEqual({ other: 3 });
+  });
+
+  it('returns the same logs when nothing is linked', () => {
+    const stored = { [D]: { r: 1 } };
+    expect(effectiveLogs(stored, [habit({ id: 'r', category: 'reading' })], src())).toBe(stored);
+  });
+
+  it('carries streaks: a gym habit on four days, done by the workouts', () => {
+    // Mon, Tue, Thu, Fri — the week of 2026-09-21.
+    const gym = habit({ id: 'g', category: 'strength', type: 'check', days: [1, 2, 4, 5] });
+    const workouts = ['2026-09-21', '2026-09-22', '2026-09-24', '2026-09-25'].map((d) =>
+      workout(d, 3),
+    );
+    const logs = effectiveLogs({}, [gym], src({ workouts }));
+    expect(streak(logs, gym, new Date(2026, 8, 27))).toBe(4);
+  });
+});
+
+describe('doneByLink', () => {
+  it('says whether the page alone reached the target', () => {
+    const study = habit({ category: 'studying', unit: 'hours', target: 6 });
+    expect(doneByLink(study, src({ focus: { [D]: 360 } }), D)).toBe(true);
+    expect(doneByLink(study, src({ focus: { [D]: 300 } }), D)).toBe(false);
+    expect(doneByLink(habit({ category: 'reading' }), src(), D)).toBe(false);
+  });
+});

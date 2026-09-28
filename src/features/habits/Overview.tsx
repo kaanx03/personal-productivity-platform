@@ -7,6 +7,8 @@ import { RATING_LABEL, isEvening, ratingColor, ratingSeries, ratingStats } from 
 import { formatDuration } from '../../domain/duration';
 import { focusOn, focusTotal, focusWeek } from '../../domain/focus';
 import { num, plural } from '../../domain/format';
+import { habitValue, isScheduled } from '../../domain/habits';
+import { habitsLinkedTo, plannedWeekdays } from '../../domain/links';
 import {
   lastWorkout,
   liftsOf,
@@ -28,6 +30,7 @@ import { scaleColor } from '../../domain/scale';
 import { useDailyPref } from '../../lib/dailyPref';
 import { smooth, stagger } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
+import { useHabitLogs } from './useHabitLogs';
 
 const D1 = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -187,6 +190,11 @@ function StudyReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   const week = focusWeek(focus, t);
   const peak = Math.max(60, ...week.map((d) => d.minutes));
   const active = topics.find((x) => x.id === activeId);
+  // The first study habit due today, if any — its goal is the line that matters most here.
+  const habits = useAppStore((s) => s.data.habits);
+  const logs = useHabitLogs();
+  const goal = habitsLinkedTo(habits, 'focus').find((h) => isScheduled(h, t));
+  const goalRatio = goal && goal.target > 0 ? habitValue(logs, goal, dkey(t)) / goal.target : 0;
 
   return (
     <Report index={index} icon="menu_book" title="Study" onOpen={onOpen}>
@@ -212,7 +220,11 @@ function StudyReport({ index, onOpen }: { index: number; onOpen: () => void }) {
       <Foot>
         <span className="block">This week {formatDuration(focusTotal(week))}</span>
         <span className="block truncate">
-          {active ? `On: ${active.name} · ${active.subject}` : 'No topic on'}
+          {goal
+            ? `${goal.name}: ${Math.round(Math.min(1, goalRatio) * 100)}% of today's goal`
+            : active
+              ? `On: ${active.name} · ${active.subject}`
+              : 'No topic on'}
         </span>
       </Foot>
     </Report>
@@ -228,7 +240,15 @@ function GymReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   const today = workoutsOn(workouts, key);
   const last = lastWorkout(workouts, key);
   const next = nextProgram(programs, workouts);
-  const week = trainingWeek(liftsOf(workouts), t);
+  // The open workout counts once it has a set, as it does in the Gym hero and for a gym
+  // habit — so this card never says "trained 0" beside a gym habit that is done.
+  const live =
+    draft && workoutSets(draft) > 0
+      ? [...workouts.filter((w) => w.id !== draft.workoutId), { ...draft, id: 'draft', savedAt: 0 }]
+      : workouts;
+  const week = trainingWeek(liftsOf(live), t);
+  const habits = useAppStore((s) => s.data.habits);
+  const planned = plannedWeekdays(habits, 'gym');
   const sets = today.reduce((n, w) => n + workoutSets(w), 0);
   const volume = today.reduce((n, w) => n + workoutVolume(w), 0);
 
@@ -263,7 +283,9 @@ function GymReport({ index, onOpen }: { index: number; onOpen: () => void }) {
         <span className="block">
           {today.length
             ? `${plural(sets, 'set')} · ${num(volume)} kg`
-            : `Trained ${week.filter((d) => d.trained).length} of 7 days this week`}
+            : planned.size
+              ? `Trained ${week.filter((d) => d.trained && planned.has(pkey(d.key).getDay())).length} of ${week.filter((d) => planned.has(pkey(d.key).getDay())).length} planned days`
+              : `Trained ${week.filter((d) => d.trained).length} of 7 days this week`}
         </span>
         <span className="block truncate">
           {next

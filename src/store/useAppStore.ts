@@ -116,6 +116,8 @@ type Store = {
   /** Habit id that just hit its goal, for one render, so the card can celebrate once. */
   justDone: string | null;
   clearJustDone: () => void;
+  /** Celebrate a habit a page finished — the Study timer, a saved workout, the journal. */
+  markJustDone: (habitId: string) => void;
 
   setValue: (habitId: string, dateKey: string, value: number) => void;
   addValue: (habitId: string, delta: number) => void;
@@ -126,6 +128,14 @@ type Store = {
    * Fractional: the display rounds, the total does not.
    */
   logFocus: (minutes: number) => void;
+  /**
+   * Sets a day's focus total outright — what a Study-linked habit's stepper writes, so the
+   * card and the Study page move together. Never below zero; topics are not touched, since
+   * a correction on the card is not a session on any one of them. Clears that habit's own
+   * manual entry for the day, which would otherwise hold the value up (`effectiveLogs`
+   * takes the larger of the two).
+   */
+  setFocusOn: (dateKey: string, minutes: number, habitId?: string) => void;
 
 
   /** Moves today's count by `delta`, never below zero. */
@@ -194,6 +204,8 @@ export const useAppStore = create<Store>()(
 
         clearJustDone: () => set({ justDone: null }),
 
+        markJustDone: (habitId) => set({ justDone: habitId }),
+
         setValue: (habitId, dateKey, value) =>
           patch((d) => ({
             logs: {
@@ -233,6 +245,18 @@ export const useAppStore = create<Store>()(
                 )
               : d.topics,
           }));
+        },
+
+        setFocusOn: (dateKey, minutes, habitId) => {
+          if (!Number.isFinite(minutes)) return;
+          const m = Math.max(0, Math.round(minutes * 100) / 100);
+          patch((d) => {
+            const logs =
+              habitId && d.logs[dateKey]?.[habitId]
+                ? { ...d.logs, [dateKey]: { ...d.logs[dateKey], [habitId]: 0 } }
+                : d.logs;
+            return { focus: { ...d.focus, [dateKey]: m }, logs };
+          });
         },
 
           const k = dateKey ?? todayKey();

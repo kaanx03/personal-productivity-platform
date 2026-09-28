@@ -14,6 +14,7 @@ import {
   type HabitType,
   type Weekday,
 } from '../../domain/types';
+import { LINK_HINT, LINK_ICON, linkOf } from '../../domain/links';
 import { UNIT_PRESETS, presetFor, targetIncrement, type UnitPreset } from '../../domain/units';
 import type { HabitDraft } from '../../store/useAppStore';
 
@@ -69,6 +70,9 @@ export function HabitPanel({
   const nameError = nameMissing ? 'Give it a name.' : undefined;
   const daysError = daysMissing ? 'Pick at least one day.' : undefined;
   const preview = categoryImage(category);
+  // Whether this habit will fill itself from a page, said on the preview rather than as a
+  // new line in the form, so picking a picture never moves the fields under it.
+  const link = linkOf({ type, unit: type === 'check' ? '' : unit, category });
   const timeUnit = isTimeUnit(unit);
 
   /**
@@ -148,6 +152,15 @@ export function HabitPanel({
               background: 'linear-gradient(to top, rgba(10,11,14,0.88) 0%, rgba(10,11,14,0.2) 70%)',
             }}
           />
+          {link ? (
+            <p
+              className="absolute top-3 left-3 max-w-[calc(100%-24px)] flex items-center gap-1.5 rounded-full px-2.5 py-1 font-ui text-meta text-white"
+              style={{ background: 'rgba(10,11,14,0.62)' }}
+            >
+              <Icon name={LINK_ICON[link]} className="text-[14px]" />
+              <span className="truncate">{LINK_HINT[link]}</span>
+            </p>
+          ) : null}
           <p className="absolute bottom-4 left-4 right-4 font-sans text-title-sm text-white truncate">
             {name.trim() || 'Your habit'}
           </p>
