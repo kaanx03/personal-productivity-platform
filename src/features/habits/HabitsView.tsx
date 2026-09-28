@@ -7,7 +7,25 @@ import { habitValue, isScheduled, streak } from '../../domain/habits';
 import type { Habit } from '../../domain/types';
 import { cardVariants, smooth } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
-import { HabitCard } from './HabitCard';
+import { HabitCard, type HabitCardSize } from './HabitCard';
+
+/**
+ * The wall's shape follows how many habits are due, so a short day does not sit in one
+ * corner of a grid built for eight: one habit is a single large card in the middle, two
+ * split the width in half, three stand side by side, and from four on it is the grid.
+ * Below the breakpoints each step falls back to fewer columns rather than squeezing.
+ */
+function wallFor(n: number): { grid: string; size: HabitCardSize; aspect: string } {
+  if (n === 1) return { grid: 'grid-cols-1 max-w-[880px] mx-auto', size: 'lg', aspect: '16 / 9' };
+  if (n === 2) return { grid: 'grid-cols-1 md:grid-cols-2', size: 'lg', aspect: '3 / 2' };
+  if (n === 3)
+    return { grid: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3', size: 'md', aspect: '1 / 1' };
+  return {
+    grid: 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4',
+    size: 'sm',
+    aspect: '5 / 4',
+  };
+}
 
 /**
  * The wall of cards, one per habit scheduled today.
@@ -26,15 +44,12 @@ function HabitsViewInner({ onAdd, onEdit }: { onAdd: () => void; onEdit: (habit:
   const t = todayFn();
   const key = dkey(t);
   const scheduled = data.habits.filter((h) => isScheduled(h, t));
+  const wall = wallFor(scheduled.length);
 
   return (
     <>
       {scheduled.length ? (
-        <motion.div
-          layout
-          className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5"
-          transition={smooth}
-        >
+        <motion.div layout className={`grid ${wall.grid} gap-5`} transition={smooth}>
           {/* `popLayout` takes a leaving card out of flow immediately, so its neighbours
               start closing the gap while it is still shrinking. */}
           <AnimatePresence mode="popLayout" initial={false}>
@@ -50,6 +65,8 @@ function HabitsViewInner({ onAdd, onEdit }: { onAdd: () => void; onEdit: (habit:
               >
                 <HabitCard
                   habit={habit}
+                  size={wall.size}
+                  aspect={wall.aspect}
                   value={habitValue(data.logs, habit, key)}
                   streak={streak(data.logs, habit, t)}
                   celebrating={justDone === habit.id}

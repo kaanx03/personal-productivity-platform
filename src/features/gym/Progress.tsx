@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { TrendChart } from '../../components/ui/TrendChart';
 import { pkey, shortDate } from '../../domain/dates';
 import { num, plural } from '../../domain/format';
@@ -11,32 +12,46 @@ import {
   sessionsOf,
   setLabel,
   signedKg,
+  type Progress as LiftProgress,
+  type Session,
 } from '../../domain/gym';
-import type { Exercise, LiftMap } from '../../domain/types';
+import { MUSCLES, type Exercise, type LiftMap, type Muscle } from '../../domain/types';
+import { smooth } from '../../lib/motion';
+
+type Trained = { exercise: Exercise; sessions: Session[]; progress: LiftProgress };
 
 /**
- * What you lift, and whether it is going up — across the whole width.
+ * What you lift, and whether it is going up.
  *
- * On the left, every lift you have saved a set of, most recent first, each with its
- * heaviest weight now and the change since the first session. Pick one and the right
- * side charts it: the heaviest weight moved in each session (the number a lifter
- * remembers), the best ever, and the estimated one-rep max for comparing a set of eight
- * with a set of three. Read from saved workouts only. Changes are signed, never coloured.
+ * Pick a muscle, then one of the lifts you have trained for it, and the card charts it:
+ * the heaviest weight moved in each session (the number a lifter remembers), the best
+ * ever, and the estimated one-rep max for comparing a set of eight with a set of three.
+ * Read from saved workouts only. Changes are signed, never coloured.
+ *
+ * The card is one height whatever the history holds. It used to list every lift down its
+ * left side, so each new exercise made the card — and the page — a row taller. The six
+ * muscles are a fixed row, a muscle's lifts one strip that scrolls sideways, and the
+ * sessions a box that scrolls inside itself.
  */
 export function Progress({ lifts, exercises }: { lifts: LiftMap; exercises: Exercise[] }) {
-  const trained = exercises
+  const trained: Trained[] = exercises
     .map((e) => {
       const sessions = sessionsOf(lifts, e.id);
       return { exercise: e, sessions, progress: progressOf(sessions) };
     })
     .filter((b) => b.sessions.length > 0)
+    // Most recently trained first, so the strip opens on what was just done.
     .sort((a, b) =>
       a.sessions[a.sessions.length - 1].key < b.sessions[b.sessions.length - 1].key ? 1 : -1,
     );
-  const [picked, setPicked] = useState<string | null>(null);
-  const current = trained.find((b) => b.exercise.id === picked) ?? trained[0];
 
-  if (!current) {
+  const [muscle, setMuscle] = useState<Muscle | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const region = muscle ?? trained[0]?.exercise.muscle ?? 'chest';
+  const inRegion = trained.filter((b) => b.exercise.muscle === region);
+  const current = inRegion.find((b) => b.exercise.id === picked) ?? inRegion[0];
+
+  if (!trained.length) {
     return (
       <section className="rounded-md bg-surface shadow-card p-6 md:p-7" aria-label="Progress">
         <h2 className="font-sans text-title-md text-ink">Progress</h2>
@@ -48,9 +63,6 @@ export function Progress({ lifts, exercises }: { lifts: LiftMap; exercises: Exer
     );
   }
 
-  const { exercise, sessions, progress: p } = current;
-  const recent = [...sessions].reverse().slice(0, 6);
-
   return (
     <section className="rounded-md bg-surface shadow-card p-6 md:p-7" aria-label="Progress">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -58,59 +70,136 @@ export function Progress({ lifts, exercises }: { lifts: LiftMap; exercises: Exer
         <p className="text-meta text-ink-3">{plural(trained.length, 'lift')} trained</p>
       </div>
 
-      <div className="mt-5 grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-5 lg:gap-7 items-start">
-        <ul
-          className="max-h-[260px] lg:max-h-[640px] overflow-y-auto -mx-1 px-1 space-y-1"
-          aria-label="Lifts"
-        >
-          {trained.map((b) => {
-            const on = b.exercise.id === exercise.id;
-            const latest = b.progress.latest!;
-            return (
-              <li key={b.exercise.id}>
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setPicked(b.exercise.id)}
-                  className={`pressable w-full flex items-center gap-3 px-3 py-2.5 rounded text-left ${
-                    on ? 'bg-action text-on-action' : 'hover:bg-surface-sunken'
-                  }`}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-body-sm ${on ? '' : 'text-ink'}`}>
-                      {b.exercise.name}
-                    </span>
-                    <span
-                      className={`block font-ui text-meta ${on ? 'text-on-action/75' : 'text-ink-3'}`}
-                    >
-                      {MUSCLE_LABEL[b.exercise.muscle]}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className={`block figure text-num-sm ${on ? '' : 'text-ink'}`}>
-                      {kgLabel(latest.topKg)}
-                    </span>
-                    <span
-                      className={`block font-ui text-meta ${on ? 'text-on-action/75' : 'text-ink-3'}`}
-                    >
-                      {b.progress.change !== undefined ? signedKg(b.progress.change) : '1 session'}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+      {/* The muscles: always all six, so the row never changes shape. One with nothing
+          trained yet is there, and says so, but cannot be picked. */}
+      <div
+        role="radiogroup"
+        aria-label="Muscle"
+        className="mt-5 grid grid-cols-3 md:grid-cols-6 gap-2"
+      >
+        {MUSCLES.map((m) => {
+          const count = trained.filter((b) => b.exercise.muscle === m).length;
+          const on = m === region;
+          return (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={!count}
+              onClick={() => {
+                setMuscle(m);
+                setPicked(null);
+              }}
+              className={`pressable h-14 rounded px-3 text-left flex flex-col justify-center ${
+                on ? 'bg-action text-on-action' : 'bg-surface-sunken hover:bg-surface-sunken-hover'
+              }`}
+            >
+              <span className={`font-ui text-button ${on ? '' : 'text-ink'}`}>
+                {MUSCLE_LABEL[m]}
+              </span>
+              <span className={`font-ui text-meta ${on ? 'text-on-action/75' : 'text-ink-3'}`}>
+                {count ? plural(count, 'lift') : 'None yet'}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
+      <LiftStrip items={inRegion} current={current?.exercise.id} onPick={(id) => setPicked(id)} />
+
+      <AnimatePresence mode="wait" initial={false}>
+        {current ? (
+          <motion.div
+            key={current.exercise.id}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.1 } }}
+            transition={smooth}
+          >
+            <Detail item={current} />
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </section>
+  );
+}
+
+/**
+ * A muscle's lifts, as one row of pills that scrolls sideways — its height never depends
+ * on how many there are. A vertical mouse wheel scrolls it too: most mice have no
+ * sideways wheel, and a strip only a trackpad can move is a strip half the users cannot.
+ */
+function LiftStrip({
+  items,
+  current,
+  onPick,
+}: {
+  items: Trained[];
+  current?: string;
+  onPick: (id: string) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || el.scrollWidth <= el.clientWidth) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    // Not passive: the page must not scroll while the strip does.
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      role="radiogroup"
+      aria-label="Lift"
+      className="mt-3 -mx-1 px-1 py-1 flex gap-2 overflow-x-auto no-scrollbar"
+    >
+      {items.map((b) => {
+        const on = b.exercise.id === current;
+        return (
+          <button
+            key={b.exercise.id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onPick(b.exercise.id)}
+            className={`pressable shrink-0 h-10 px-3.5 rounded-full flex items-center gap-2 whitespace-nowrap ${
+              on
+                ? 'bg-surface-sunken text-ink shadow-[inset_0_0_0_1.5px_rgb(var(--c-ink))]'
+                : 'bg-surface-sunken/60 text-ink-2 hover:bg-surface-sunken'
+            }`}
+          >
+            <span className="text-body-sm">{b.exercise.name}</span>
+            <span className="figure text-num-sm text-ink-3">
+              {kgLabel(b.progress.latest!.topKg)}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Detail({ item }: { item: Trained }) {
+  const { exercise, sessions, progress: p } = item;
+  const recent = [...sessions].reverse();
+
+  return (
+    <div className="mt-5 pt-5 border-t border-hairline">
+      <div className="flex items-baseline justify-between gap-4 min-w-0">
+        <h3 className="font-sans text-title-lg text-ink truncate">{exercise.name}</h3>
+        <p className="shrink-0 text-meta text-ink-3">{plural(p.sessions, 'session')}</p>
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5 lg:gap-7">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h3 className="font-sans text-title-lg text-ink">{exercise.name}</h3>
-            <p className="text-meta text-ink-3">
-              {MUSCLE_LABEL[exercise.muscle]} · {plural(p.sessions, 'session')}
-            </p>
-          </div>
-
-          <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <Stat
               label="Heaviest now"
               value={kgLabel(p.latest!.topKg)}
@@ -129,60 +218,53 @@ export function Progress({ lifts, exercises }: { lifts: LiftMap; exercises: Exer
             <Stat
               label="Est. 1 rep max"
               value={p.latest!.bestE1rm ? kgLabel(p.latest!.bestE1rm) : '—'}
-              note={
-                p.e1rmChange !== undefined ? `${signedKg(p.e1rmChange)} since first` : undefined
-              }
+              note={p.e1rmChange !== undefined ? `${signedKg(p.e1rmChange)} since first` : '—'}
             />
           </div>
 
-          <div className="mt-6">
+          <div className="mt-5">
             <TrendChart
               points={sessions.map((s) => ({ t: s.date.getTime(), v: s.topKg }))}
               bounds={paddedBounds(sessions.map((s) => s.topKg))}
               format={(v) => `${num(Math.round(v * 4) / 4)} kg`}
-              height={280}
+              height={240}
               empty="No sessions yet."
             />
-            {sessions.length === 1 ? (
-              <p className="mt-2 text-meta text-ink-3">
-                One session so far — the line starts with the next.
-              </p>
-            ) : null}
-          </div>
-
-          <div className="mt-6 pt-4 border-t border-hairline">
-            <p className="font-ui text-label uppercase text-ink-3 mb-1">Recent sessions</p>
-            <ul className="grid grid-cols-1 xl:grid-cols-2 gap-x-8">
-              {recent.map((s) => (
-                <li
-                  key={s.key}
-                  className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2 border-b border-hairline"
-                >
-                  <span className="w-14 shrink-0 font-ui text-meta text-ink-3">
-                    {shortDate(s.date.getTime())}
-                  </span>
-                  <span className="min-w-0 flex-1 figure text-num-sm text-ink">
-                    {expandSets(s.entries)
-                      .map((x) => setLabel(x.kg, x.reps))
-                      .join(' · ')}
-                  </span>
-                  <span className="figure text-num-sm text-ink-3">{num(s.volume)} kg</span>
-                </li>
-              ))}
-            </ul>
           </div>
         </div>
+
+        {/* Every session, newest first, in a box of its own height. */}
+        <div className="min-w-0 flex flex-col">
+          <p className="font-ui text-label uppercase text-ink-3">Sessions</p>
+          <ul className="mt-1 h-[240px] lg:h-auto lg:flex-1 lg:min-h-0 lg:basis-0 overflow-y-auto pr-1">
+            {recent.map((s) => (
+              <li key={s.key} className="py-2.5 border-b border-hairline last:border-0">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="font-ui text-meta text-ink-2">
+                    {shortDate(s.date.getTime())}
+                  </span>
+                  <span className="figure text-num-sm text-ink-3">{num(s.volume)} kg</span>
+                </span>
+                <span className="mt-0.5 block figure text-num-sm text-ink">
+                  {expandSets(s.entries)
+                    .map((x) => setLabel(x.kg, x.reps))
+                    .join(' · ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
-    </section>
+    </div>
   );
 }
 
-function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
+function Stat({ label, value, note }: { label: string; value: string; note: string }) {
   return (
     <div className="rounded-md bg-surface-sunken px-3.5 py-3 min-w-0">
-      <p className="font-ui text-label uppercase text-ink-3">{label}</p>
+      <p className="font-ui text-label uppercase text-ink-3 truncate">{label}</p>
       <p className="figure text-num-lg text-ink mt-1 truncate">{value}</p>
-      {note ? <p className="font-ui text-meta text-ink-3 truncate">{note}</p> : null}
+      <p className="font-ui text-meta text-ink-3 truncate">{note}</p>
     </div>
   );
 }

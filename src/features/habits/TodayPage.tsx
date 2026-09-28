@@ -1,29 +1,35 @@
 import { memo } from 'react';
+import type { View } from '../../app/nav';
 import type { DayRating, Habit } from '../../domain/types';
 import { CloseDayCard } from '../mood/CloseDayCard';
 import { DayHeader } from './DayHeader';
 import { HabitsView } from './HabitsView';
+import { Overview } from './Overview';
 
 /**
  *
- * The timer went to Study, calories and weight to Gym. What is left is what you open the
- * app for in the morning. In the evening one more card joins, under the headline: the
+ * The timer went to Study, calories and weight to Gym; what leads is what you open the app
+ * for in the morning. Under the habits, `Overview` says where the rest of the day stands
+ * — each card opens its page. In the evening one more card joins, under the headline: the
  * day's rating and its journal.
  */
 function TodayPageInner({
   onAddHabit,
   onEditHabit,
   onCloseDay,
+  onNavigate,
 }: {
   onAddHabit: () => void;
   onEditHabit: (habit: Habit) => void;
   onCloseDay: (dateKey: string, rating: DayRating | null) => void;
+  onNavigate: (view: View) => void;
 }) {
   return (
     <>
       <DayHeader />
       <CloseDayCard onCloseDay={onCloseDay} />
       <HabitsView onAdd={onAddHabit} onEdit={onEditHabit} />
+      <Overview onNavigate={onNavigate} />
     </>
   );
 }

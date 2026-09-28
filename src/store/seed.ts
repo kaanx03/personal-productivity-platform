@@ -224,7 +224,8 @@ export function seed(): AppState {
     ];
   }
 
-  for (let i = 7; i < 30; i++) {
+  // Any day the week above did not reach — on a Monday that is all of them.
+  for (let i = 1; i < 30; i++) {
   }
 
   ];

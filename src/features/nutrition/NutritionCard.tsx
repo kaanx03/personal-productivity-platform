@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
 import { Button } from '../../components/ui/Button';
-import { Segmented, TextInput } from '../../components/ui/Field';
+import { Segmented } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
 import { Stepper } from '../../components/ui/Stepper';
 import { dkey, today as todayFn } from '../../domain/dates';
@@ -23,6 +23,9 @@ type Side = 'in' | 'out';
  * Two lists behind one switch: what was eaten, and what was burned. The big figure is what
  * was eaten; the line under it nets the burn against it, and "left" is the target minus
  * that net — a hard session buys back what it cost.
+ *
+ * Only the number is asked for. There was a field for what was eaten, and the owner never
+ * wanted to type it — the calories are the entry. Older entries keep their names.
  *
  * A log, not a habit — so there is no ramp and no colour here. Going over the target is
  * information, not a failure, and the bar says so by simply filling past its own end rather
@@ -48,13 +51,11 @@ export function NutritionCard() {
   const over = net > target;
   const entries = side === 'in' ? mealsOn(meals, key) : (burned[key] ?? []);
 
-  const [label, setLabel] = useState('');
   const [kcal, setKcal] = useState(400);
 
   function add(value: number) {
-    if (side === 'in') addMeal(label, value);
-    else addBurn(label, value);
-    setLabel('');
+    if (side === 'in') addMeal('', value);
+    else addBurn('', value);
   }
 
   // The list is newest last and its box never grows, so a new entry lands below the fold
@@ -139,27 +140,21 @@ export function NutritionCard() {
         />
       </div>
 
-      <form onSubmit={submit} className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2.5">
-        <TextInput
-          value={label}
-          maxLength={28}
-          onChange={(e) => setLabel(e.target.value)}
-          placeholder={side === 'in' ? 'What did you eat?' : 'What burned it? Gym, a walk'}
-          aria-label={side === 'in' ? 'What did you eat' : 'What burned it'}
+      <form
+        onSubmit={submit}
+        className="mt-3 grid grid-cols-[minmax(0,200px)_minmax(0,1fr)] gap-2.5"
+      >
+        <Stepper
+          label={side === 'in' ? 'Calories eaten' : 'Calories burned'}
+          value={kcal}
+          step={KCAL_STEP}
+          min={KCAL_STEP}
+          max={4000}
+          unit="kcal"
+          onChange={setKcal}
+          onSubmit={add}
         />
-        <div className="w-[150px] shrink-0">
-          <Stepper
-            label="Calories"
-            value={kcal}
-            step={KCAL_STEP}
-            min={KCAL_STEP}
-            max={4000}
-            unit="kcal"
-            onChange={setKcal}
-            onSubmit={add}
-          />
-        </div>
-        <Button type="submit" variant="primary" icon="add" className="col-span-2">
+        <Button type="submit" variant="primary" icon="add">
           {side === 'in' ? 'Add eaten' : 'Add burned'}
         </Button>
       </form>
@@ -179,7 +174,7 @@ export function NutritionCard() {
           {entries.length ? (
             <motion.ul layout className="space-y-px" transition={smooth}>
               <AnimatePresence mode="popLayout" initial={false}>
-                {entries.map((e) => (
+                {entries.map((e, i) => (
                   <motion.li
                     key={e.id}
                     layout
@@ -189,20 +184,16 @@ export function NutritionCard() {
                     transition={smooth}
                     className="group flex items-center gap-3 py-2 border-b border-hairline last:border-0"
                   >
-                    {/* A name is optional, and a column of "Unnamed" says less than nothing
-                      — the figure beside it is the whole entry. */}
-                    <span
-                      className={`min-w-0 flex-1 truncate text-body-sm ${
-                        e.label ? 'text-ink' : 'text-ink-4'
-                      }`}
-                    >
-                      {e.label || '—'}
+                    {/* The figure is the entry. A name only shows on an older one that has it. */}
+                    <span className="w-5 shrink-0 font-ui text-meta text-ink-4 figure">
+                      {i + 1}
                     </span>
-                    <span className="figure text-num-sm text-ink-2 shrink-0">{num(e.kcal)}</span>
+                    <span className="figure text-num-sm text-ink shrink-0">{num(e.kcal)} kcal</span>
+                    <span className="min-w-0 flex-1 truncate text-meta text-ink-3">{e.label}</span>
                     <button
                       type="button"
                       onClick={() => (side === 'in' ? removeMeal(e.id) : removeBurn(e.id))}
-                      aria-label={`Remove ${e.label || 'entry'}`}
+                      aria-label={`Remove entry ${i + 1}, ${num(e.kcal)} kcal`}
                       className="pressable grid place-items-center w-6 h-6 shrink-0 rounded text-ink-4 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-action-soft hover:text-ink"
                     >
                       <Icon name="close" className="text-[15px]" />

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Button, ConfirmButton } from '../../components/ui/Button';
 import { TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
@@ -15,6 +16,7 @@ import {
   workoutsOn,
 } from '../../domain/gym';
 import type { Exercise, LiftMap, Program, Workout } from '../../domain/types';
+import { smooth, stagger } from '../../lib/motion';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
 import { WorkoutEditor } from './WorkoutEditor';
@@ -29,6 +31,9 @@ const kgFigure = (v: number): string => v.toLocaleString('en-US', { maximumFract
  * template, or a new name — and opens it with that plan's exercises listed and no sets.
  * While it is open the card is the editor (`WorkoutEditor`); once saved it is shown as it
  * was done, read-only, with Edit to change it. Only saved workouts count toward progress.
+ *
+ * The three states cross-fade — the old one lifts away, the new one rises in — rather
+ * than cutting from one to the next.
  */
 export function WorkoutCard({
   workouts,
@@ -44,18 +49,32 @@ export function WorkoutCard({
   const draft = useAppStore((s) => s.data.workoutDraft);
   const [choosing, setChoosing] = useState(false);
 
-  if (draft) return <WorkoutEditor draft={draft} exercises={exercises} lifts={lifts} />;
-  if (choosing) {
-    return (
-      <Chooser
-        programs={programs}
-        workouts={workouts}
-        exercises={exercises}
-        onDone={() => setChoosing(false)}
-      />
-    );
-  }
-  return <Today workouts={workouts} exercises={exercises} onAdd={() => setChoosing(true)} />;
+  const state = draft ? 'editor' : choosing ? 'chooser' : 'today';
+
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={state}
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -8, transition: { duration: 0.14 } }}
+        transition={smooth}
+      >
+        {draft ? (
+          <WorkoutEditor draft={draft} exercises={exercises} lifts={lifts} />
+        ) : choosing ? (
+          <Chooser
+            programs={programs}
+            workouts={workouts}
+            exercises={exercises}
+            onDone={() => setChoosing(false)}
+          />
+        ) : (
+          <Today workouts={workouts} exercises={exercises} onAdd={() => setChoosing(true)} />
+        )}
+      </motion.div>
+    </AnimatePresence>
+  );
 }
 
 function Today({
@@ -147,17 +166,27 @@ function SavedWorkout({ workout, byId }: { workout: Workout; byId: Map<string, E
       </div>
 
       <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-        {workout.exercises.map((e) => {
+        {workout.exercises.map((e, i) => {
           const ex = byId.get(e.exerciseId);
           return (
-            <div key={e.exerciseId} className="rounded-md bg-surface-sunken/60 px-4 py-3.5 min-w-0">
+            <motion.div
+              key={e.exerciseId}
+              className="rounded-md bg-surface-sunken/60 px-4 py-3.5 min-w-0"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={stagger(i, 0.04)}
+            >
               <div className="flex items-baseline justify-between gap-3">
                 <p className="text-title-sm text-ink truncate">{ex?.name ?? 'Removed exercise'}</p>
                 <p className="shrink-0 font-ui text-meta text-ink-3">
                   {ex ? MUSCLE_LABEL[ex.muscle] : ''}
                 </p>
               </div>
-              <ol className="mt-2.5 space-y-1">
+              {/* Three sets tall, like the editor's table; a fourth scrolls inside. */}
+              <ol
+                className="mt-2.5 space-y-1 h-[68px] overflow-y-auto overscroll-contain"
+                aria-label={`${ex?.name ?? 'Exercise'} sets`}
+              >
                 {e.sets.map((s, i) => (
                   <li key={i} className="grid grid-cols-[24px_88px_1fr] items-center gap-2">
                     <span className="grid place-items-center w-5 h-5 rounded-full bg-surface font-ui text-label text-ink-3 figure">
@@ -170,7 +199,7 @@ function SavedWorkout({ workout, byId }: { workout: Workout; byId: Map<string, E
                   </li>
                 ))}
               </ol>
-            </div>
+            </motion.div>
           );
         })}
       </div>
@@ -240,10 +269,16 @@ function Chooser({
         <div className="mt-6">
           <p className="font-ui text-label uppercase text-ink-3">Saved</p>
           <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            {programs.map((p) => {
+            {programs.map((p, i) => {
               const done = lastDone(programs, workouts, p.id);
               return (
-                <div key={p.id} className="relative">
+                <motion.div
+                  key={p.id}
+                  className="relative"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={stagger(i, 0.04)}
+                >
                   <button
                     type="button"
                     onClick={() => start(p.name, p.exerciseIds, p.id)}
@@ -277,7 +312,7 @@ function Chooser({
                       }}
                     />
                   </div>
-                </div>
+                </motion.div>
               );
             })}
           </div>
@@ -290,18 +325,21 @@ function Chooser({
             {programs.length ? 'Templates' : 'Start from a template'}
           </p>
           <div className="mt-2 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-            {templates.map((t) => (
-              <button
+            {templates.map((t, i) => (
+              <motion.button
                 key={t.name}
                 type="button"
                 onClick={() => start(t.name, t.exerciseIds)}
                 className="pressable text-left rounded-md border border-hairline-strong hover:bg-surface-hover p-3.5"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={stagger(programs.length + i, 0.04)}
               >
                 <span className="block text-title-sm text-ink">{t.name}</span>
                 <span className="block mt-1 text-meta text-ink-3">
                   {plural(t.exerciseIds.length, 'exercise')}
                 </span>
-              </button>
+              </motion.button>
             ))}
           </div>
         </div>
