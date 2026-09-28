@@ -10,6 +10,7 @@
 | _New / edit habit_ (panel) | Slides in from the top right.                                                      |
 | _Journal_ (panel)          | Rating + ~200 words. Yesterday's, if left open, cannot be dismissed.               |
 | _Add exercise_ (panel)     | Search + muscle filter; tick to add to the day; create your own inline.            |
+| _Welcome_ (panel)          | First open only: what to call you. Skippable, never asked again.                   |
 
 **The wall's shape follows the count** (`wallFor` in `HabitsView`): one habit is a single
 large card centred at up to 880px (16:9), two split the width (3:2), three stand side by
@@ -17,6 +18,30 @@ side (1:1), and from four on it is the old grid (5:4). `HabitCard` takes a `size
 (`lg`/`md`/`sm`) that steps the padding and type up with the card. The stepper and the
 Mark done / Undo button span the card at every size — `lg` once stopped them at 360px,
 and the owner wanted them as long as on the other cards.
+
+**Linked habits** (`domain/links.ts`) fill themselves from a page, so the same work is never
+entered twice. The link is **inferred from the photo and the unit — the form does not ask**
+(the owner wanted the habit form left as it is):
+
+| Photo               | Type / unit                                    | Reads                                            |
+| ------------------- | ---------------------------------------------- | ------------------------------------------------ |
+| Studying, Deep work | check, or `time` / typed minutes / typed hours | the day's focus minutes (a check: any focus)     |
+| Strength            | check, or `sets` / `workouts`                  | saved workouts that day, plus today's open draft |
+|                     |                                                | once it has a set ("entered" is what counts)     |
+| Journalling         | check, or `words`                              | the day's close (`days[key]`), or its word count |
+
+`effectiveLogs` folds the page values into the logs as a **view** — the stored logs are
+untouched — taking the **larger** of manual and page per day, never the sum: before a habit
+was linked, its manual entries and the timer often recorded the same hour. Everything that
+shows a habit's value, done state or streak reads `useHabitLogs()`, not `data.logs`. On the
+card: a small tag names the page; a Study-linked stepper **sets the day's focus time**
+(`setFocusOn`), so the card and the Study page move together; a goal the page reached shows
+"Open Study/Gym/Journal" instead of Undo (Undo cannot un-log a workout); a journal habit's
+button is "Write journal". `useLinkedCompletion` (in `App`) raises the stamp — and, off
+Today, a toast — when a page finishes one. The form says a habit will link on the preview
+photo, not as a new line, so picking a picture never moves the fields. The Study page shows
+its linked goals under the headline (ramp bar: progress toward a target); the Gym hero
+counts "of N planned days" from the gym habits' days.
 
 **Still removed — do not reintroduce:** quitting (quits, cravings, relapses, seals,
 currency), the Progress/calendar screen, the sidebar, and the separate Habits management
@@ -60,8 +85,10 @@ src/
 ├─ app/                 # App.tsx (view + sheet state, theme), Header (tabs), nav.ts
 ├─ components/ui/       # Button, Field (+TextArea), Select, Stepper, Panel, TrendChart, AnimatedNumber, AutoHeight, Toast, Icon
 ├─ features/
-│  ├─ habits/           # TodayPage, DayHeader, HabitsView (the wall), HabitCard, HabitPanel, Overview
-│  ├─ focus/            # StudyPage = FocusTimer + FocusWeek + Topics; useFocusTimer
+│  ├─ habits/           # TodayPage, DayHeader, HabitsView (the wall), HabitCard, HabitPanel, Overview,
+│  │                    #   useHabitLogs (effective logs), useLinkedCompletion
+│  ├─ focus/            # StudyPage = FocusTimer + FocusWeek + Topics + StudyGoals; timerStore (the
+│  │                    #   session, above the pages), useFocusTimer + useTimerEngine, FocusChip
 │  ├─ gym/              # GymPage, Workout (today + chooser), WorkoutEditor (the draft), ExercisePicker, Progress
 │  ├─ nutrition/        # NutritionCard (eaten/burned) + WeightCard — shown on Gym
 │  ├─ mood/             # MoodPage, CloseDayCard, JournalPanel, RatingPicker
@@ -78,13 +105,14 @@ src/
 │  ├─ gym.ts            # library, workouts → lifts, the draft and commitDraft, plans, e1RM, sessions
 │  ├─ study.ts          # subjects from topics, status cycle
 │  ├─ days.ts           # ratings, word count, pendingDay, rating series and stats
+│  ├─ links.ts          # linked habits: linkOf, linkedValue, effectiveLogs, plannedWeekdays
 │  ├─ chart.ts          # smooth path + gridline scale, for the hand-drawn area chart
 │  ├─ contrast.ts       # WCAG luminance and contrast — the palette is tested against it
 │  ├─ format.ts         # num, pct, plural, decimalsForStep
 │  └─ *.test.ts
 ├─ db/                  # (phase 3) migrations, client, repositories
 ├─ store/               # Zustand store (persisted) + seed data
-├─ lib/                 # motion.ts (springs), timerPref, dailyPref, toast
+├─ lib/                 # motion.ts (springs), timerPref, dailyPref, profilePref, themePref, toast
 └─ styles/              # index.css (system), fonts.css (GT Standard faces), tokens.test.ts
 ```
 
@@ -220,6 +248,13 @@ one does; the range pushes Latin Extended and currency symbols to Open Sans.
   achromatic. It switches from `AnimatePresence`'s `onExitComplete`, once the old page has
   faded — switching on the click repainted the leaving page in the other theme, a flash of
   Today in black. The canvas and the header ease between the two.
+- **Dark mode** (`lib/themePref.ts`: Light · Dark · System, default System) is the same night
+  theme on every page; the Gym page is night in both modes. It is set in Settings and by the
+  sun/moon button in the header (which, from System, flips to the opposite of what shows).
+  `main.tsx` applies it before the first render so a dark window never opens white. Changing
+  the mode is the one theme switch made with a page on screen, so it runs inside
+  `document.startViewTransition` (a cross-fade) where the webview has it. The sheet scrim has
+  its own token, `scrim` — `bg-ink/35` turned into a white wash at night.
 
 ### Motion
 
@@ -356,6 +391,12 @@ burn as a small line under it. The bars are still ink, not the ramp. Calories ar
 **a number only** — the "what did you eat" field was removed at the owner's
 request; entries are added with `label: ''`, and older ones keep their names.
 
+**Name and greeting.** The name (`profilePref`, used as typed, max 40) turns Today's eyebrow
+into "Good morning, Kaan · Monday, 28 September" (`greeting` in `domain/dates.ts`: morning
+5–12, afternoon 12–17, evening otherwise — "good night" is a goodbye). The first open shows
+the Welcome sheet once — after yesterday's required journal, never over another sheet —
+and Skip counts as answered.
+
 **The day's close.** From 20:00 (`DAY_CLOSE_HOUR`) Today shows a rating card; picking a
 rating opens the journal with it chosen. The entry cannot be saved under 150 words
 (`JOURNAL_MIN_WORDS`; the aim shown is 200). If yesterday was left open, a sheet asks for
@@ -419,6 +460,13 @@ display is derived from `Date.now()`, so a sleeping or throttled machine cannot 
 Finishing and skipping both credit the **whole** session — Skip means "I am done with this
 one", not "throw this one away". Resetting or switching phase by hand banks only the
 minutes that actually elapsed, because those are abandonments rather than finishes.
+
+**The session lives above the pages** (`features/focus/timerStore.ts`), persisted to
+`localStorage` (`aura.timer.session`, checked by `readSession`). It used to be the Study
+page's component state: going to Today to tick a habit ended a running session and its
+minutes were never credited. `useTimerEngine` in `App` ends phases on any page (and one
+that ran out while the app was closed is credited on open); `FocusChip` shows the countdown
+in the header everywhere but Study, one press back to it.
 
 Day-of-week indexing stays JS `getDay()`: `0 = Sunday … 6 = Saturday`; the week is
 displayed Monday-first (`WEEK = [1,2,3,4,5,6,0]`), and `focus.ts` derives its Monday from
