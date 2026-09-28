@@ -40,3 +40,14 @@ export function timeOfDay(d: Date): TimeOfDay {
   if (h >= 15 && h < 19) return 'afternoon';
   return 'night';
 }
+
+/**
+ * The greeting on Today, by the hour. Only three — "good night" is a goodbye, and the app
+ * is opened after dark far more often than it is closed.
+ */
+export function greeting(d: Date): string {
+  const h = d.getHours();
+  if (h >= 5 && h < 12) return 'Good morning';
+  if (h >= 12 && h < 17) return 'Good afternoon';
+  return 'Good evening';
+}

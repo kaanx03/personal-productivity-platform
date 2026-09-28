@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, DAY, dkey, longDate, pkey, shortDate, timeOfDay, today, WEEK } from './dates';
+import {
+  addDays,
+  DAY,
+  dkey,
+  greeting,
+  longDate,
+  pkey,
+  shortDate,
+  timeOfDay,
+  today,
+  WEEK,
+} from './dates';
 
 describe('dates', () => {
   it('formats a local calendar key', () => {
@@ -57,5 +68,20 @@ describe('timeOfDay', () => {
     expect(at(19)).toBe('night');
     expect(at(23)).toBe('night');
     expect(at(4)).toBe('night');
+  });
+});
+
+describe('greeting', () => {
+  const at = (h: number) => greeting(new Date(2026, 8, 28, h));
+  it('says morning from five until noon', () => {
+    expect(at(5)).toBe('Good morning');
+    expect(at(11)).toBe('Good morning');
+  });
+  it('says afternoon until five, and evening through the night', () => {
+    expect(at(12)).toBe('Good afternoon');
+    expect(at(16)).toBe('Good afternoon');
+    expect(at(17)).toBe('Good evening');
+    expect(at(23)).toBe('Good evening');
+    expect(at(3)).toBe('Good evening');
   });
 });

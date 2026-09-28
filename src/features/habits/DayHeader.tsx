@@ -1,10 +1,12 @@
 import { memo } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { dkey, longDate, today as todayFn } from '../../domain/dates';
+import { dkey, greeting, longDate, today as todayFn } from '../../domain/dates';
 import { isDone, isScheduled } from '../../domain/habits';
 import { scaleColor } from '../../domain/scale';
 import { smooth, snappy } from '../../lib/motion';
+import { useProfile } from '../../lib/profilePref';
 import { useAppStore } from '../../store/useAppStore';
+import { useHabitLogs } from './useHabitLogs';
 
 /**
  * The date, and how the habits are going.
@@ -15,11 +17,16 @@ import { useAppStore } from '../../store/useAppStore';
  */
 function DayHeaderInner() {
   const data = useAppStore((s) => s.data);
+  // Linked habits count from their pages, so "3 of 4 done" agrees with the wall.
+  const logs = useHabitLogs();
+  const name = useProfile((s) => s.profile.name);
+  // Ticks so the greeting turns from morning to afternoon with the app left open.
+  const now = useMinute();
 
   const t = todayFn();
   const key = dkey(t);
   const scheduled = data.habits.filter((h) => isScheduled(h, t));
-  const done = scheduled.filter((h) => isDone(data.logs, h, key)).length;
+  const done = scheduled.filter((h) => isDone(logs, h, key)).length;
   const ratio = scheduled.length ? done / scheduled.length : 0;
   const allDone = scheduled.length > 0 && done === scheduled.length;
 
@@ -33,7 +40,9 @@ function DayHeaderInner() {
   return (
     <header className="flex flex-wrap items-end justify-between gap-5">
       <div className="min-w-0">
-        <p className="font-ui text-label uppercase text-ink-3">{longDate(t)}</p>
+        <p className="font-ui text-label uppercase text-ink-3">
+          {name ? `${greeting(new Date(now))}, ${name} · ${longDate(t)}` : longDate(t)}
+        </p>
         {/* The heading swaps as you finish habits, so it crossfades in place rather
             than snapping to a different sentence. */}
         <div className="mt-2 h-9 relative">
