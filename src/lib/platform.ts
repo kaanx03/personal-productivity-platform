@@ -1,7 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import { emit, emitTo, listen, type UnlistenFn } from '@tauri-apps/api/event';
-import { getCurrentWindow } from '@tauri-apps/api/window';
-import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import {
   isPermissionGranted,
   requestPermission,
@@ -47,33 +45,56 @@ export async function quitApp(): Promise<void> {
   if (isTauri()) await invoke('quit');
 }
 
-// ── Events between the main window and the widgets ─────────────────────
+/** The app's folders: the record, its daily backups, and the copies exported to Documents. */
+export type CopyFolder = 'backups' | 'exports';
 
-/** Tells every window the record changed, so the widgets read it again. */
-export async function broadcastChanged(): Promise<void> {
-  if (isTauri()) await emit('aura:changed');
+/** A copy of the record there is to go back to. */
+export type CopyInfo = { folder: CopyFolder; name: string; modified: number; bytes: number };
+
+/** Opens a folder of the app's in the file manager. */
+export async function openFolder(folder: CopyFolder | 'data'): Promise<boolean> {
+  if (!isTauri()) return false;
+  try {
+    await invoke('open_folder', { folder });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-export async function onChanged(run: () => void): Promise<UnlistenFn> {
-  if (!isTauri()) return () => {};
-  return listen('aura:changed', run);
+/** Copies the record to `Documents\Aura\aura-<day>.db`; the caller checkpoints first. */
+export async function exportDatabase(day: string): Promise<string | null> {
+  if (!isTauri()) return null;
+  try {
+    return await invoke<string>('export_copy', { day });
+  } catch {
+    return null;
+  }
 }
 
-/** A widget's request, carried out by the main window — the one that writes. */
-export type WidgetAction =
-  | { type: 'toggleComplete'; habitId: string }
-  | { type: 'addValue'; habitId: string; delta: number };
-
-export async function sendAction(action: WidgetAction): Promise<void> {
-  if (isTauri()) await emitTo('main', 'aura:action', action);
+/** The daily backups and exported copies, newest first. Empty in a browser. */
+export async function listCopies(): Promise<CopyInfo[]> {
+  if (!isTauri()) return [];
+  try {
+    return await invoke<CopyInfo[]>('list_copies');
+  } catch {
+    return [];
+  }
 }
 
-export async function onAction(run: (action: WidgetAction) => void): Promise<UnlistenFn> {
-  if (!isTauri()) return () => {};
-  return listen<WidgetAction>('aura:action', (e) => run(e.payload));
+/** Puts a copy in place of the record — the database must be closed first. */
+export async function restoreDatabase(copy: Pick<CopyInfo, 'folder' | 'name'>): Promise<void> {
+  await invoke('restore_copy', { folder: copy.folder, name: copy.name });
 }
 
-/** The tray menu: `quit`, or `widget:<name>` to open or close a widget. */
+/** Starts the app again, so a restored record is the one it opens. */
+export async function restartApp(): Promise<void> {
+  if (isTauri()) await invoke('restart_app');
+}
+
+// ── The tray ──────────────────────────────────────────────────────────
+
+/** The tray menu's Quit, sent to the page so it can write what is pending first. */
 export async function onTray(run: (id: string) => void): Promise<UnlistenFn> {
   if (!isTauri()) return () => {};
   return listen<string>('aura:tray', (e) => run(e.payload));
@@ -102,94 +123,4 @@ export async function notify(title: string, body: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-// ── Windows ─────────────────────────────────────────────────────────────
-
-/** The window's own backdrop, shown for a frame before the page paints — follows the theme. */
-export async function setWindowBackground(color: [number, number, number]): Promise<void> {
-  if (!isTauri()) return;
-  try {
-    await getCurrentWindow().setBackgroundColor([...color, 255]);
-  } catch {
-    // Older webviews cannot; the page paints over it a frame later anyway.
-  }
-}
-
-
-export const WIDGET_SIZE: Record<WidgetName, { width: number; height: number }> = {
-  habits: { width: 300, height: 340 },
-  focus: { width: 240, height: 196 },
-};
-
-const POS_KEY = (name: WidgetName) => `aura.widget.pos.${name}`;
-
-function savedPosition(name: WidgetName): { x: number; y: number } | null {
-  try {
-    const raw = localStorage.getItem(POS_KEY(name));
-    const p = raw ? (JSON.parse(raw) as { x?: unknown; y?: unknown }) : null;
-    return p && typeof p.x === 'number' && typeof p.y === 'number' ? { x: p.x, y: p.y } : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Opens a widget on the desktop: frameless, transparent, kept below other windows and out
- * of the taskbar, where it was last left. In a browser it opens the widget's page in a
- * small window instead, for development.
- */
-export async function openWidget(name: WidgetName): Promise<void> {
-  const size = WIDGET_SIZE[name];
-  const url = `index.html?widget=${name}`;
-  if (!isTauri()) {
-    window.open(`/?widget=${name}`, `aura-${name}`, `width=${size.width},height=${size.height}`);
-    return;
-  }
-  const label = `widget-${name}`;
-  const existing = await WebviewWindow.getByLabel(label);
-  if (existing) {
-    await existing.show();
-    return;
-  }
-  const pos = savedPosition(name);
-  new WebviewWindow(label, {
-    url,
-    title: `Aura — ${name}`,
-    ...size,
-    ...(pos ?? {}),
-    decorations: false,
-    transparent: true,
-    resizable: false,
-    skipTaskbar: true,
-    alwaysOnBottom: true,
-    shadow: false,
-    focus: false,
-  });
-}
-
-export async function closeWidget(name: WidgetName): Promise<void> {
-  if (!isTauri()) return;
-  const w = await WebviewWindow.getByLabel(`widget-${name}`);
-  await w?.close();
-}
-
-/** Inside a widget window: remembers where it is dragged to, for the next time it opens. */
-export async function rememberWidgetPosition(name: WidgetName): Promise<UnlistenFn> {
-  if (!isTauri()) return () => {};
-  const win = getCurrentWindow();
-  const factor = await win.scaleFactor();
-  return win.onMoved(({ payload }) => {
-    const p = payload.toLogical(factor);
-    try {
-      localStorage.setItem(POS_KEY(name), JSON.stringify({ x: p.x, y: p.y }));
-    } catch {
-      // Not remembered this time; it still stays where it was put.
-    }
-  });
-}
-
-/** Inside a widget window: begins dragging it with the pointer. */
-export async function dragWindow(): Promise<void> {
-  if (isTauri()) await getCurrentWindow().startDragging();
 }

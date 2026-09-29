@@ -3,9 +3,10 @@ import { motion } from 'motion/react';
 import { Button } from '../../components/ui/Button';
 import { TextArea } from '../../components/ui/Field';
 import { Panel } from '../../components/ui/Panel';
-import { dkey, longDate, pkey, today as todayFn, addDays } from '../../domain/dates';
+import { dkey, pkey, today as todayFn, addDays } from '../../domain/dates';
 import { JOURNAL_MIN_WORDS, JOURNAL_TARGET_WORDS, canClose, wordCount } from '../../domain/days';
 import type { DayRating } from '../../domain/types';
+import { useI18n } from '../../i18n';
 import { smooth } from '../../lib/motion';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
@@ -50,15 +51,19 @@ export function JournalPanel({
   const [rating, setRating] = useState<DayRating | null>(initialRating ?? existing?.rating ?? null);
   const [text, setText] = useState(() => readDraft(dateKey) ?? existing?.text ?? '');
   const textRef = useRef<HTMLTextAreaElement>(null);
+  const tx = useI18n();
 
+  // Only what differs from the saved entry is a draft. Opening an old entry used to copy it
+  // here untouched and leave it behind — a second plain-text copy of the journal.
+  const savedText = existing?.text ?? '';
   useEffect(() => {
     try {
-      if (text.trim()) localStorage.setItem(draftKey(dateKey), text);
+      if (text.trim() && text !== savedText) localStorage.setItem(draftKey(dateKey), text);
       else localStorage.removeItem(draftKey(dateKey));
     } catch {
       // Storage unavailable: the draft only lasts as long as the sheet.
     }
-  }, [dateKey, text]);
+  }, [dateKey, text, savedText]);
 
   // A rating chosen on Today brings you straight to the writing.
   useEffect(() => {
@@ -80,13 +85,15 @@ export function JournalPanel({
     } catch {
       // Nothing to clean up.
     }
-    toast.done(isToday ? 'Day closed.' : 'Entry saved.');
+    toast.done(isToday ? tx.t('journal.dayClosed') : tx.t('journal.saved'));
     onClose();
   }
 
   return (
     <Panel
-      title={required ? 'Yesterday is still open' : existing ? 'Edit entry' : 'Close the day'}
+      title={
+        required ? tx.t('journal.required') : existing ? tx.t('journal.edit') : tx.t('close.title')
+      }
       onClose={onClose}
       dismissible={!required}
       wide
@@ -94,18 +101,18 @@ export function JournalPanel({
         <>
           <p className="mr-auto self-center text-meta text-ink-3">
             {ready
-              ? 'Ready to close.'
+              ? tx.t('journal.ready')
               : !rating
-                ? 'Pick a rating.'
-                : `${left} more ${left === 1 ? 'word' : 'words'} to close.`}
+                ? tx.t('journal.pick')
+                : tx.tn('journal.left', left)}
           </p>
           {required ? null : (
             <Button variant="ghost" onClick={onClose}>
-              Cancel
+              {tx.t('common.cancel')}
             </Button>
           )}
           <Button variant="primary" icon="check" disabled={!ready} onClick={save}>
-            {isToday ? 'Close the day' : 'Save entry'}
+            {isToday ? tx.t('close.title') : tx.t('journal.save')}
           </Button>
         </>
       }
@@ -113,28 +120,30 @@ export function JournalPanel({
       <div className="space-y-6">
         <div>
           <p className="font-ui text-label uppercase text-ink-3">
-            {isToday ? 'Today' : isYesterday ? 'Yesterday' : 'Entry'} · {longDate(date)}
+            {isToday
+              ? tx.t('common.today')
+              : isYesterday
+                ? tx.t('common.yesterday')
+                : tx.t('journal.entry')}{' '}
+            · {tx.longDate(date)}
           </p>
           {required ? (
-            <p className="text-body-sm text-ink-3 mt-2">
-              Every day ends with a rating and a few lines. Write yesterday&apos;s before carrying
-              on.
-            </p>
+            <p className="text-body-sm text-ink-3 mt-2">{tx.t('journal.requiredBody')}</p>
           ) : null}
         </div>
 
         <div>
-          <p className="font-ui text-label uppercase text-ink-3 mb-2">How was it</p>
+          <p className="font-ui text-label uppercase text-ink-3 mb-2">{tx.t('journal.how')}</p>
           <RatingPicker value={rating} onChange={setRating} size="lg" />
         </div>
 
         <div>
           <div className="flex items-baseline justify-between gap-3 mb-2">
             <label htmlFor="journal-text" className="font-ui text-label uppercase text-ink-3">
-              Journal
+              {tx.t('mood.journal')}
             </label>
             <span className="figure text-meta text-ink-3">
-              {words} / {JOURNAL_TARGET_WORDS} words
+              {tx.t('journal.words', { n: words, target: JOURNAL_TARGET_WORDS })}
             </span>
           </div>
           <TextArea
@@ -143,7 +152,7 @@ export function JournalPanel({
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={14}
-            placeholder="What happened, what went well, what you would do differently."
+            placeholder={tx.t('journal.placeholder')}
           />
           {/* Ink, not the ramp: this is effort toward a length, and the ramp's colours are
               already on this sheet meaning something else. */}

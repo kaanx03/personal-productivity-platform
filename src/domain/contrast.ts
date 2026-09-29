@@ -33,6 +33,5 @@ export function over(fg: RGB, alpha: number, bg: RGB): RGB {
   return fg.map((c, i) => c * alpha + bg[i] * (1 - alpha)) as RGB;
 }
 
-/** WCAG AA: 4.5:1 for body text, 3:1 for large text (24px, or 18.66px bold). */
+/** WCAG AA for body text. */
 export const AA_TEXT = 4.5;
-export const AA_LARGE = 3;

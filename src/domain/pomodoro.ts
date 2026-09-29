@@ -8,7 +8,7 @@
 
 export type PomodoroPhase = 'focus' | 'short' | 'long';
 
-export const PHASES: readonly PomodoroPhase[] = ['focus', 'short', 'long'];
+const PHASES: readonly PomodoroPhase[] = ['focus', 'short', 'long'];
 
 export const PHASE_LABEL: Record<PomodoroPhase, string> = {
   focus: 'Focus',
@@ -60,7 +60,7 @@ export function clampSettings(s: TimerSettings): TimerSettings {
   };
 }
 
-export const phaseMinutes = (s: TimerSettings, p: PomodoroPhase): number =>
+const phaseMinutes = (s: TimerSettings, p: PomodoroPhase): number =>
   p === 'focus' ? s.focus : p === 'short' ? s.short : s.long;
 
 export const phaseMs = (s: TimerSettings, p: PomodoroPhase): number => phaseMinutes(s, p) * 60_000;

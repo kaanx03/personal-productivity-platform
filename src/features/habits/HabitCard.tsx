@@ -3,12 +3,12 @@ import { categoryImage } from '../../assets/backgrounds';
 import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
 import { Icon } from '../../components/ui/Icon';
 import { Stepper } from '../../components/ui/Stepper';
-import { shortDate } from '../../domain/dates';
-import { formatDuration, isTimeUnit } from '../../domain/duration';
-import { num, pct } from '../../domain/format';
+import { isTimeUnit } from '../../domain/duration';
+import { pct } from '../../domain/format';
 import { scaleColor } from '../../domain/scale';
-import { LINK_LABEL, type HabitLink } from '../../domain/links';
+import type { HabitLink } from '../../domain/links';
 import type { Habit } from '../../domain/types';
+import { useI18n } from '../../i18n';
 import { bouncy, smooth, snappy } from '../../lib/motion';
 
 /**
@@ -96,6 +96,7 @@ export function HabitCard({
   onToggle,
   onEdit,
 }: HabitCardProps) {
+  const { t, num, duration } = useI18n();
   const photo = categoryImage(habit.category);
   const ratio = habit.target > 0 ? value / habit.target : 0;
   const done = value >= habit.target;
@@ -104,7 +105,7 @@ export function HabitCard({
   // Time habits are stored in minutes but never read that way: `1h 30m of 6h`, not
   // `90 of 360 time`. The unit word is dropped because the figure already carries it.
   const timeUnit = isTimeUnit(habit.unit);
-  const figure = timeUnit ? formatDuration : num;
+  const figure = timeUnit ? duration : num;
   const byPage = done && linkDone && link !== null && onOpenLink !== undefined;
   // A journal habit is done by writing the journal, so its button opens it.
   const journal = link === 'journal' && habit.type === 'check';
@@ -149,7 +150,7 @@ export function HabitCard({
       <motion.button
         type="button"
         onClick={onEdit}
-        aria-label={`Edit ${habit.name}`}
+        aria-label={t('card.edit', { name: habit.name })}
         className="on-dark absolute top-3 right-3 z-20 grid place-items-center w-8 h-8 rounded-full bg-white/12 hover:bg-white/30 text-white/90 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-[background-color,opacity] duration-150 ease-out"
         whileTap={{ scale: 0.92 }}
         transition={snappy}
@@ -172,11 +173,11 @@ export function HabitCard({
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.8 }}
                   transition={snappy}
-                  title={weekly ? `${streak} weeks in a row` : `${streak} days in a row`}
+                  title={t(weekly ? 'card.streakWeeks' : 'card.streakDays', { n: streak })}
                 >
                   <Icon name="local_fire_department" className="text-[13px] fill-icon" />
                   {streak}
-                  {weekly ? 'w' : ''}
+                  {weekly ? t('card.weekMark') : ''}
                 </motion.span>
               ) : null}
             </AnimatePresence>
@@ -194,7 +195,7 @@ export function HabitCard({
                 exit={{ opacity: 0, y: -8 }}
                 transition={snappy}
               >
-                {done ? 'Done today' : 'Not yet'}
+                {done ? t('card.doneToday') : t('card.notYet')}
               </motion.span>
             </AnimatePresence>
           ) : (
@@ -205,7 +206,7 @@ export function HabitCard({
                 <AnimatedNumber value={value} step={habit.step} format={figure} />
               </span>
               <span className="font-ui text-meta text-white/65">
-                of {figure(habit.target)}
+                {t('card.of', { target: figure(habit.target) })}
                 {timeUnit ? '' : ` ${habit.unit}`}
               </span>
               <AnimatePresence initial={false}>
@@ -239,7 +240,7 @@ export function HabitCard({
               aria-valuenow={percent}
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-label={`${habit.name} progress`}
+              aria-label={t('card.progress', { name: habit.name })}
             />
           </div>
         ) : null}
@@ -276,12 +277,12 @@ export function HabitCard({
                   className="text-[17px]"
                 />
                 {byPage && link
-                  ? `Open ${LINK_LABEL[link]}`
+                  ? t('card.open', { page: t(`link.${link}`) })
                   : done
-                    ? 'Undo'
+                    ? t('card.undo')
                     : journal
-                      ? 'Write journal'
-                      : 'Mark done'}
+                      ? t('card.writeJournal')
+                      : t('card.markDone')}
               </motion.button>
             ) : (
               <motion.div
@@ -297,8 +298,8 @@ export function HabitCard({
                   value={value}
                   step={habit.step}
                   unit={timeUnit ? undefined : habit.unit}
-                  format={timeUnit ? formatDuration : undefined}
-                  editUnit={timeUnit ? 'min' : undefined}
+                  format={timeUnit ? duration : undefined}
+                  editUnit={timeUnit ? t('common.min') : undefined}
                   max={habit.target}
                   onChange={onSetValue}
                 />
@@ -317,6 +318,7 @@ export function HabitCard({
  * straight.
  */
 function Stamp() {
+  const { t, shortDate } = useI18n();
   return (
     <motion.div
       className="absolute z-10 pointer-events-none"
@@ -338,7 +340,7 @@ function Stamp() {
       >
         <span className="font-ui text-[9px] tracking-[0.22em] uppercase text-white/80">Aura</span>
         <span className="font-display text-[22px] leading-none tracking-[0.06em] uppercase text-white">
-          Done
+          {t('stamp.done')}
         </span>
         <span className="font-ui text-[9px] tracking-[0.16em] uppercase text-white/80">
           {shortDate(Date.now())}

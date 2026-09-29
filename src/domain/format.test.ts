@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decimalsForStep, num, pct, plural } from './format';
+import { decimalsForStep, money, moneySign, num, pct } from './format';
 
 describe('num', () => {
   it('groups thousands', () => {
@@ -27,14 +27,6 @@ describe('pct', () => {
   });
 });
 
-describe('plural', () => {
-  it('pluralizes only above one', () => {
-    expect(plural(0, 'day')).toBe('0 days');
-    expect(plural(1, 'day')).toBe('1 day');
-    expect(plural(2, 'day')).toBe('2 days');
-  });
-});
-
 describe('decimalsForStep', () => {
   it('shows whole numbers for whole steps', () => {
     expect(decimalsForStep(1)).toBe(0);
@@ -55,5 +47,15 @@ describe('decimalsForStep', () => {
     expect(decimalsForStep(0)).toBe(0);
     expect(decimalsForStep(-1)).toBe(0);
     expect(decimalsForStep(Number.NaN)).toBe(0);
+  });
+});
+
+describe('money', () => {
+  it('marks each currency its own way, in whole units', () => {
+    expect(money(3000.75, 'TRY')).toBe('₺3,000');
+    expect(money(3000, 'PLN')).toBe('3,000 zł');
+    expect(money(3000, 'USD')).toBe('$3,000');
+    expect(money(12, 'EUR')).toBe('€12');
+    expect(moneySign('PLN')).toBe('zł');
   });
 });

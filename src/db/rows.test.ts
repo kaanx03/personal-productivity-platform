@@ -44,6 +44,49 @@ describe('stateToRows / rowsToState', () => {
     expect(back.habits).toEqual(s.habits);
   });
 
+    const s = normalizeState({
+      ...emptyState(),
+      profile: {
+        firstName: 'Ayşe',
+        lastName: 'Yılmaz',
+        sex: 'female',
+        birthYear: 1998,
+        heightCm: 168,
+        activity: 'light',
+        goal: 'lose',
+        targetKg: 61.5,
+        setupDone: true,
+      },
+      goals: { eat: 1750, burn: 400 },
+      cycle: {
+        '2026-09-01': { flow: 3, symptoms: ['cramps', 'fatigue'] },
+        '2026-09-02': { flow: 2, symptoms: [] },
+      },
+      quits: [
+        { id: 'q1', name: 'Smoking', since: '2026-08-10', dailyCost: 12.5, created: '2026-06-01' },
+        { id: 'q2', name: 'Sugar', since: '2026-09-20', dailyCost: null, created: '2026-09-20' },
+      ],
+      quitResets: [{ id: 'r1', quitId: 'q1', started: '2026-06-01', ended: '2026-08-10' }],
+    });
+    const back = rowsToState(stateToRows(s));
+    expect(back.profile).toEqual(s.profile);
+    expect(back.sections).toEqual(s.sections);
+    expect(back.goals).toEqual(s.goals);
+    expect(back.cycle).toEqual(s.cycle);
+    expect(back.quits).toEqual(s.quits);
+    expect(back.quitResets).toEqual(s.quitResets);
+  });
+
+  it('reads a database from before the person was added with the defaults', () => {
+    const old = stateToRows(normalizeState(emptyState()));
+    old.meta = old.meta.filter(
+    );
+    const back = rowsToState({ ...old, cycle_log: [], quits: [], quit_resets: [] });
+    expect(back.profile.setupDone).toBe(false);
+    expect(back.sections.cycle).toBe(false);
+    expect(back.goals).toEqual({ eat: 2200, burn: 500 });
+  });
+
   it('reads an empty database as a clean state', () => {
     const back = rowsToState({});
     expect(back.habits).toEqual([]);
@@ -87,6 +130,25 @@ describe('diffRows', () => {
     const ops = diffRows(base, { ...base, activeTopic: null });
     expect(ops).toEqual([
       { table: 'meta', kind: 'upsert', row: { key: 'activeTopic', value: 'null' } },
+    ]);
+  });
+
+  it('writes a changed section as the sections row, and a cycle day as its own row', () => {
+    const next = {
+      ...base,
+      cycle: { ...base.cycle, '2026-09-29': { flow: 2 as const, symptoms: ['cramps'] } },
+    };
+    expect(diffRows(base, next)).toEqual([
+      {
+        table: 'cycle_log',
+        kind: 'upsert',
+        row: { date: '2026-09-29', flow: 2, symptoms: '["cramps"]' },
+      },
+      {
+        table: 'meta',
+        kind: 'upsert',
+        row: { key: 'sections', value: JSON.stringify(next.sections) },
+      },
     ]);
   });
 

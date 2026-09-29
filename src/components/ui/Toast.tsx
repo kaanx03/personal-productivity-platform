@@ -29,9 +29,10 @@ const ToastRow = forwardRef<HTMLDivElement, { item: ToastItem }>(function ToastR
   const dismiss = useToast((s) => s.dismiss);
 
   useEffect(() => {
+    if (item.sticky) return;
     const id = setTimeout(() => dismiss(item.id), TOAST_DURATION);
     return () => clearTimeout(id);
-  }, [item.id, dismiss]);
+  }, [item.id, item.sticky, dismiss]);
 
   return (
     <motion.div

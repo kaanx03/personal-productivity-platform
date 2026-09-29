@@ -13,19 +13,18 @@ export type Band = 0 | 1 | 2 | 3 | 4 | 5;
 
 type Step = {
   band: Band;
-  label: string;
   color: string;
   /** Text that clears contrast on `color`. */
   on: string;
 };
 
 export const SCALE: readonly Step[] = [
-  { band: 0, label: 'Not started', color: '#d9dade', on: '#16171b' },
-  { band: 1, label: 'Barely', color: '#c4473f', on: '#ffffff' },
-  { band: 2, label: 'Started', color: '#e3883c', on: '#3d1f05' },
-  { band: 3, label: 'Halfway', color: '#e8c249', on: '#3d2f05' },
-  { band: 4, label: 'Almost', color: '#55a45c', on: '#0e2412' },
-  { band: 5, label: 'Done', color: '#2c6e4c', on: '#ffffff' },
+  { band: 0, color: '#d9dade', on: '#16171b' },
+  { band: 1, color: '#c4473f', on: '#ffffff' },
+  { band: 2, color: '#e3883c', on: '#3d1f05' },
+  { band: 3, color: '#e8c249', on: '#3d2f05' },
+  { band: 4, color: '#55a45c', on: '#0e2412' },
+  { band: 5, color: '#2c6e4c', on: '#ffffff' },
 ];
 
 /**
@@ -44,5 +43,3 @@ export function bandOf(ratio: number): Band {
 export const stepOf = (ratio: number): Step => SCALE[bandOf(ratio)];
 
 export const scaleColor = (ratio: number): string => stepOf(ratio).color;
-
-export const scaleLabel = (ratio: number): string => stepOf(ratio).label;

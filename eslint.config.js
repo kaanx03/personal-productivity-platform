@@ -6,7 +6,7 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'src-tauri/target', 'src-tauri/gen', 'aura-design.html'] },
+  { ignores: ['dist', 'coverage', 'src-tauri/target', 'src-tauri/gen'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommendedTypeChecked],

@@ -5,11 +5,11 @@ import { Button, ConfirmButton, IconButton } from '../../components/ui/Button';
 import { TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
 import { Stepper } from '../../components/ui/Stepper';
-import { dkey, longDate, pkey, today as todayFn } from '../../domain/dates';
-import { num, plural } from '../../domain/format';
+import { dkey, pkey, today as todayFn } from '../../domain/dates';
 import {
   LIFT_LIMITS,
-  MUSCLE_LABEL,
+  BODYWEIGHT,
+  kgFigure,
   lastEntry,
   moveItem,
   workoutSets,
@@ -17,12 +17,10 @@ import {
 } from '../../domain/gym';
 import type { DraftSet, Exercise, LiftMap, WorkoutDraft } from '../../domain/types';
 import { smooth, snappy } from '../../lib/motion';
+import { useI18n } from '../../i18n';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
 import { ExercisePicker } from './ExercisePicker';
-
-/** Plates go to the quarter kilo, so two decimals — `num` would show 50.25 as 50.3. */
-const kgFigure = (v: number): string => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 /**
  * The name and its rename form trading places, on the same spring as a delete button
@@ -62,14 +60,16 @@ export function WorkoutEditor({
   // A new workout with nothing in it goes straight to choosing what is in it.
   const [picking, setPicking] = useState(draft.exercises.length === 0);
   const [renaming, setRenaming] = useState(false);
+  const tx = useI18n();
 
   const byId = new Map(exercises.map((e) => [e.id, e]));
   const listed = draft.exercises.filter((e) => byId.has(e.exerciseId));
   const ids = listed.map((e) => e.exerciseId);
   const sets = workoutSets(draft);
   const editing = draft.workoutId !== null;
-  const name = draft.name.trim() || 'Workout';
-  const when = draft.date === dkey(todayFn()) ? 'Today' : longDate(pkey(draft.date));
+  const name = draft.name.trim() || tx.t('overview.workout');
+  const when =
+    draft.date === dkey(todayFn()) ? tx.t('common.today') : tx.longDate(pkey(draft.date));
   // Blocks only animate their position when the list itself changes — a move, an add, a
   // removal. A set logged or removed changes their height, and that must not set every
   // block below sliding (it read as the whole list stretching like a spring).
@@ -82,26 +82,26 @@ export function WorkoutEditor({
 
   function save() {
     const saved = saveDraft();
-    if (saved) toast.done(editing ? `${saved.name} updated.` : `${saved.name} saved.`);
-    else if (editing) toast(`${name} deleted — no sets were left in it.`, 'neutral', 'delete');
-    else toast(`${name} saved as a plan. No sets yet, so no workout was logged.`);
+    if (saved) toast.done(tx.t(editing ? 'editor.updated' : 'editor.saved', { name: saved.name }));
+    else if (editing) toast(tx.t('editor.deletedEmpty', { name }), 'neutral', 'delete');
+    else toast(tx.t('editor.savedPlan', { name }));
   }
 
   const saveButton = (
     <Button variant="primary" icon="check" onClick={save} disabled={!ids.length}>
-      {editing ? 'Save changes' : 'Save workout'}
+      {editing ? tx.t('editor.saveChanges') : tx.t('editor.saveWorkout')}
     </Button>
   );
 
   return (
     <section
       className="rounded-md bg-surface shadow-card"
-      aria-label={editing ? 'Edit workout' : 'New workout'}
+      aria-label={editing ? tx.t('editor.editAria') : tx.t('chooser.aria')}
     >
       <div className="px-6 md:px-7 pt-6 pb-5 flex flex-wrap items-start justify-between gap-4 border-b border-hairline">
         <div className="min-w-0">
           <p className="font-ui text-label uppercase text-ink-3">
-            {editing ? 'Editing' : 'New workout'} · {when}
+            {editing ? tx.t('editor.editing') : tx.t('chooser.aria')} · {when}
           </p>
           {/* The name and its rename form fade one into the other, and the header's height
               follows — it used to cut between them, and everything under it jumped. */}
@@ -122,7 +122,7 @@ export function WorkoutEditor({
                   <h2 className="font-display text-display-sm text-ink truncate">{name}</h2>
                   <IconButton
                     icon="edit"
-                    label="Rename workout"
+                    label={tx.t('editor.rename')}
                     size="sm"
                     onClick={() => setRenaming(true)}
                   />
@@ -131,18 +131,18 @@ export function WorkoutEditor({
             </AnimatePresence>
           </AutoHeight>
           <p className="text-meta text-ink-3 mt-1">
-            {plural(ids.length, 'exercise')} · {plural(sets, 'set')}
-            {sets ? ` · ${num(workoutVolume(draft))} kg` : ''}
+            {tx.tn('count.exercise', ids.length)} · {tx.tn('count.set', sets)}
+            {sets ? ` · ${tx.num(workoutVolume(draft))} kg` : ''}
           </p>
         </div>
         <div className="flex items-center gap-2">
           {editing || !sets ? (
             <Button variant="ghost" onClick={discardDraft}>
-              Cancel
+              {tx.t('common.cancel')}
             </Button>
           ) : (
-            <ConfirmButton confirm="Yes, discard" onConfirm={discardDraft}>
-              Discard
+            <ConfirmButton confirm={tx.t('editor.yesDiscard')} onConfirm={discardDraft}>
+              {tx.t('editor.discard')}
             </ConfirmButton>
           )}
           {saveButton}
@@ -184,15 +184,13 @@ export function WorkoutEditor({
           className="pressable w-full h-14 flex items-center justify-center gap-2 rounded-md border border-dashed border-hairline-strong font-ui text-button text-ink-2 hover:text-ink hover:bg-surface-hover"
         >
           <Icon name="add" className="text-[20px]" />
-          Add exercise
+          {tx.t('editor.addExercise')}
         </button>
       </div>
 
       <div className="px-6 md:px-7 py-4 border-t border-hairline flex flex-wrap items-center justify-end gap-3">
         {editing ? null : (
-          <p className="mr-auto text-meta text-ink-3">
-            Saving keeps this exercise list as {name} for next time.
-          </p>
+          <p className="mr-auto text-meta text-ink-3">{tx.t('editor.keepsList', { name })}</p>
         )}
         {saveButton}
       </div>
@@ -216,6 +214,7 @@ export function WorkoutEditor({
 
 function RenameForm({ name, onDone }: { name: string; onDone: (name: string) => void }) {
   const [value, setValue] = useState(name);
+  const tx = useI18n();
   return (
     <form
       className="mt-2 flex flex-wrap items-center gap-2"
@@ -228,7 +227,7 @@ function RenameForm({ name, onDone }: { name: string; onDone: (name: string) => 
         autoFocus
         value={value}
         maxLength={32}
-        aria-label="Workout name"
+        aria-label={tx.t('chooser.nameAria')}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
@@ -239,10 +238,10 @@ function RenameForm({ name, onDone }: { name: string; onDone: (name: string) => 
         className="w-[260px]"
       />
       <Button type="submit" size="sm" variant="primary" disabled={!value.trim()}>
-        Rename
+        {tx.t('editor.renameButton')}
       </Button>
       <Button size="sm" variant="ghost" onClick={() => onDone('')}>
-        Cancel
+        {tx.t('common.cancel')}
       </Button>
     </form>
   );
@@ -287,6 +286,7 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
   // Leaving, it stays above the blocks sliding into its place — under them, it was covered
   // before it had visibly gone, and a removal read as a cut.
   const present = useIsPresent();
+  const tx = useI18n();
 
   const start = sets[sets.length - 1] ?? seed;
   const [kg, setKg] = useState(start?.kg ?? 20);
@@ -324,21 +324,21 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
         <div className="min-w-0">
           <h3 className="font-sans text-title-md text-ink truncate">{exercise.name}</h3>
           <p className="text-meta text-ink-3 mt-0.5">
-            {MUSCLE_LABEL[exercise.muscle]}
-            {sets.length ? ` · ${plural(sets.length, 'set')}` : ''}
+            {tx.t(`muscle.${exercise.muscle}`)}
+            {sets.length ? ` · ${tx.tn('count.set', sets.length)}` : ''}
           </p>
         </div>
         <div className="flex items-center gap-0.5 shrink-0">
           <IconButton
             icon="arrow_upward"
-            label="Move up"
+            label={tx.t('block.moveUp')}
             size="sm"
             disabled={!onUp}
             onClick={onUp}
           />
           <IconButton
             icon="arrow_downward"
-            label="Move down"
+            label={tx.t('block.moveDown')}
             size="sm"
             disabled={!onDown}
             onClick={onDown}
@@ -346,15 +346,15 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
           {sets.length ? (
             <ConfirmButton
               icon="close"
-              label={`Remove ${exercise.name} and its sets`}
-              confirm="Remove"
+              label={tx.t('block.removeWithSets', { name: exercise.name })}
+              confirm={tx.t('common.remove')}
               size="sm"
               onConfirm={onRemove}
             />
           ) : (
             <IconButton
               icon="close"
-              label={`Remove ${exercise.name}`}
+              label={tx.t('topics.remove', { name: exercise.name })}
               size="sm"
               onClick={onRemove}
             />
@@ -365,9 +365,9 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
       <div className="mt-3 overflow-x-auto no-scrollbar">
         <div className="min-w-[440px]">
           <div className={`${COLS} px-1 pb-1.5 font-ui text-label uppercase text-ink-4`}>
-            <span>Set</span>
-            <span className="text-center">Kg</span>
-            <span className="text-center">Reps</span>
+            <span>{tx.t('block.set')}</span>
+            <span className="text-center">{tx.t('block.kg')}</span>
+            <span className="text-center">{tx.t('block.reps')}</span>
             <span />
           </div>
 
@@ -379,11 +379,11 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
             ref={listRef}
             className="overflow-y-auto overscroll-contain"
             style={{ height: SET_BOX }}
-            aria-label={`${exercise.name} sets`}
+            aria-label={tx.t('workout.sets', { name: exercise.name })}
           >
             {sets.length ? null : (
               <p className="h-full grid place-items-center text-meta text-ink-4">
-                No sets yet — the first is ready below.
+                {tx.t('block.noSets')}
               </p>
             )}
             <AnimatePresence initial={false}>
@@ -402,16 +402,16 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
                     </span>
                     <span className="flex justify-center">
                       <InlineNumber
-                        label={`Set ${i + 1} weight`}
+                        label={tx.t('block.setWeight', { n: i + 1 })}
                         value={s.kg}
-                        display={s.kg > 0 ? kgFigure(s.kg) : 'BW'}
+                        display={s.kg > 0 ? kgFigure(s.kg) : BODYWEIGHT}
                         unit="kg"
                         onCommit={(v) => updateDraftSet(exercise.id, s.id, { kg: v })}
                       />
                     </span>
                     <span className="flex justify-center">
                       <InlineNumber
-                        label={`Set ${i + 1} reps`}
+                        label={tx.t('block.setReps', { n: i + 1 })}
                         value={s.reps}
                         display={String(s.reps)}
                         onCommit={(v) => updateDraftSet(exercise.id, s.id, { reps: v })}
@@ -420,7 +420,7 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
                     <span className="flex justify-end">
                       <IconButton
                         icon="close"
-                        label={`Remove set ${i + 1}`}
+                        label={tx.t('block.removeSet', { n: i + 1 })}
                         size="sm"
                         onClick={() => removeDraftSet(exercise.id, s.id)}
                       />
@@ -438,12 +438,12 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
             </span>
             <div className="w-full max-w-[200px] mx-auto">
               <Stepper
-                label={`${exercise.name} weight`}
+                label={tx.t('block.weight', { name: exercise.name })}
                 value={kg}
                 step={2.5}
                 min={LIFT_LIMITS.kg.min}
                 max={LIFT_LIMITS.kg.max}
-                format={kgFigure}
+                format={(v) => kgFigure(v)}
                 editUnit="kg"
                 onChange={setKg}
                 onSubmit={(v) => log({ kg: v, reps })}
@@ -451,7 +451,7 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
             </div>
             <div className="w-full max-w-[200px] mx-auto">
               <Stepper
-                label={`${exercise.name} reps`}
+                label={tx.t('block.repsOf', { name: exercise.name })}
                 value={reps}
                 step={1}
                 min={LIFT_LIMITS.reps.min}
@@ -461,7 +461,7 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
               />
             </div>
             <Button variant="primary" icon="check" onClick={() => log()}>
-              Log set
+              {tx.t('block.log')}
             </Button>
           </div>
         </div>
@@ -490,6 +490,7 @@ function InlineNumber({
 }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState('');
+  const tx = useI18n();
 
   function commit() {
     const parsed = Number(text.replace(',', '.'));
@@ -529,8 +530,11 @@ function InlineNumber({
   return (
     <button
       type="button"
-      title={`Change ${label.toLowerCase()}`}
-      aria-label={`${label}, ${display}${unit && value > 0 ? ` ${unit}` : ''}. Change`}
+      title={tx.t('inline.change', { label: label.toLowerCase() })}
+      aria-label={tx.t('inline.aria', {
+        label,
+        value: `${display}${unit && value > 0 ? ` ${unit}` : ''}`,
+      })}
       onClick={() => {
         setText(String(value));
         setEditing(true);

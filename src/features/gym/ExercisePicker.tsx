@@ -3,8 +3,8 @@ import { Button } from '../../components/ui/Button';
 import { TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
 import { Panel } from '../../components/ui/Panel';
-import { MUSCLE_LABEL } from '../../domain/gym';
 import { MUSCLES, type Exercise, type Muscle } from '../../domain/types';
+import { useI18n } from '../../i18n';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
 
@@ -31,6 +31,7 @@ export function ExercisePicker({
   const addExercise = useAppStore((s) => s.addExercise);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
+  const tx = useI18n();
 
   const q = query.trim().toLowerCase();
   const shown = exercises.filter(
@@ -47,22 +48,22 @@ export function ExercisePicker({
     const id = addExercise(query, muscle);
     if (id) {
       if (!selected.includes(id)) onToggle(id);
-      toast.done(`${query.trim()} added to ${workoutName}.`);
+      toast.done(tx.t('picker.addedTo', { name: query.trim(), workout: workoutName }));
     }
     setQuery('');
   }
 
   return (
     <Panel
-      title={`Add to ${workoutName}`}
+      title={tx.t('picker.title', { name: workoutName })}
       onClose={onClose}
       footer={
         <>
           <p className="mr-auto self-center text-meta text-ink-3">
-            {selected.length} in this workout
+            {tx.t('picker.inWorkout', { n: selected.length })}
           </p>
           <Button variant="primary" onClick={onClose}>
-            Done
+            {tx.t('common.done')}
           </Button>
         </>
       }
@@ -82,8 +83,8 @@ export function ExercisePicker({
                 create();
               }
             }}
-            placeholder="Search exercises"
-            aria-label="Search exercises"
+            placeholder={tx.t('picker.search')}
+            aria-label={tx.t('picker.search')}
             className="pl-10"
           />
         </div>
@@ -103,7 +104,7 @@ export function ExercisePicker({
                     : 'bg-surface-sunken text-ink-2 hover:bg-action-soft hover:text-ink'
                 }`}
               >
-                {m === 'all' ? 'All' : MUSCLE_LABEL[m]}
+                {m === 'all' ? tx.t('picker.all') : tx.t(`muscle.${m}`)}
               </button>
             );
           })}
@@ -116,16 +117,20 @@ export function ExercisePicker({
             className="pressable w-full flex items-center gap-3 h-12 px-3 rounded-md border border-dashed border-hairline-strong text-left hover:bg-surface-hover"
           >
             <Icon name="add" className="text-[18px] text-ink-2" />
-            <span className="text-body-sm text-ink">Create &ldquo;{query.trim()}&rdquo;</span>
+            <span className="text-body-sm text-ink">
+              {tx.t('picker.create', { name: query.trim() })}
+            </span>
             <span className="ml-auto text-meta text-ink-3">
-              {filter === 'all' ? 'Chest' : MUSCLE_LABEL[filter]}
+              {tx.t(`muscle.${filter === 'all' ? 'chest' : filter}`)}
             </span>
           </button>
         ) : null}
 
         {groups.map((g) => (
           <div key={g.muscle}>
-            <p className="font-ui text-label uppercase text-ink-3 mb-1">{MUSCLE_LABEL[g.muscle]}</p>
+            <p className="font-ui text-label uppercase text-ink-3 mb-1">
+              {tx.t(`muscle.${g.muscle}`)}
+            </p>
             <ul>
               {g.items.map((e) => (
                 <Row
@@ -140,7 +145,7 @@ export function ExercisePicker({
         ))}
 
         {!groups.length && !q ? (
-          <p className="text-body-sm text-ink-3">No exercises for this muscle yet.</p>
+          <p className="text-body-sm text-ink-3">{tx.t('picker.none')}</p>
         ) : null}
       </div>
     </Panel>

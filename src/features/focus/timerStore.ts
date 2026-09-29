@@ -9,6 +9,7 @@ import {
   type TimerSession,
 } from '../../domain/pomodoro';
 import { useTimerSettings } from '../../lib/timerPref';
+import { t } from '../../i18n';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
 
@@ -108,7 +109,7 @@ export const useFocusSession = create<Store>((set, get) => {
       const from = s.phase;
       advance(totalOf(from));
       toast(
-        from === 'focus' ? 'Session done.' : 'Break over.',
+        from === 'focus' ? t('timer.sessionDone') : t('timer.breakOver'),
         from === 'focus' ? 'success' : 'neutral',
         from === 'focus' ? 'check_circle' : 'play_circle',
       );
@@ -116,7 +117,7 @@ export const useFocusSession = create<Store>((set, get) => {
   };
 });
 
-// Another window of the app — a desktop widget — started or paused the timer: follow it.
+// Another tab of the app (in a browser) started or paused the timer: follow it.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
     if (e.key === KEY) useFocusSession.setState(read());

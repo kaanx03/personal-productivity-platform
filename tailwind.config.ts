@@ -16,6 +16,10 @@ import forms from '@tailwindcss/forms';
 /** A neutral read from its CSS variable, so opacity modifiers (`bg-ink/35`) still work. */
 const v = (name: string): string => `rgb(var(--c-${name}) / <alpha-value>)`;
 
+/**
+ * GT Standard, one typeface. Open Sans is only behind it for the letters its trial cuts
+ * draw wrong (accented Latin in a name typed by hand — see `fonts.css`).
+ */
 const FALLBACK = ['Open Sans', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'];
 
 export default {

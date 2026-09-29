@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { num } from '../../domain/format';
+import { useI18n } from '../../i18n';
 import { Icon } from './Icon';
 
 type StepperProps = {
@@ -55,6 +55,7 @@ export function Stepper({
   editUnit,
   onSubmit,
 }: StepperProps) {
+  const { t, num } = useI18n();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -88,7 +89,7 @@ export function Stepper({
     >
       <RepeatButton
         icon="remove"
-        label={`Decrease ${label}`}
+        label={t('common.decrease', { label })}
         className={btn}
         disabled={atMin}
         onPress={() => onChange(clamp(value - step))}
@@ -132,7 +133,7 @@ export function Stepper({
               setDraft(String(value));
               setEditing(true);
             }}
-            title="Type a value"
+            title={t('common.typeValue')}
             className={`pressable w-full h-9 rounded px-1 ${
               dark ? 'text-white hover:bg-white/10' : 'text-ink hover:bg-surface-sunken'
             }`}
@@ -149,7 +150,7 @@ export function Stepper({
 
       <RepeatButton
         icon="add"
-        label={`Increase ${label}`}
+        label={t('common.increase', { label })}
         className={btn}
         disabled={atMax}
         onPress={() => onChange(clamp(value + step))}
@@ -186,6 +187,11 @@ function RepeatButton({
   };
 
   useEffect(() => stop, []);
+  // Reaching the floor or the ceiling ends a hold: the button turns disabled under the
+  // pointer, and a disabled button may never hear the pointer come up.
+  useEffect(() => {
+    if (disabled) stop();
+  }, [disabled]);
 
   const tick = () => {
     latest.current();

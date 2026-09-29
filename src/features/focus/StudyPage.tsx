@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { dkey, today as todayFn } from '../../domain/dates';
-import { formatDuration } from '../../domain/duration';
+import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
 import { FocusTimer } from './FocusTimer';
 import { FocusWeek } from './FocusWeek';
@@ -16,14 +16,15 @@ import { Topics } from './Topics';
  */
 function StudyPageInner({ onSettings }: { onSettings: () => void }) {
   const minutes = useAppStore((s) => s.data.focus[dkey(todayFn())] ?? 0);
+  const tx = useI18n();
   return (
     <>
       <header>
-        <p className="font-ui text-label uppercase text-ink-3">Study</p>
+        <p className="font-ui text-label uppercase text-ink-3">{tx.t('nav.study')}</p>
         <h1 className="mt-2 font-display text-display-sm text-ink">
           {minutes >= 1
-            ? `${formatDuration(Math.round(minutes))} focused today`
-            : 'Nothing focused yet today'}
+            ? tx.t('study.focusedToday', { time: tx.duration(Math.round(minutes)) })
+            : tx.t('study.nothingYet')}
         </h1>
         <StudyGoals />
       </header>

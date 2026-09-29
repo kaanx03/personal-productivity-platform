@@ -6,9 +6,8 @@ import { Segmented } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
 import { Stepper } from '../../components/ui/Stepper';
 import { dkey, today as todayFn } from '../../domain/dates';
-import { num } from '../../domain/format';
 import { burnedOn, kcalGoal, kcalOn, mealsOn } from '../../domain/nutrition';
-import { useDailyPref } from '../../lib/dailyPref';
+import { useI18n } from '../../i18n';
 import { smooth, snappy } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
 
@@ -38,9 +37,10 @@ export function NutritionCard() {
   const removeMeal = useAppStore((s) => s.removeMeal);
   const addBurn = useAppStore((s) => s.addBurn);
   const removeBurn = useAppStore((s) => s.removeBurn);
-  const eatTarget = useDailyPref((s) => s.pref.eatTarget);
-  const burnTarget = useDailyPref((s) => s.pref.burnTarget);
+  const eatTarget = useAppStore((s) => s.data.goals.eat);
+  const burnTarget = useAppStore((s) => s.data.goals.burn);
   const [side, setSide] = useState<Side>('in');
+  const tx = useI18n();
 
   const key = dkey(todayFn());
   const eaten = kcalOn(meals, key);
@@ -77,21 +77,21 @@ export function NutritionCard() {
   return (
     <section
       className="rounded-md bg-surface shadow-card p-6 md:p-7 flex flex-col"
-      aria-label="Calories today"
+      aria-label={tx.t('kcal.aria')}
     >
-      <h2 className="font-sans text-title-md text-ink">Calories</h2>
+      <h2 className="font-sans text-title-md text-ink">{tx.t('kcal.title')}</h2>
 
       <Goal value={eaten} target={eatTarget} verb="eaten" size="xl" className="mt-4" />
       <Goal value={out} target={burnTarget} verb="burned" size="lg" className="mt-4" />
 
       <div className="mt-5">
         <Segmented
-          label="Eaten or burned"
+          label={tx.t('kcal.side')}
           value={side}
           onChange={setSide}
           options={[
-            { value: 'in', label: 'Eaten' },
-            { value: 'out', label: 'Burned' },
+            { value: 'in', label: tx.t('kcal.eaten') },
+            { value: 'out', label: tx.t('kcal.burned') },
           ]}
         />
       </div>
@@ -101,7 +101,7 @@ export function NutritionCard() {
         className="mt-3 grid grid-cols-[minmax(0,200px)_minmax(0,1fr)] gap-2.5"
       >
         <Stepper
-          label={side === 'in' ? 'Calories eaten' : 'Calories burned'}
+          label={side === 'in' ? tx.t('kcal.caloriesEaten') : tx.t('kcal.caloriesBurned')}
           value={kcal}
           step={KCAL_STEP}
           min={KCAL_STEP}
@@ -111,7 +111,7 @@ export function NutritionCard() {
           onSubmit={add}
         />
         <Button type="submit" variant="primary" icon="add">
-          {side === 'in' ? 'Add eaten' : 'Add burned'}
+          {side === 'in' ? tx.t('kcal.addEaten') : tx.t('kcal.addBurned')}
         </Button>
       </form>
 
@@ -144,12 +144,14 @@ export function NutritionCard() {
                     <span className="w-5 shrink-0 font-ui text-meta text-ink-4 figure">
                       {i + 1}
                     </span>
-                    <span className="figure text-num-sm text-ink shrink-0">{num(e.kcal)} kcal</span>
+                    <span className="figure text-num-sm text-ink shrink-0">
+                      {tx.num(e.kcal)} kcal
+                    </span>
                     <span className="min-w-0 flex-1 truncate text-meta text-ink-3">{e.label}</span>
                     <button
                       type="button"
                       onClick={() => (side === 'in' ? removeMeal(e.id) : removeBurn(e.id))}
-                      aria-label={`Remove entry ${i + 1}, ${num(e.kcal)} kcal`}
+                      aria-label={tx.t('kcal.removeEntry', { n: i + 1, kcal: tx.num(e.kcal) })}
                       className="pressable grid place-items-center w-6 h-6 shrink-0 rounded text-ink-4 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-action-soft hover:text-ink"
                     >
                       <Icon name="close" className="text-[15px]" />
@@ -160,7 +162,7 @@ export function NutritionCard() {
             </motion.ul>
           ) : (
             <p className="text-meta text-ink-4 py-2">
-              {side === 'in' ? 'Nothing eaten logged today.' : 'Nothing burned logged today.'}
+              {side === 'in' ? tx.t('kcal.nothingEaten') : tx.t('kcal.nothingBurned')}
             </p>
           )}
         </div>
@@ -188,15 +190,16 @@ function Goal({
 }) {
   const { filled, toGo, over } = kcalGoal(value, target);
   const state = over > 0 ? 'over' : toGo > 0 ? 'toGo' : 'reached';
+  const tx = useI18n();
 
   return (
     <div className={className}>
       <p className="flex items-baseline gap-2">
         <span className={`figure text-ink ${size === 'xl' ? 'text-num-xl' : 'text-num-lg'}`}>
-          <AnimatedNumber value={value} step={KCAL_STEP} format={num} />
+          <AnimatedNumber value={value} step={KCAL_STEP} format={tx.num} />
         </span>
         <span className="font-ui text-meta text-ink-3">
-          / {num(target)} kcal {verb}
+          {tx.t(verb === 'eaten' ? 'kcal.ofEaten' : 'kcal.ofBurned', { target: tx.num(target) })}
         </span>
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.span
@@ -208,10 +211,10 @@ function Goal({
             transition={snappy}
           >
             {state === 'over'
-              ? `${num(over)} over`
+              ? tx.t('kcal.over', { n: tx.num(over) })
               : state === 'toGo'
-                ? `${num(toGo)} to go`
-                : 'Goal reached'}
+                ? tx.t('kcal.toGo', { n: tx.num(toGo) })
+                : tx.t('kcal.reached')}
           </motion.span>
         </AnimatePresence>
       </p>
@@ -221,7 +224,7 @@ function Goal({
         aria-valuenow={Math.round(filled * 100)}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-label={`Calories ${verb} against the goal`}
+        aria-label={tx.t(verb === 'eaten' ? 'kcal.againstEaten' : 'kcal.againstBurned')}
       >
         <motion.div
           className="h-full rounded-sm bg-ink"

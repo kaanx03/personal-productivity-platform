@@ -5,9 +5,9 @@ import { Field, Segmented, TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
 import { Panel } from '../../components/ui/Panel';
 import { Stepper } from '../../components/ui/Stepper';
-import { WEEK, addDays, dkey, shortDate, today as todayFn } from '../../domain/dates';
+import { WEEK, addDays, dkey, today as todayFn } from '../../domain/dates';
 import { isDone, isScheduled } from '../../domain/habits';
-import { formatDuration, isTimeUnit } from '../../domain/duration';
+import { isTimeUnit } from '../../domain/duration';
 import {
   CATEGORIES,
   type Habit,
@@ -15,30 +15,12 @@ import {
   type HabitType,
   type Weekday,
 } from '../../domain/types';
-import { LINK_HINT, LINK_ICON, LINK_LABEL, doneByLink, linkOf } from '../../domain/links';
+import { LINK_ICON, doneByLink, linkOf } from '../../domain/links';
 import { PER_WEEK_LIMITS } from '../../domain/weekly';
 import { UNIT_PRESETS, presetFor, targetIncrement, type UnitPreset } from '../../domain/units';
+import { useI18n } from '../../i18n';
 import { useAppStore, type HabitDraft } from '../../store/useAppStore';
 import { useHabitLogs, useLinkSources } from './useHabitLogs';
-
-const D3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-const CATEGORY_LABELS: Record<HabitCategory, string> = {
-  run: 'Running',
-  steps: 'Walking',
-  strength: 'Strength',
-  cycle: 'Cycling',
-  stretch: 'Stretching',
-  studying: 'Studying',
-  focus: 'Deep work',
-  reading: 'Reading',
-  journal: 'Journalling',
-  meditate: 'Meditation',
-  sleep: 'Sleep',
-  water: 'Water',
-  nutrition: 'Food',
-  default: 'Other',
-};
 
 /**
  * Creating a habit, in the sheet that slides out of the button you pressed.
@@ -61,6 +43,7 @@ export function HabitPanel({
   onArchive?: () => void;
   onClose: () => void;
 }) {
+  const { t, day, duration } = useI18n();
   const [name, setName] = useState(habit?.name ?? '');
   const [type, setType] = useState<HabitType>(habit?.type ?? 'check');
   const [target, setTarget] = useState(habit?.target ?? 10);
@@ -76,8 +59,8 @@ export function HabitPanel({
   const [nameMissing, setNameMissing] = useState(false);
   const [daysMissing, setDaysMissing] = useState(false);
 
-  const nameError = nameMissing ? 'Give it a name.' : undefined;
-  const daysError = daysMissing ? 'Pick at least one day.' : undefined;
+  const nameError = nameMissing ? t('habit.nameMissing') : undefined;
+  const daysError = daysMissing ? t('habit.daysMissing') : undefined;
   const preview = categoryImage(category);
   // Whether this habit will fill itself from a page, said on the preview rather than as a
   // new line in the form, so picking a picture never moves the fields under it.
@@ -125,25 +108,25 @@ export function HabitPanel({
 
   return (
     <Panel
-      title={habit ? 'Edit habit' : 'New habit'}
+      title={habit ? t('habit.edit') : t('habit.new')}
       onClose={onClose}
       footer={
         <>
           {onDelete ? (
             <ConfirmButton className="mr-auto" onConfirm={onDelete}>
-              Delete
+              {t('common.delete')}
             </ConfirmButton>
           ) : null}
           {onArchive ? (
             <Button variant="secondary" icon="inventory_2" onClick={onArchive}>
-              Archive
+              {t('habit.archive')}
             </Button>
           ) : null}
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button variant="primary" form="habit-form" type="submit">
-            {habit ? 'Save' : 'Add habit'}
+            {habit ? t('common.save') : t('habit.add')}
           </Button>
         </>
       }
@@ -174,15 +157,15 @@ export function HabitPanel({
               style={{ background: 'rgba(10,11,14,0.62)' }}
             >
               <Icon name={LINK_ICON[link]} className="text-[14px]" />
-              <span className="truncate">{LINK_HINT[link]}</span>
+              <span className="truncate">{t(`linkHint.${link}`)}</span>
             </p>
           ) : null}
           <p className="absolute bottom-4 left-4 right-4 font-sans text-title-sm text-white truncate">
-            {name.trim() || 'Your habit'}
+            {name.trim() || t('habit.yourHabit')}
           </p>
         </div>
 
-        <Field label="Picture">
+        <Field label={t('habit.picture')}>
           {() => (
             <div className="grid grid-cols-7 gap-1.5">
               {CATEGORIES.map((c) => {
@@ -193,8 +176,8 @@ export function HabitPanel({
                     key={c}
                     type="button"
                     aria-pressed={selected}
-                    aria-label={CATEGORY_LABELS[c]}
-                    title={CATEGORY_LABELS[c]}
+                    aria-label={t(`category.${c}`)}
+                    title={t(`category.${c}`)}
                     onClick={() => setCategory(c)}
                     className="pressable relative aspect-square rounded-sm overflow-hidden bg-surface-sunken"
                     style={{
@@ -213,7 +196,7 @@ export function HabitPanel({
           )}
         </Field>
 
-        <Field label="Name" error={nameError}>
+        <Field label={t('habit.name')} error={nameError}>
           {(id, describedBy) => (
             <TextInput
               id={id}
@@ -225,20 +208,20 @@ export function HabitPanel({
                 setName(e.target.value);
                 setNameMissing(false);
               }}
-              placeholder="Morning run"
+              placeholder={t('habit.namePlaceholder')}
             />
           )}
         </Field>
 
-        <Field label="Goal">
+        <Field label={t('habit.goal')}>
           {() => (
             <Segmented
-              label="Goal type"
+              label={t('habit.goalType')}
               value={type}
               onChange={setType}
               options={[
-                { value: 'check', label: 'Just do it' },
-                { value: 'count', label: 'Hit a number' },
+                { value: 'check', label: t('habit.justDoIt') },
+                { value: 'count', label: t('habit.hitNumber') },
               ]}
             />
           )}
@@ -258,7 +241,7 @@ export function HabitPanel({
                   like a fixed choice — there is nothing to tell you hours are allowed.
                   Picking one also sets a sensible target and step, so a six-hour study
                   goal is two clicks rather than a thousand presses. */}
-              <Field label="Measured in" hint="Or type your own.">
+              <Field label={t('habit.measuredIn')} hint={t('habit.orOwn')}>
                 {(id) => (
                   <div className="space-y-2.5">
                     <div className="flex flex-wrap gap-1.5">
@@ -286,8 +269,8 @@ export function HabitPanel({
                       value={unit}
                       maxLength={12}
                       onChange={(e) => setUnit(e.target.value)}
-                      placeholder="something else"
-                      aria-label="Unit"
+                      placeholder={t('habit.somethingElse')}
+                      aria-label={t('habit.unit')}
                     />
                   </div>
                 )}
@@ -296,20 +279,20 @@ export function HabitPanel({
               {/* Target is the only number the form asks for. The logging step comes
                   from the unit — a field called "Step" underneath a unit called "steps"
                   read like a second unit had been picked. */}
-              <Field label="Target" hint="What counts as finished for one day.">
+              <Field label={t('habit.target')} hint={t('habit.targetHint')}>
                 {() => (
                   <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-center">
                     <Stepper
-                      label="Target"
+                      label={t('habit.target')}
                       value={target}
                       step={targetIncrement(target, unit)}
                       min={step}
                       onChange={setTarget}
-                      format={timeUnit ? formatDuration : undefined}
-                      editUnit={timeUnit ? 'min' : undefined}
+                      format={timeUnit ? duration : undefined}
+                      editUnit={timeUnit ? t('common.min') : undefined}
                     />
                     <span className="font-ui text-meta text-ink-4 whitespace-nowrap">
-                      {timeUnit ? 'per day' : unit.trim() || 'per day'}
+                      {timeUnit ? t('common.perDay') : unit.trim() || t('common.perDay')}
                     </span>
                   </div>
                 )}
@@ -318,19 +301,19 @@ export function HabitPanel({
           </div>
         </div>
 
-        <Field label="Days" error={weekly ? undefined : daysError}>
+        <Field label={t('habit.days')} error={weekly ? undefined : daysError}>
           {() => (
             <div className="space-y-2.5">
               <Segmented
-                label="How often"
+                label={t('habit.howOften')}
                 value={weekly ? 'weekly' : 'days'}
                 onChange={(v) => {
                   setWeekly(v === 'weekly');
                   setDaysMissing(false);
                 }}
                 options={[
-                  { value: 'days', label: 'On set days' },
-                  { value: 'weekly', label: 'Times a week' },
+                  { value: 'days', label: t('habit.onSetDays') },
+                  { value: 'weekly', label: t('habit.timesAWeek') },
                 ]}
               />
               {/* The row under it swaps between the day chips and a count; both are one
@@ -339,7 +322,7 @@ export function HabitPanel({
                 <div className="flex items-center gap-3">
                   <div className="w-[200px]">
                     <Stepper
-                      label="Times a week"
+                      label={t('habit.timesAWeek')}
                       value={perWeek}
                       step={1}
                       min={PER_WEEK_LIMITS.min}
@@ -347,7 +330,7 @@ export function HabitPanel({
                       onChange={setPerWeek}
                     />
                   </div>
-                  <span className="font-ui text-meta text-ink-3">times a week, any days</span>
+                  <span className="font-ui text-meta text-ink-3">{t('habit.timesAWeekAny')}</span>
                 </div>
               ) : (
                 <div className="flex gap-1.5">
@@ -358,7 +341,7 @@ export function HabitPanel({
                         key={d}
                         type="button"
                         aria-pressed={on}
-                        aria-label={D3[d]}
+                        aria-label={day(d, 'full')}
                         onClick={() => {
                           setDays((prev) => (on ? prev.filter((x) => x !== d) : [...prev, d]));
                           setDaysMissing(false);
@@ -369,7 +352,7 @@ export function HabitPanel({
                             : 'bg-surface-sunken text-ink-3 hover:bg-action-soft hover:text-ink'
                         }`}
                       >
-                        {D3[d].slice(0, 1)}
+                        {day(d, 'min')}
                       </button>
                     );
                   })}
@@ -395,13 +378,14 @@ function PastDays({ habit }: { habit: Habit }) {
   const logs = useHabitLogs();
   const src = useLinkSources();
   const setValue = useAppStore((s) => s.setValue);
+  const { t, day, shortDate } = useI18n();
   const link = linkOf(habit);
-  const t = todayFn();
-  const days = Array.from({ length: 7 }, (_, i) => addDays(t, i - 7));
+  const today = todayFn();
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 7));
 
   return (
     <div>
-      <p className="font-ui text-label uppercase text-ink-3">Last 7 days</p>
+      <p className="font-ui text-label uppercase text-ink-3">{t('habit.last7')}</p>
       <div className="mt-2 grid grid-cols-7 gap-1.5">
         {days.map((d) => {
           const key = dkey(d);
@@ -416,12 +400,12 @@ function PastDays({ habit }: { habit: Habit }) {
               disabled={!open || byPage}
               title={
                 byPage && link
-                  ? `From ${LINK_LABEL[link]}`
+                  ? t('habit.fromPage', { page: t(`link.${link}`) })
                   : !open
-                    ? 'Not a day for this habit'
-                    : `${shortDate(d.getTime())} · ${on ? 'done' : 'not done'}`
+                    ? t('habit.notADay')
+                    : `${shortDate(d.getTime())} · ${on ? t('habit.dayDone') : t('habit.dayNotDone')}`
               }
-              aria-label={`${D3[d.getDay()]} ${d.getDate()}, ${on ? 'done' : 'not done'}`}
+              aria-label={`${day(d.getDay(), 'full')} ${d.getDate()}, ${on ? t('habit.dayDone') : t('habit.dayNotDone')}`}
               onClick={() => setValue(habit.id, key, on ? 0 : habit.target)}
               // A day its page filled reads as done, at full strength — it is locked, not
               // unavailable; only a day the habit is not due on fades.
@@ -431,15 +415,13 @@ function PastDays({ habit }: { habit: Habit }) {
                   : 'bg-surface-sunken text-ink-3 hover:bg-action-soft hover:text-ink'
               } ${byPage ? 'disabled:opacity-100 disabled:cursor-default' : ''}`}
             >
-              <span className="font-ui text-label">{D3[d.getDay()].slice(0, 1)}</span>
+              <span className="font-ui text-label">{day(d.getDay(), 'min')}</span>
               <span className="figure text-num-sm">{d.getDate()}</span>
             </button>
           );
         })}
       </div>
-      <p className="mt-2 text-meta text-ink-4">
-        Press a day to mark or unmark it. Other changes apply from today.
-      </p>
+      <p className="mt-2 text-meta text-ink-4">{t('habit.last7Hint')}</p>
     </div>
   );
 }

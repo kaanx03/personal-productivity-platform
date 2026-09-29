@@ -148,6 +148,16 @@ describe('linkedValue', () => {
     expect(linkedValue(habit({ category: 'journal', type: 'check' }), src(), D)).toBe(0);
   });
 
+  it('counts a rewritten entry afresh, not from the count kept for the old one', () => {
+    const words = habit({ category: 'journal', unit: 'words', target: 200 });
+    const first = { [D]: { rating: 4 as const, text: 'one two', closedAt: 1 } };
+    expect(linkedValue(words, src({ days: first }), D)).toBe(2);
+    expect(linkedValue(words, src({ days: first }), D)).toBe(2);
+    // Saving again replaces the entry with a new object, as `closeDay` does.
+    const again = { [D]: { ...first[D], text: 'one two three' } };
+    expect(linkedValue(words, src({ days: again }), D)).toBe(3);
+  });
+
   it('is zero for a manual habit', () => {
     expect(linkedValue(habit({ category: 'reading' }), src({ focus: { [D]: 90 } }), D)).toBe(0);
   });

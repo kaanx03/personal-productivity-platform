@@ -2,7 +2,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '../../components/ui/Button';
 import { Segmented } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
-import { PHASE_LABEL, roundInCycle, type PomodoroPhase } from '../../domain/pomodoro';
+import { roundInCycle, type PomodoroPhase } from '../../domain/pomodoro';
+import { useI18n } from '../../i18n';
 import { snappy } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
 import { useFocusTimer } from './useFocusTimer';
@@ -20,22 +21,23 @@ const C = 2 * Math.PI * R;
  */
 export function FocusTimer({ onSettings }: { onSettings: () => void }) {
   const t = useFocusTimer();
+  const tx = useI18n();
   const inCycle = roundInCycle(t.rounds, t.interval);
   const topic = useAppStore((s) => s.data.topics.find((x) => x.id === s.data.activeTopic));
 
   return (
     <section
       className="rounded-md bg-surface shadow-card p-6 md:p-7 flex flex-col"
-      aria-label="Focus timer"
+      aria-label={tx.t('timer.label')}
     >
       <Segmented
-        label="Timer phase"
+        label={tx.t('timer.phase')}
         value={t.phase}
         onChange={(v: PomodoroPhase) => t.choose(v)}
         options={[
-          { value: 'focus', label: PHASE_LABEL.focus },
-          { value: 'short', label: PHASE_LABEL.short },
-          { value: 'long', label: PHASE_LABEL.long },
+          { value: 'focus', label: tx.t('phase.focus') },
+          { value: 'short', label: tx.t('phase.short') },
+          { value: 'long', label: tx.t('phase.long') },
         ]}
       />
 
@@ -71,8 +73,8 @@ export function FocusTimer({ onSettings }: { onSettings: () => void }) {
                 strokeDasharray: C,
                 strokeDashoffset: C * (1 - t.progress),
                 // Linear, and only as long as one tick: the ring should creep, not ease
-                // into every quarter second.
-                transition: 'stroke-dashoffset 250ms linear',
+                // into every second.
+                transition: 'stroke-dashoffset 1000ms linear',
               }}
             />
           </svg>
@@ -90,7 +92,7 @@ export function FocusTimer({ onSettings }: { onSettings: () => void }) {
                 exit={{ opacity: 0, y: -6 }}
                 transition={snappy}
               >
-                {PHASE_LABEL[t.phase]}
+                {tx.t(`phase.${t.phase}`)}
               </motion.span>
             </AnimatePresence>
           </div>
@@ -102,10 +104,11 @@ export function FocusTimer({ onSettings }: { onSettings: () => void }) {
       <p className="-mt-3 mb-4 text-center text-meta text-ink-3 truncate">
         {topic ? (
           <>
-            On <span className="text-ink">{topic.name}</span> · {topic.subject}
+            {tx.t('timer.onPrefix')} <span className="text-ink">{topic.name}</span> ·{' '}
+            {topic.subject}
           </>
         ) : (
-          'No topic chosen'
+          tx.t('timer.noTopic')
         )}
       </p>
 
@@ -114,7 +117,7 @@ export function FocusTimer({ onSettings }: { onSettings: () => void }) {
           means "how close is this habit to its goal" and nothing else. */}
       <div
         className="flex justify-center gap-1.5 mb-5"
-        aria-label={`Session ${inCycle} of ${t.interval} before a long break`}
+        aria-label={tx.t('timer.cycle', { n: inCycle, total: t.interval })}
       >
         {Array.from({ length: t.interval }, (_, i) => (
           <motion.span
@@ -134,13 +137,17 @@ export function FocusTimer({ onSettings }: { onSettings: () => void }) {
           className="min-w-[116px]"
           onClick={t.running ? t.pause : t.start}
         >
-          {t.running ? 'Pause' : t.status === 'paused' ? 'Resume' : 'Start'}
+          {t.running
+            ? tx.t('timer.pause')
+            : t.status === 'paused'
+              ? tx.t('timer.resume')
+              : tx.t('timer.start')}
         </Button>
         <Button size="lg" icon="restart_alt" onClick={t.reset} disabled={t.status === 'idle'}>
-          Reset
+          {tx.t('timer.reset')}
         </Button>
         <Button variant="ghost" size="lg" icon="skip_next" onClick={t.skip}>
-          Skip
+          {tx.t('timer.skip')}
         </Button>
       </div>
 
@@ -150,7 +157,7 @@ export function FocusTimer({ onSettings }: { onSettings: () => void }) {
         className="pressable mx-auto mt-4 inline-flex items-center gap-1.5 h-8 rounded px-2.5 font-ui text-meta text-ink-3 hover:text-ink hover:bg-action-soft"
       >
         <Icon name="tune" className="text-[15px]" />
-        Timer settings
+        {tx.t('timer.settings')}
       </button>
     </section>
   );

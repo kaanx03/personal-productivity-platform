@@ -9,6 +9,7 @@ import { doneByLink, focusFactor, linkOf, type HabitLink } from '../../domain/li
 import type { DayRating, Habit } from '../../domain/types';
 import { dueOn, isWeekly, weeklyStreak } from '../../domain/weekly';
 import { cardVariants, smooth } from '../../lib/motion';
+import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
 import { HabitCard, type HabitCardSize } from './HabitCard';
 import { useHabitLogs, useLinkSources } from './useHabitLogs';
@@ -60,7 +61,8 @@ function HabitsViewInner({
   onNavigate: (view: View) => void;
   onCloseDay: (dateKey: string, rating: DayRating | null) => void;
 }) {
-  const data = useAppStore((s) => s.data);
+  const habits = useAppStore((s) => s.data.habits);
+  const sections = useAppStore((s) => s.data.sections);
   const logs = useHabitLogs();
   const src = useLinkSources();
   const justDone = useAppStore((s) => s.justDone);
@@ -70,7 +72,7 @@ function HabitsViewInner({
 
   const t = todayFn();
   const key = dkey(t);
-  const scheduled = data.habits.filter((h) => dueOn(logs, h, t));
+  const scheduled = habits.filter((h) => dueOn(logs, h, t));
   const wall = wallFor(scheduled.length);
 
   return (
@@ -83,10 +85,11 @@ function HabitsViewInner({
             {scheduled.map((habit) => {
               const link = linkOf(habit);
               const factor = link === 'focus' ? focusFactor(habit) : null;
+              // A page whose section is turned off is not offered; the journal is a sheet.
               const openLink =
                 link === 'journal'
                   ? () => onCloseDay(key, null)
-                  : link
+                  : link && sections[LINK_VIEW[link] as 'study' | 'gym']
                     ? () => onNavigate(LINK_VIEW[link])
                     : undefined;
               return (
@@ -130,13 +133,14 @@ function HabitsViewInner({
           </AnimatePresence>
         </motion.div>
       ) : (
-        <Empty hasHabits={data.habits.some((h) => !h.archived)} onAdd={onAdd} />
+        <Empty hasHabits={habits.some((h) => !h.archived)} onAdd={onAdd} />
       )}
     </>
   );
 }
 
 function Empty({ hasHabits, onAdd }: { hasHabits: boolean; onAdd: () => void }) {
+  const { t } = useI18n();
   return (
     <motion.div
       layout
@@ -149,16 +153,14 @@ function Empty({ hasHabits, onAdd }: { hasHabits: boolean; onAdd: () => void }) 
         <Icon name={hasHabits ? 'weekend' : 'add_photo_alternate'} className="text-[24px]" />
       </span>
       <h2 className="font-display text-title-md text-ink">
-        {hasHabits ? 'A rest day' : 'Start with one habit'}
+        {hasHabits ? t('wall.restTitle') : t('wall.startTitle')}
       </h2>
       <p className="text-body text-ink-3 mt-2 max-w-[38ch]">
-        {hasHabits
-          ? 'Nothing is scheduled today. Habits only count on the days you pick for them.'
-          : 'Pick something you want to do most days, give it a picture, and it becomes a card you either earn or you do not.'}
+        {hasHabits ? t('wall.restBody') : t('wall.startBody')}
       </p>
       {hasHabits ? null : (
         <Button variant="primary" icon="add" className="mt-6" onClick={onAdd}>
-          New habit
+          {t('header.newHabit')}
         </Button>
       )}
     </motion.div>

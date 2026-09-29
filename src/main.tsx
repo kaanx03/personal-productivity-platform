@@ -1,11 +1,11 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './app/App';
-import { boot, widgetName } from './db/boot';
-import { WIDGETS } from './lib/widgetPref';
-import type { WidgetName } from './lib/platform';
-import { WidgetRoot } from './widgets/WidgetRoot';
+import { boot } from './db/boot';
+import { isTauri } from './lib/platform';
 import { isDarkMode, storedMode, systemPrefersDark } from './lib/themePref';
+import { t } from './i18n';
+import { toast } from './lib/toast';
 import { useAppStore } from './store/useAppStore';
 import './styles/index.css';
 
@@ -23,25 +23,61 @@ if (isDarkMode(storedMode(), systemPrefersDark())) document.documentElement.data
 // wherever the last session happened to be scrolled to.
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
+// Preferences of removed features are forgotten once rather than left behind: the desktop
+// widgets (which were out, and where) and the language choice (the app is English only).
+try {
+  for (const k of Object.keys(localStorage)) {
+    if (k === 'aura.widgets' || k === 'aura.lang' || k.startsWith('aura.widget.pos.')) {
+      localStorage.removeItem(k);
+    }
+  }
+} catch {
+  // Storage unavailable: there is nothing to forget.
+}
+
+// The installed app is not a browser tab. WebView2's own menu (Refresh, Save as, Print) and
+// F5 / Ctrl+R would reload the page under the user — an open sheet gone, the last
+// quarter-second of changes perhaps unwritten. Text fields keep their menu for copy and paste.
+if (import.meta.env.PROD && isTauri()) {
+  window.addEventListener('contextmenu', (e) => {
+    const el = e.target as HTMLElement | null;
+    if (!el?.closest('input, textarea, [contenteditable="true"]')) e.preventDefault();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r')) {
+      e.preventDefault();
+    }
+  });
+}
+
 /**
  * The record is loaded before the first render — from SQLite in the desktop app, from
  * `localStorage` in a browser (`db/boot.ts`) — so nothing ever paints the empty state and
- * then jumps. If loading fails the app still opens, on whatever the store holds, and says
- * so in the console rather than showing a blank window.
+ * then jumps. If loading fails it is tried once more a second later (a file held for a
+ * moment at login, by a virus scan say); if it still fails the app opens on whatever the
+ * store holds and says so on screen, since nothing entered then can be saved.
  */
-const isWidget = (w: string): w is WidgetName => (WIDGETS as readonly string[]).includes(w);
+async function load(): Promise<boolean> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await boot();
+      return true;
+    } catch (e) {
+      console.error('Aura: could not load the record', e);
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+  return false;
+}
 
 async function start() {
-  try {
-    await boot();
-  } catch (e) {
-    console.error('Aura: could not load the record', e);
+  const loaded = await load();
+  if (!loaded && isTauri()) {
+    toast.stuck(t('app.loadFailed'));
   }
-  // A desktop widget's window is the same bundle with `?widget=`; it shows only its card.
-  const widget = widgetName();
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
-      {widget && isWidget(widget) ? <WidgetRoot name={widget} /> : <App />}
+      <App />
     </React.StrictMode>,
   );
 }

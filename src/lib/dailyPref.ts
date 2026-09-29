@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { BURN_LIMITS, EAT_LIMITS } from '../domain/profile';
 
 const KEY = 'aura.daily';
 
@@ -26,9 +27,6 @@ export const DEFAULT_DAILY: DailyPref = {
   eatTarget: 2200,
   burnTarget: 500,
 };
-
-export const EAT_LIMITS = { min: 800, max: 6000 } as const;
-export const BURN_LIMITS = { min: 50, max: 3000 } as const;
 
 const clampNumber = (n: number, min: number, max: number, fallback: number): number =>
   Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;

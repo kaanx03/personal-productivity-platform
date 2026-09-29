@@ -2,8 +2,7 @@ import { memo, useMemo } from 'react';
 import { motion } from 'motion/react';
 import { categoryImage } from '../../assets/backgrounds';
 import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
-import { dkey, longDate, pkey, today as todayFn } from '../../domain/dates';
-import { num, plural } from '../../domain/format';
+import { WEEK, dkey, pkey, today as todayFn } from '../../domain/dates';
 import {
   liftsOf,
   liftsOn,
@@ -16,14 +15,13 @@ import {
 import { plannedPerWeek, plannedWeekdays } from '../../domain/links';
 import { latestWeight, weightSeries } from '../../domain/nutrition';
 import type { Workout } from '../../domain/types';
+import { useI18n } from '../../i18n';
 import { smooth } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
 import { NutritionCard } from '../nutrition/NutritionCard';
 import { WeightCard } from '../nutrition/WeightCard';
 import { Progress } from './Progress';
 import { WorkoutCard } from './Workout';
-
-const D1 = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 /**
  * Each section rises in after the one above it. The page used to arrive all at once — a
@@ -54,6 +52,7 @@ function GymPageInner() {
   const weights = useAppStore((s) => s.data.weights);
   const habits = useAppStore((s) => s.data.habits);
 
+  const tx = useI18n();
   const t = todayFn();
   const key = dkey(t);
   // Progress reads saved workouts only. The hero also counts the one being entered, so
@@ -67,10 +66,10 @@ function GymPageInner() {
   const today = liftsOn(live, key);
   const title =
     draft && draft.date === key
-      ? draft.name.trim() || 'Workout'
+      ? draft.name.trim() || tx.t('overview.workout')
       : workoutsOn(workouts, key)
           .map((w) => w.name)
-          .join(' + ') || 'Workout';
+          .join(' + ') || tx.t('overview.workout');
 
   const week = trainingWeek(live, t);
   const trained = week.filter((d) => d.trained).length;
@@ -89,7 +88,7 @@ function GymPageInner() {
       <motion.section
         {...rise(0)}
         className="on-dark relative isolate overflow-hidden rounded-lg px-6 md:px-9 py-7 md:py-8"
-        aria-label="Gym"
+        aria-label={tx.t('nav.gym')}
       >
         {hero ? (
           <img
@@ -109,24 +108,26 @@ function GymPageInner() {
           }}
         />
 
-        <p className="font-ui text-label uppercase text-white/70">Gym · {longDate(t)}</p>
+        <p className="font-ui text-label uppercase text-white/70">
+          {tx.t('gym.eyebrow', { date: tx.longDate(t) })}
+        </p>
         <h1 className="mt-2 font-display text-display text-white">{title}</h1>
 
         <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-5">
-          <HeroStat label="Today">
-            <AnimatedNumber value={setsOf(today)} step={1} format={(v) => plural(v, 'set')} />
+          <HeroStat label={tx.t('common.today')}>
+            <AnimatedNumber value={setsOf(today)} step={1} format={(v) => tx.tn('count.set', v)} />
           </HeroStat>
-          <HeroStat label="Lifted today">
-            <AnimatedNumber value={volumeOf(today)} step={10} format={(v) => `${num(v)} kg`} />
+          <HeroStat label={tx.t('gym.liftedToday')}>
+            <AnimatedNumber value={volumeOf(today)} step={10} format={(v) => `${tx.num(v)} kg`} />
           </HeroStat>
-          <HeroStat label="This week">{`${num(weekVolume(live, t))} kg`}</HeroStat>
+          <HeroStat label={tx.t('week.title')}>{`${tx.num(weekVolume(live, t))} kg`}</HeroStat>
           <div className="min-w-0">
             <p className="font-ui text-label uppercase text-white/70">
               {planned.size
-                ? `Trained ${plannedDone} of ${plannedWeek.length} planned days`
+                ? tx.t('overview.trainedPlanned', { done: plannedDone, total: plannedWeek.length })
                 : perWeek
-                  ? `Trained ${trained} of ${perWeek} this week`
-                  : `Trained ${trained} of 7 days`}
+                  ? tx.t('overview.trainedWeekly', { done: trained, total: perWeek })
+                  : tx.t('gym.trainedDays', { done: trained })}
             </p>
             <div className="mt-2 flex gap-1.5">
               {week.map((d, i) => {
@@ -134,7 +135,7 @@ function GymPageInner() {
                 return (
                   <span key={d.key} className="flex flex-col items-center gap-1">
                     <span
-                      title={plan ? 'Planned' : undefined}
+                      title={plan ? tx.t('gym.planned') : undefined}
                       className={`w-6 h-6 rounded-sm ${
                         d.trained
                           ? 'bg-white'
@@ -152,7 +153,7 @@ function GymPageInner() {
                     <span
                       className={`font-ui text-label ${plan || !planned.size ? 'text-white/70' : 'text-white/55'}`}
                     >
-                      {D1[i]}
+                      {tx.day(WEEK[i], 'min')}
                     </span>
                   </span>
                 );
@@ -162,7 +163,7 @@ function GymPageInner() {
         </div>
         {weight ? (
           <p className="mt-5 font-ui text-meta text-white/70">
-            Body weight <span className="text-white">{weight.kg.toFixed(1)} kg</span>
+            {tx.t('gym.bodyWeight')} <span className="text-white">{tx.fixed(weight.kg, 1)} kg</span>
           </p>
         ) : null}
       </motion.section>

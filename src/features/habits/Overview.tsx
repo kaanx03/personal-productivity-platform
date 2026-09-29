@@ -2,11 +2,10 @@ import { memo } from 'react';
 import { motion } from 'motion/react';
 import { Icon } from '../../components/ui/Icon';
 import type { View } from '../../app/nav';
-import { dkey, pkey, shortDate, today as todayFn } from '../../domain/dates';
-import { RATING_LABEL, isEvening, ratingColor, ratingSeries, ratingStats } from '../../domain/days';
-import { formatDuration } from '../../domain/duration';
+import { cycleNow, predictedDays } from '../../domain/cycle';
+import { WEEK, addDays, dkey, pkey, today as todayFn } from '../../domain/dates';
+import { isEvening, ratingColor, ratingSeries, ratingStats } from '../../domain/days';
 import { focusOn, focusTotal, focusWeek } from '../../domain/focus';
-import { num, plural } from '../../domain/format';
 import { habitValue } from '../../domain/habits';
 import { habitsLinkedTo, plannedPerWeek, plannedWeekdays } from '../../domain/links';
 import {
@@ -28,12 +27,10 @@ import {
 } from '../../domain/nutrition';
 import { scaleColor } from '../../domain/scale';
 import { dueOn } from '../../domain/weekly';
-import { useDailyPref } from '../../lib/dailyPref';
 import { smooth, stagger } from '../../lib/motion';
+import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
 import { useHabitLogs } from './useHabitLogs';
-
-const D1 = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 /**
  * The rest of the day, one card per page, under the habits.
@@ -45,16 +42,29 @@ const D1 = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
  * toward a count, and the mood squares wear the rating's colours with the number in them;
  */
 function OverviewInner({ onNavigate }: { onNavigate: (view: View) => void }) {
+  const sections = useAppStore((s) => s.data.sections);
+  // One card per page in use; calories and weight live on Gym, so they go with it.
+  const cards = [
+    sections.study &&
+      ((i: number) => <StudyReport key="study" index={i} onOpen={() => onNavigate('study')} />),
+    sections.gym &&
+      ((i: number) => <GymReport key="gym" index={i} onOpen={() => onNavigate('gym')} />),
+    sections.gym &&
+      ((i: number) => <BodyReport key="body" index={i} onOpen={() => onNavigate('gym')} />),
+    sections.mood &&
+      ((i: number) => <MoodReport key="mood" index={i} onOpen={() => onNavigate('mood')} />),
+    sections.cycle &&
+      ((i: number) => <CycleReport key="cycle" index={i} onOpen={() => onNavigate('cycle')} />),
+  ].filter((c): c is (i: number) => React.ReactElement => Boolean(c));
+  const tx = useI18n();
+  if (!cards.length) return null;
   return (
     <section aria-labelledby="overview-title">
       <h2 id="overview-title" className="font-sans text-title-lg text-ink">
-        Overview
+        {tx.t('overview.title')}
       </h2>
       <div className="mt-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-        <StudyReport index={2} onOpen={() => onNavigate('study')} />
-        <GymReport index={3} onOpen={() => onNavigate('gym')} />
-        <BodyReport index={4} onOpen={() => onNavigate('gym')} />
-        <MoodReport index={5} onOpen={() => onNavigate('mood')} />
+        {cards.map((card, i) => card(i))}
       </div>
     </section>
   );
@@ -116,6 +126,7 @@ function Foot({ children }: { children: React.ReactNode }) {
 
   const key = dkey(day);
   const extras = extrasOn(extraMap, key);
+  const tx = useI18n();
 
   return (
       <span className="mt-4 grid grid-cols-5 gap-1.5 w-full">
@@ -135,8 +146,11 @@ function Foot({ children }: { children: React.ReactNode }) {
       <Foot>
         <span className="block">
           {next
+                time: clockAt(next.at),
+              })
         </span>
         <span className="block">
+          {extras.length ? tx.tn('count.extra', extras.length) : tx.t('overview.noExtras')}
         </span>
       </Foot>
     </Report>
@@ -145,9 +159,18 @@ function Foot({ children }: { children: React.ReactNode }) {
 
   const key = dkey(todayFn());
   // Three rows keep the card the height of its neighbours; the rest are counted below.
+  const tx = useI18n();
 
   return (
+    <Report
+      index={index}
+      icon="radio_button_checked"
+      onOpen={onOpen}
+    >
         <>
+          <Figure
+            unit={tx.t('overview.complete')}
+          />
           <span className="mt-4 block w-full space-y-2.5">
             {shown.map((d) => {
               return (
@@ -155,7 +178,7 @@ function Foot({ children }: { children: React.ReactNode }) {
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="text-body-sm text-ink truncate">{d.name}</span>
                     <span className="shrink-0 figure text-num-sm text-ink-2">
-                      {num(count)} / {num(d.target)}
+                      {tx.num(count)} / {tx.num(d.target)}
                     </span>
                   </span>
                   <span className="mt-1 block h-1 rounded-full bg-surface-sunken overflow-hidden">
@@ -176,7 +199,6 @@ function Foot({ children }: { children: React.ReactNode }) {
         </>
       ) : (
         <>
-          <Figure value="None yet" />
         </>
       )}
     </Report>
@@ -196,10 +218,11 @@ function StudyReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   const logs = useHabitLogs();
   const goal = habitsLinkedTo(habits, 'focus').find((h) => dueOn(logs, h, t));
   const goalRatio = goal && goal.target > 0 ? habitValue(logs, goal, dkey(t)) / goal.target : 0;
+  const tx = useI18n();
 
   return (
-    <Report index={index} icon="menu_book" title="Study" onOpen={onOpen}>
-      <Figure value={formatDuration(focusOn(focus, dkey(t)))} unit="focused today" />
+    <Report index={index} icon="menu_book" title={tx.t('overview.study')} onOpen={onOpen}>
+      <Figure value={tx.duration(focusOn(focus, dkey(t)))} unit={tx.t('overview.focusedToday')} />
       {/* The week as seven bars, Monday first. Ink, not the ramp: focus time is a total. */}
       <span className="mt-4 grid grid-cols-7 gap-1.5 w-full" aria-hidden="true">
         {week.map((d, i) => (
@@ -213,19 +236,24 @@ function StudyReport({ index, onOpen }: { index: number; onOpen: () => void }) {
               />
             </span>
             <span className={`font-ui text-label ${d.current ? 'text-ink' : 'text-ink-3'}`}>
-              {D1[i]}
+              {tx.day(WEEK[i], 'min')}
             </span>
           </span>
         ))}
       </span>
       <Foot>
-        <span className="block">This week {formatDuration(focusTotal(week))}</span>
+        <span className="block">
+          {tx.t('overview.thisWeek', { time: tx.duration(focusTotal(week)) })}
+        </span>
         <span className="block truncate">
           {goal
-            ? `${goal.name}: ${Math.round(Math.min(1, goalRatio) * 100)}% of today's goal`
+            ? tx.t('overview.goalPct', {
+                name: goal.name,
+                pct: String(Math.round(Math.min(1, goalRatio) * 100)),
+              })
             : active
-              ? `On: ${active.name} · ${active.subject}`
-              : 'No topic on'}
+              ? tx.t('overview.onTopic', { topic: active.name, subject: active.subject })
+              : tx.t('overview.noTopic')}
         </span>
       </Foot>
     </Report>
@@ -253,18 +281,25 @@ function GymReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   const perWeek = plannedPerWeek(habits, 'gym');
   const sets = today.reduce((n, w) => n + workoutSets(w), 0);
   const volume = today.reduce((n, w) => n + workoutVolume(w), 0);
+  const tx = useI18n();
 
   return (
-    <Report index={index} icon="fitness_center" title="Gym" onOpen={onOpen}>
+    <Report index={index} icon="fitness_center" title={tx.t('overview.gym')} onOpen={onOpen}>
       <Figure
         value={
           today.length
             ? today.map((w) => w.name).join(' + ')
             : draft && draft.date === key
-              ? draft.name || 'Workout'
-              : 'Not yet'
+              ? draft.name || tx.t('overview.workout')
+              : tx.t('overview.notYet')
         }
-        unit={today.length ? undefined : draft && draft.date === key ? 'in progress' : undefined}
+        unit={
+          today.length
+            ? undefined
+            : draft && draft.date === key
+              ? tx.t('overview.inProgress')
+              : undefined
+        }
       />
       {/* The week, Monday first: a filled square for a day trained. */}
       <span className="mt-4 grid grid-cols-7 gap-1.5 w-full">
@@ -276,7 +311,7 @@ function GymReport({ index, onOpen }: { index: number; onOpen: () => void }) {
               }`}
             />
             <span className={`font-ui text-label ${d.key === key ? 'text-ink' : 'text-ink-3'}`}>
-              {D1[i]}
+              {tx.day(WEEK[i], 'min')}
             </span>
           </span>
         ))}
@@ -284,19 +319,28 @@ function GymReport({ index, onOpen }: { index: number; onOpen: () => void }) {
       <Foot>
         <span className="block">
           {today.length
-            ? `${plural(sets, 'set')} · ${num(volume)} kg`
+            ? tx.t('overview.setsVolume', { sets: tx.tn('count.set', sets), kg: volume })
             : planned.size
-              ? `Trained ${week.filter((d) => d.trained && planned.has(pkey(d.key).getDay())).length} of ${week.filter((d) => planned.has(pkey(d.key).getDay())).length} planned days`
+              ? tx.t('overview.trainedPlanned', {
+                  done: week.filter((d) => d.trained && planned.has(pkey(d.key).getDay())).length,
+                  total: week.filter((d) => planned.has(pkey(d.key).getDay())).length,
+                })
               : perWeek
-                ? `Trained ${week.filter((d) => d.trained).length} of ${perWeek} this week`
-                : `Trained ${week.filter((d) => d.trained).length} of 7 days this week`}
+                ? tx.t('overview.trainedWeekly', {
+                    done: week.filter((d) => d.trained).length,
+                    total: perWeek,
+                  })
+                : tx.t('overview.trainedDays', { done: week.filter((d) => d.trained).length })}
         </span>
         <span className="block truncate">
           {next
-            ? `Up next: ${next.name}`
+            ? tx.t('overview.upNext', { name: next.name })
             : last
-              ? `Last: ${last.name}, ${shortDate(pkey(last.date).getTime())}`
-              : 'No workouts yet'}
+              ? tx.t('overview.last', {
+                  name: last.name,
+                  date: tx.shortDate(pkey(last.date).getTime()),
+                })
+              : tx.t('overview.noWorkouts')}
         </span>
       </Foot>
     </Report>
@@ -307,7 +351,7 @@ function BodyReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   const meals = useAppStore((s) => s.data.meals);
   const burned = useAppStore((s) => s.data.burned);
   const weights = useAppStore((s) => s.data.weights);
-  const eatTarget = useDailyPref((s) => s.pref.eatTarget);
+  const eatTarget = useAppStore((s) => s.data.goals.eat);
   const t = todayFn();
   const key = dkey(t);
   const eaten = kcalOn(meals, key);
@@ -316,12 +360,13 @@ function BodyReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   const series = weightSeries(weights, t, 30);
   const weight = latestWeight(series);
   const change = weightChange(series);
+  const tx = useI18n();
 
   return (
-    <Report index={index} icon="local_dining" title="Calories and weight" onOpen={onOpen}>
+    <Report index={index} icon="local_dining" title={tx.t('overview.body')} onOpen={onOpen}>
       {/* What was eaten leads, its bar filling toward the eating goal; the burn is a small
           line under it. It used to net the two and read "1,000 over 2,400". */}
-      <Figure value={num(eaten)} unit="kcal eaten" />
+      <Figure value={tx.num(eaten)} unit={tx.t('overview.kcalEaten')} />
       <span className="mt-4 block w-full h-[5px] rounded-sm bg-surface-sunken overflow-hidden">
         <motion.span
           className="block h-full rounded-sm bg-ink"
@@ -330,17 +375,22 @@ function BodyReport({ index, onOpen }: { index: number; onOpen: () => void }) {
           transition={smooth}
         />
       </span>
-      <span className="mt-2 block font-ui text-meta text-ink-3">{num(out)} kcal burned</span>
+      <span className="mt-2 block font-ui text-meta text-ink-3">
+        {tx.t('overview.kcalBurned', { n: out })}
+      </span>
       <Foot>
         {weight ? (
           <>
-            Weight <span className="text-ink-2">{weight.kg.toFixed(1)} kg</span>
+            {tx.t('overview.weight')}{' '}
+            <span className="text-ink-2">{tx.fixed(weight.kg, 1)} kg</span>
             {change !== undefined && Math.abs(change) >= 0.05
-              ? ` · ${change > 0 ? '+' : '−'}${Math.abs(change).toFixed(1)} kg in 30 days`
+              ? tx.t('overview.weightChange', {
+                  change: `${change > 0 ? '+' : '−'}${tx.fixed(Math.abs(change), 1)}`,
+                })
               : ''}
           </>
         ) : (
-          'No weight logged'
+          tx.t('overview.noWeight')
         )}
       </Foot>
     </Report>
@@ -353,12 +403,13 @@ function MoodReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   const series = ratingSeries(days, t, 7);
   const stats = ratingStats(series);
   const todayEntry = days[dkey(t)];
+  const tx = useI18n();
 
   return (
-    <Report index={index} icon="mood" title="Mood" onOpen={onOpen}>
+    <Report index={index} icon="mood" title={tx.t('overview.mood')} onOpen={onOpen}>
       <Figure
-        value={stats.average !== undefined ? num(stats.average) : '—'}
-        unit={stats.average !== undefined ? 'average, last 7 days' : 'no days rated this week'}
+        value={stats.average !== undefined ? tx.num(stats.average) : '—'}
+        unit={stats.average !== undefined ? tx.t('overview.avg7') : tx.t('overview.noneRated')}
       />
       {/* The week, oldest first: each day in its rating's colour, with the number in it so
           the colour is never the only thing saying how the day went. The number is white on
@@ -378,22 +429,91 @@ function MoodReport({ index, onOpen }: { index: number; onOpen: () => void }) {
                     }
                   : { boxShadow: 'inset 0 0 0 1px rgb(var(--c-ink) / 0.14)' }
               }
-              title={`${shortDate(d.date.getTime())} · ${d.rating ? RATING_LABEL[d.rating] : 'not rated'}`}
+              title={`${tx.shortDate(d.date.getTime())} · ${d.rating ? tx.t(`rating.${d.rating}`) : tx.t('overview.notRated')}`}
             >
               {d.rating ?? ''}
             </span>
             <span className={`font-ui text-label ${d.current ? 'text-ink' : 'text-ink-3'}`}>
-              {D1[(d.date.getDay() + 6) % 7]}
+              {tx.day(d.date.getDay(), 'min')}
             </span>
           </span>
         ))}
       </span>
       <Foot>
         {todayEntry
-          ? `Today: ${RATING_LABEL[todayEntry.rating]}`
+          ? tx.t('overview.todayRated', { rating: tx.t(`rating.${todayEntry.rating}`) })
           : isEvening(new Date())
-            ? 'Today is open — close it with a rating.'
-            : 'Today closes from 20:00.'}
+            ? tx.t('overview.todayOpen')
+            : tx.t('overview.closesAt')}
+      </Foot>
+    </Report>
+  );
+}
+
+/**
+ * The cycle: the day of it (or of the period), the week around today as the calendar draws
+ * it — ink for flow, a dashed outline for what is expected — and when the next is due.
+ */
+function CycleReport({ index, onOpen }: { index: number; onOpen: () => void }) {
+  const log = useAppStore((s) => s.data.cycle);
+  const tx = useI18n();
+  const t = todayFn();
+  const now = cycleNow(log, t);
+  const expected = predictedDays(log, t);
+  // Three days back, today, three ahead: unlike a week of effort, a cycle is read forward.
+  const week = Array.from({ length: 7 }, (_, i) => addDays(t, i - 3));
+
+  return (
+    <Report index={index} icon="water_drop" title={tx.t('nav.cycle')} onOpen={onOpen}>
+      <Figure
+        value={now ? tx.num(now.periodDay ?? now.day) : '—'}
+        unit={
+          !now
+            ? tx.t('overview.cycleNone')
+            : now.periodDay !== null
+              ? tx.t('overview.periodDay')
+              : tx.t('overview.cycleDay')
+        }
+      />
+      <span className="mt-4 grid grid-cols-7 gap-1.5 w-full">
+        {week.map((d) => {
+          const k = dkey(d);
+          const flow = log[k]?.flow ?? 0;
+          return (
+            <span key={k} className="flex flex-col items-center gap-1 min-w-0">
+              <span
+                className={`grid place-items-center w-full h-8 rounded-sm ${
+                  flow < 2 && expected.has(k) ? 'border border-dashed border-ink-3' : ''
+                }`}
+                style={
+                  flow >= 2
+                    ? {
+                        backgroundColor: `rgb(var(--c-ink) / ${flow === 2 ? 0.3 : flow === 3 ? 0.6 : 0.9})`,
+                      }
+                    : flow === 1 || !expected.has(k)
+                      ? { boxShadow: 'inset 0 0 0 1px rgb(var(--c-ink) / 0.14)' }
+                      : undefined
+                }
+                title={`${tx.shortDate(d.getTime())}${flow ? ` · ${tx.t(`flow.${flow}`)}` : ''}`}
+              >
+                {flow === 1 ? <span className="w-1.5 h-1.5 rounded-full bg-ink" /> : null}
+              </span>
+              <span className={`font-ui text-label ${k === dkey(t) ? 'text-ink' : 'text-ink-3'}`}>
+                {tx.day(d.getDay(), 'min')}
+              </span>
+            </span>
+          );
+        })}
+      </span>
+      <Foot>
+        {/* Weeks past due, the log has most likely stopped: ask for it rather than count. */}
+        {!now || now.late > 30
+          ? tx.t('overview.cycleLog')
+          : now.late > 0
+            ? tx.tn('overview.cycleLate', now.late)
+            : now.until === 0
+              ? tx.t('overview.cycleDue')
+              : tx.tn('overview.cycleNext', now.until)}
       </Foot>
     </Report>
   );

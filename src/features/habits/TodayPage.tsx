@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import type { View } from '../../app/nav';
 import type { DayRating, Habit } from '../../domain/types';
+import { useAppStore } from '../../store/useAppStore';
 import { CloseDayCard } from '../mood/CloseDayCard';
 import { DayHeader } from './DayHeader';
 import { HabitsView } from './HabitsView';
@@ -24,10 +25,11 @@ function TodayPageInner({
   onCloseDay: (dateKey: string, rating: DayRating | null) => void;
   onNavigate: (view: View) => void;
 }) {
+  const moodOn = useAppStore((s) => s.data.sections.mood);
   return (
     <>
       <DayHeader />
-      <CloseDayCard onCloseDay={onCloseDay} />
+      {moodOn ? <CloseDayCard onCloseDay={onCloseDay} /> : null}
       <HabitsView
         onAdd={onAddHabit}
         onEdit={onEditHabit}

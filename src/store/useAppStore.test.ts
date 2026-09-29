@@ -69,25 +69,70 @@ describe('normalizeState', () => {
 });
 
 describe('focus and topics', () => {
-  it('credits focus minutes to the day and to the active topic', () => {
+  it('credits focus minutes to the day and to the topic being studied', () => {
     const st = useAppStore.getState();
     st.addTopic('Java', 'Generics');
     const id = useAppStore.getState().data.topics[0].id;
-    st.setActiveTopic(id);
+    st.setTopicStatus(id, 'doing');
     st.logFocus(25);
     const d = useAppStore.getState().data;
+    expect(d.activeTopic).toBe(id);
     expect(d.focus[k()]).toBe(25);
     expect(d.topics[0].minutes).toBe(25);
   });
 
-  it('stops crediting a topic once it is done', () => {
+  it('credits no topic while none is studied', () => {
+    const st = useAppStore.getState();
+    st.addTopic('Java', 'Generics');
+    st.logFocus(25);
+    const d = useAppStore.getState().data;
+    expect(d.activeTopic).toBeNull();
+    expect(d.focus[k()]).toBe(25);
+    expect(d.topics[0].minutes).toBe(0);
+  });
+
+  it('studies one topic at a time: the one before goes back to To study, keeping its time', () => {
+    const st = useAppStore.getState();
+    st.addTopic('Java', 'Generics');
+    st.addTopic('Java', 'Streams');
+    const [a, b] = useAppStore.getState().data.topics.map((t) => t.id);
+    st.setTopicStatus(a, 'doing');
+    st.logFocus(25);
+    st.setTopicStatus(b, 'doing');
+    st.logFocus(10);
+    const d = useAppStore.getState().data;
+    expect(d.activeTopic).toBe(b);
+    expect(d.topics.map((t) => [t.status, t.minutes])).toEqual([
+      ['todo', 25],
+      ['doing', 10],
+    ]);
+  });
+
+  it('stops crediting a topic once it is done, or back to To study', () => {
     const st = useAppStore.getState();
     st.addTopic('Java', 'Streams');
     const id = useAppStore.getState().data.topics[0].id;
-    st.setActiveTopic(id);
+    st.setTopicStatus(id, 'doing');
     st.setTopicStatus(id, 'done');
     expect(useAppStore.getState().data.activeTopic).toBeNull();
     expect(useAppStore.getState().data.topics[0].doneOn).toBe(k());
+    st.setTopicStatus(id, 'doing');
+    st.setTopicStatus(id, 'todo');
+    expect(useAppStore.getState().data.activeTopic).toBeNull();
+  });
+
+  it('corrects a day credited by mistake, down to nothing, and leaves the topics alone', () => {
+    const st = useAppStore.getState();
+    st.addTopic('Java', 'Generics');
+    st.setTopicStatus(useAppStore.getState().data.topics[0].id, 'doing');
+    st.logFocus(25);
+    st.setFocusOn(k(), 0);
+    expect(useAppStore.getState().data.focus[k()]).toBe(0);
+    st.setFocusOn('2026-09-21', 40);
+    expect(useAppStore.getState().data.focus['2026-09-21']).toBe(40);
+    st.setFocusOn(k(), -10);
+    expect(useAppStore.getState().data.focus[k()]).toBe(0);
+    expect(useAppStore.getState().data.topics[0].minutes).toBe(25);
   });
 });
 
@@ -155,5 +200,86 @@ describe('closeDay', () => {
     });
     st.closeDay('2025-09-25', 7 as never, 'x');
     expect(useAppStore.getState().data.days['2025-09-25']).toBeUndefined();
+  });
+});
+
+describe('the cycle', () => {
+  it('sets a day, toggles a symptom, and forgets a day left empty', () => {
+    const st = useAppStore.getState();
+    st.setCycleDay('2026-09-10', { flow: 3 });
+    st.setCycleDay('2026-09-10', { symptom: 'cramps' });
+    expect(useAppStore.getState().data.cycle['2026-09-10']).toEqual({
+      flow: 3,
+      symptoms: ['cramps'],
+    });
+    st.setCycleDay('2026-09-10', { flow: 0 });
+    st.setCycleDay('2026-09-10', { symptom: 'cramps' });
+    expect(useAppStore.getState().data.cycle['2026-09-10']).toBeUndefined();
+  });
+});
+
+describe('quits', () => {
+  it('adds, edits, slips and removes, keeping each run', () => {
+    const st = useAppStore.getState();
+    const before = useAppStore.getState().data.quits.length;
+    st.addQuit({ name: '  Smoking ', since: '2026-01-01', dailyCost: 12.345 });
+    st.addQuit({ name: '   ', since: '2026-01-01', dailyCost: null });
+    let quits = useAppStore.getState().data.quits;
+    expect(quits).toHaveLength(before + 1);
+    const q = quits[quits.length - 1];
+    expect(q).toMatchObject({ name: 'Smoking', since: '2026-01-01', dailyCost: 12.35 });
+
+    // A day after today is not a day it stopped.
+    st.updateQuit(q.id, { name: 'Cigarettes', since: '2999-01-01', dailyCost: null });
+    quits = useAppStore.getState().data.quits;
+    expect(quits.find((x) => x.id === q.id)).toMatchObject({ name: 'Cigarettes', dailyCost: null });
+    expect(quits.find((x) => x.id === q.id)!.since <= dkey(today())).toBe(true);
+
+    st.updateQuit(q.id, { name: 'Cigarettes', since: '2026-01-01', dailyCost: null });
+    const run = st.slipQuit(q.id);
+    expect(run).toMatchObject({ quitId: q.id, started: '2026-01-01', ended: dkey(today()) });
+    expect(useAppStore.getState().data.quits.find((x) => x.id === q.id)!.since).toBe(dkey(today()));
+    // A slip on the first day is still a try.
+    expect(st.slipQuit(q.id)).toMatchObject({ started: dkey(today()), ended: dkey(today()) });
+    expect(st.slipQuit('no such quit')).toBeNull();
+
+    st.removeQuit(q.id);
+    const d = useAppStore.getState().data;
+    expect(d.quits.find((x) => x.id === q.id)).toBeUndefined();
+    expect(d.quitResets.filter((r) => r.quitId === q.id)).toEqual([]);
+  });
+});
+
+  it('sets each through the same checks the record is read with', () => {
+    const st = useAppStore.getState();
+    st.setProfile({ firstName: '  Ayşe ', heightCm: 20, sex: 'female' });
+    st.setGoals({ eat: 100 });
+    const d = useAppStore.getState().data;
+    expect(d.profile.firstName).toBe('Ayşe');
+    expect(d.profile.heightCm).toBeNull();
+    expect(d.profile.sex).toBe('female');
+    expect(d.goals.eat).toBe(800);
+  });
+
+  it('never keeps the cycle on for a man', () => {
+    const st = useAppStore.getState();
+    st.setProfile({ sex: 'female' });
+    st.setSections({ cycle: true });
+    expect(useAppStore.getState().data.sections.cycle).toBe(true);
+    st.setProfile({ sex: 'male' });
+    expect(useAppStore.getState().data.sections.cycle).toBe(false);
+    st.setSections({ cycle: true });
+    expect(useAppStore.getState().data.sections.cycle).toBe(false);
+  });
+
+  it('starting over clears the person too, so the setup is asked again', () => {
+    const st = useAppStore.getState();
+    st.setProfile({ firstName: 'Kaan', setupDone: true });
+    st.setSections({ gym: false });
+    st.wipe();
+    const d = useAppStore.getState().data;
+    expect(d.profile.firstName).toBe('');
+    expect(d.profile.setupDone).toBe(false);
+    expect(d.sections.gym).toBe(true);
   });
 });

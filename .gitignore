@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 coverage
+*.tsbuildinfo
+
+# Made by `pnpm icon` on the way to src-tauri/icons, then removed
+scripts/icon-source.png
 
 # Editor directories and files
 .vscode/*

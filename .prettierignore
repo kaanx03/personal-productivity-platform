@@ -3,7 +3,3 @@ coverage
 pnpm-lock.yaml
 src-tauri/target
 src-tauri/gen
-
-# Source documents — kept exactly as authored.
-aura-design.html
-ROADMAP.md

@@ -4,18 +4,11 @@ import { Button, ConfirmButton } from '../../components/ui/Button';
 import { TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
 import { dkey, today as todayFn } from '../../domain/dates';
-import { formatDuration } from '../../domain/duration';
-import { scaleColor, scaleLabel } from '../../domain/scale';
-import {
-  STATUS_LABEL,
-  cleanName,
-  nextStatus,
-  subjectRatio,
-  subjectsOf,
-  topicsOn,
-} from '../../domain/study';
+import { bandOf, scaleColor } from '../../domain/scale';
+import { cleanName, nextStatus, subjectRatio, subjectsOf, topicsOn } from '../../domain/study';
 import type { Topic } from '../../domain/types';
 import { smooth, snappy } from '../../lib/motion';
+import { useI18n } from '../../i18n';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
 
@@ -27,9 +20,11 @@ import { useAppStore } from '../../store/useAppStore';
  * so no timer is needed — and nothing is deleted, the minutes are in the week already.
  *
  * A topic moves through three states by pressing its label — to study, studying, done.
- * One topic at a time can be *on*: the focus timer credits its minutes there as well as
- * to the day, so a subject ends up knowing how long it actually took. A subject's bar is
- * the ramp, because finishing every topic in it is a goal.
+ * The one Studying is the one the focus timer credits, as well as the day, so a subject
+ * ends up knowing how long it actually took; one topic is studied at a time. (A separate
+ * Focus switch on the right used to choose this, and next to the status it read as a
+ * second, different idea — the owner had it removed.) A subject's bar is the ramp,
+ * because finishing every topic in it is a goal.
  */
 export function Topics() {
   const topics = useAppStore((s) => s.data.topics);
@@ -37,7 +32,7 @@ export function Topics() {
   const addTopic = useAppStore((s) => s.addTopic);
   const setTopicStatus = useAppStore((s) => s.setTopicStatus);
   const removeTopic = useAppStore((s) => s.removeTopic);
-  const setActiveTopic = useAppStore((s) => s.setActiveTopic);
+  const tx = useI18n();
 
   const shown = topicsOn(topics, dkey(todayFn()));
   const subjects = subjectsOf(shown);
@@ -50,16 +45,22 @@ export function Topics() {
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
-    addTopic(subject, name);
+    addTopic(subject.trim() || tx.t('topics.general'), name);
     setName('');
   }
 
   return (
-    <section className="rounded-md bg-surface shadow-card p-6 md:p-7" aria-label="Topics">
+    <section
+      className="rounded-md bg-surface shadow-card p-6 md:p-7"
+      aria-label={tx.t('topics.title')}
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="font-sans text-title-md text-ink">Topics</h2>
+        <h2 className="font-sans text-title-md text-ink">{tx.t('topics.title')}</h2>
         <p className="text-meta text-ink-3">
-          {shown.filter((t) => t.status === 'done').length} of {shown.length} done
+          {tx.t('topics.doneCount', {
+            done: shown.filter((t) => t.status === 'done').length,
+            total: shown.length,
+          })}
         </p>
       </div>
 
@@ -70,19 +71,19 @@ export function Topics() {
         <TextInput
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
-          placeholder="Subject, e.g. Java"
-          aria-label="Subject"
+          placeholder={tx.t('topics.subjectPh')}
+          aria-label={tx.t('topics.subject')}
           maxLength={32}
         />
         <TextInput
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Topic, e.g. Generics"
-          aria-label="Topic"
+          placeholder={tx.t('topics.topicPh')}
+          aria-label={tx.t('topics.topic')}
           maxLength={60}
         />
         <Button type="submit" variant="primary" icon="add" disabled={!name.trim()}>
-          Add topic
+          {tx.t('topics.add')}
         </Button>
       </form>
       {subjects.length > 1 ? (
@@ -117,8 +118,12 @@ export function Topics() {
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <h3 className="font-sans text-title-sm text-ink">{s.name}</h3>
                   <span className="text-meta text-ink-3">
-                    {s.done} of {s.topics.length} · {scaleLabel(ratio).toLowerCase()} ·{' '}
-                    {formatDuration(Math.round(s.minutes))}
+                    {tx.t('topics.subjectLine', {
+                      done: s.done,
+                      total: s.topics.length,
+                      band: tx.t(`scale.${bandOf(ratio)}`).toLowerCase(),
+                      time: tx.duration(Math.round(s.minutes)),
+                    })}
                   </span>
                   <div className="flex-1 min-w-[120px] h-[5px] rounded-sm bg-surface-sunken overflow-hidden">
                     <motion.div
@@ -136,11 +141,11 @@ export function Topics() {
                         key={t.id}
                         topic={t}
                         active={activeTopic === t.id}
-                        onStatus={() => setTopicStatus(t.id, nextStatus(t.status))}
-                        onFocus={() => {
-                          const on = activeTopic === t.id;
-                          setActiveTopic(on ? null : t.id);
-                          if (!on) toast.done(`Focus time now goes to ${t.name}.`);
+                        onStatus={() => {
+                          const next = nextStatus(t.status);
+                          setTopicStatus(t.id, next);
+                          if (next === 'doing')
+                            toast.done(tx.t('topics.focusGoes', { name: t.name }));
                         }}
                         onRemove={() => removeTopic(t.id)}
                       />
@@ -153,9 +158,7 @@ export function Topics() {
         </div>
       ) : (
         <p className="mt-6 text-body-sm text-ink-4">
-          {topics.length
-            ? 'Nothing on the list. Finished topics clear at midnight.'
-            : 'No topics yet. Add a subject and the first thing to learn in it.'}
+          {topics.length ? tx.t('topics.emptyDone') : tx.t('topics.empty')}
         </p>
       )}
     </section>
@@ -164,17 +167,18 @@ export function Topics() {
 
 type TopicRowProps = {
   topic: Topic;
+  /** The topic focus time goes to — the one being studied. */
   active: boolean;
   onStatus: () => void;
-  onFocus: () => void;
   onRemove: () => void;
 };
 
 /** Forwards its ref: `AnimatePresence mode="popLayout"` measures the row it pops. */
 const TopicRow = forwardRef<HTMLLIElement, TopicRowProps>(function TopicRow(
-  { topic, active, onStatus, onFocus, onRemove },
+  { topic, active, onStatus, onRemove },
   ref,
 ) {
+  const tx = useI18n();
   const done = topic.status === 'done';
   return (
     <motion.li
@@ -193,7 +197,7 @@ const TopicRow = forwardRef<HTMLLIElement, TopicRowProps>(function TopicRow(
         onClick={onStatus}
         whileTap={{ scale: 0.95 }}
         transition={snappy}
-        title="Change status"
+        title={tx.t('topics.changeStatus')}
         className={`shrink-0 w-[92px] h-7 inline-flex items-center justify-center gap-1 rounded font-ui text-button-sm transition-colors duration-2 ease-out ${
           done
             ? 'bg-action text-on-action'
@@ -203,7 +207,7 @@ const TopicRow = forwardRef<HTMLLIElement, TopicRowProps>(function TopicRow(
         }`}
       >
         {done ? <Icon name="check" className="text-[14px]" /> : null}
-        {STATUS_LABEL[topic.status]}
+        {tx.t(`status.${topic.status}`)}
       </motion.button>
       <span
         className={`min-w-0 flex-1 truncate text-body-sm ${done ? 'text-ink-3 line-through decoration-ink-4' : 'text-ink'}`}
@@ -211,31 +215,14 @@ const TopicRow = forwardRef<HTMLLIElement, TopicRowProps>(function TopicRow(
         {topic.name}
       </span>
       <span className="figure text-num-sm text-ink-3 shrink-0">
-        {topic.minutes >= 1 ? formatDuration(Math.round(topic.minutes)) : ''}
+        {topic.minutes >= 1 ? tx.duration(Math.round(topic.minutes)) : ''}
       </span>
-      {done ? null : (
-        <button
-          type="button"
-          onClick={onFocus}
-          aria-pressed={active}
-          title={active ? 'Stop crediting focus time here' : 'Credit focus time to this topic'}
-          className={`pressable shrink-0 h-7 px-2 inline-flex items-center gap-1 rounded font-ui text-button-sm ${
-            active ? 'text-ink' : 'text-ink-4 hover:text-ink hover:bg-action-soft'
-          }`}
-        >
-          <Icon
-            name={active ? 'radio_button_checked' : 'radio_button_unchecked'}
-            className="text-[16px]"
-          />
-          {active ? 'On' : 'Focus'}
-        </button>
-      )}
       {/* Asks once: a topic carries the focus time spent on it. */}
       <ConfirmButton
         size="sm"
         icon="close"
-        label={`Remove ${topic.name}`}
-        confirm="Remove"
+        label={tx.t('topics.remove', { name: topic.name })}
+        confirm={tx.t('common.remove')}
         onConfirm={onRemove}
         className="shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100"
       />

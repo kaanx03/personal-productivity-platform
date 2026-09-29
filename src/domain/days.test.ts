@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   JOURNAL_MIN_WORDS,
-  RATING_LABEL,
   canClose,
   isEvening,
   isRating,
@@ -48,7 +47,6 @@ describe('ratings', () => {
   it('wears the ramp: 1 is red, 5 is deep green', () => {
     expect(ratingColor(1)).toBe(SCALE[1].color);
     expect(ratingColor(5)).toBe(SCALE[5].color);
-    expect(RATING_LABEL[3]).toBe('Okay');
   });
 
   it('recognises only whole numbers from 1 to 5', () => {

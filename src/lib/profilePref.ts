@@ -3,15 +3,15 @@ import { create } from 'zustand';
 const KEY = 'aura.profile';
 
 /**
- * Who uses the app — just a name, for the greeting on Today. It is used as typed: the
- * field asks what to call you, so "Kaan" and "Mustafa Kaan" are both right answers.
- *
- * in `AppState`, and never leaves this machine. `welcomed` records that the first-run
- * sheet has been seen, answered or skipped, so it asks once.
+ * The name as earlier versions kept it, a device preference in `localStorage`. The person
+ * is in the record now (`AppState.profile`); this is read once, on the first start of a
+ * version that has the record, to bring the name over (`store/legacyPrefs`). The
+ * "welcomed" flag it also held went with the Welcome sheet — the setup's own
+ * `profile.setupDone` is what the app asks.
  */
-export type Profile = { name: string; welcomed: boolean };
+export type Profile = { name: string };
 
-export const DEFAULT_PROFILE: Profile = { name: '', welcomed: false };
+export const DEFAULT_PROFILE: Profile = { name: '' };
 
 export const NAME_MAX = 40;
 
@@ -19,7 +19,7 @@ export const NAME_MAX = 40;
 export function clampProfile(p: Partial<Profile> | null | undefined): Profile {
   const name =
     typeof p?.name === 'string' ? p.name.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) : '';
-  return { name, welcomed: p?.welcomed === true };
+  return { name };
 }
 
 const read = (): Profile => {

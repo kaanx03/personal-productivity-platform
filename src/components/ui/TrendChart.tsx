@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { smoothArea, smoothLine, type Pt } from '../../domain/chart';
-import { shortDate } from '../../domain/dates';
+import { useI18n } from '../../i18n';
 import { smooth } from '../../lib/motion';
 
 export type TrendPoint = { t: number; v: number };
@@ -38,6 +38,7 @@ export function TrendChart({
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
   const gradientId = useId();
+  const { shortDate } = useI18n();
 
   useLayoutEffect(() => {
     const el = ref.current;

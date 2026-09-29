@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { SCALE, bandOf, scaleColor, scaleLabel, stepOf } from './scale';
+import { en } from '../i18n/en';
+import { SCALE, bandOf, scaleColor, stepOf } from './scale';
 
 describe('scale', () => {
   it('has one named, coloured step per band', () => {
     expect(SCALE).toHaveLength(6);
     for (const step of SCALE) {
-      expect(step.label).not.toBe('');
+      expect(en[`scale.${step.band}`]).toBeTruthy();
       expect(step.color).toMatch(/^#[0-9a-f]{6}$/i);
     }
   });
@@ -35,9 +36,9 @@ describe('scale', () => {
   });
 
   it('names every band, so colour is never the only signal', () => {
-    expect(scaleLabel(0)).toBe('Not started');
-    expect(scaleLabel(0.5)).toBe('Halfway');
-    expect(scaleLabel(1)).toBe('Done');
+    expect(en[`scale.${bandOf(0)}`]).toBe('Not started');
+    expect(en[`scale.${bandOf(0.5)}`]).toBe('Halfway');
+    expect(en[`scale.${bandOf(1)}`]).toBe('Done');
   });
 
   it('exposes the whole step for callers that need the text colour too', () => {

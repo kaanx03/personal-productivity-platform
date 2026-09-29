@@ -1,7 +1,7 @@
 import { wordCount } from './days';
 import { isTimeUnit } from './duration';
 import { workoutSets } from './gym';
-import type { DayMap, FocusMap, Habit, LogMap, Workout, WorkoutDraft } from './types';
+import type { DayEntry, DayMap, FocusMap, Habit, LogMap, Workout, WorkoutDraft } from './types';
 
 /**
  * Habits that fill themselves from the pages.
@@ -26,24 +26,10 @@ export type LinkSources = {
   days: DayMap;
 };
 
-/** The name of the page a link reads from, for the card's button and the form's preview. */
-export const LINK_LABEL: Record<HabitLink, string> = {
-  focus: 'Study',
-  gym: 'Gym',
-  journal: 'Journal',
-};
-
 export const LINK_ICON: Record<HabitLink, string> = {
   focus: 'menu_book',
   gym: 'fitness_center',
   journal: 'edit_note',
-};
-
-/** One line for the habit form, saying where the habit's value will come from. */
-export const LINK_HINT: Record<HabitLink, string> = {
-  focus: 'Counts your Study timer.',
-  gym: 'Done on days you log a workout.',
-  journal: "Done when you close the day's journal.",
 };
 
 const unitOf = (h: Pick<Habit, 'unit'>): string => h.unit.trim().toLowerCase();
@@ -105,6 +91,21 @@ function workoutsFor(src: LinkSources, dateKey: string): Pick<Workout, 'exercise
 }
 
 /**
+ * A day's word count, counted once per entry. `effectiveLogs` reads every closed day each
+ * time the record changes; entries are replaced, never edited in place, so the same object
+ * always has the same text.
+ */
+const words = new WeakMap<DayEntry, number>();
+function wordsOf(entry: DayEntry): number {
+  let n = words.get(entry);
+  if (n === undefined) {
+    n = wordCount(entry.text);
+    words.set(entry, n);
+  }
+  return n;
+}
+
+/**
  * What the page says a linked habit's value is on a day, in the habit's own units. A
  * "just do it" habit reads as its target when the day counts, else 0 — the same values
  * Mark done and Undo write.
@@ -126,7 +127,7 @@ export function linkedValue(habit: Habit, src: LinkSources, dateKey: string): nu
   if (link === 'journal') {
     const entry = src.days[dateKey];
     if (!entry) return 0;
-    return check ? habit.target : wordCount(entry.text);
+    return check ? habit.target : wordsOf(entry);
   }
   return 0;
 }

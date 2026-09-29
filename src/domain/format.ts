@@ -1,14 +1,34 @@
-/** Display formatting. English locale throughout — see CLAUDE.md. */
+import type { Currency } from './types';
 
-/** `num` — up to one decimal, thousands separated. */
+/** Display formatting. */
+
+/** `num` — up to one decimal, thousands separated: `1,234.5`. */
 export const num = (v: number): string => v.toLocaleString('en-US', { maximumFractionDigits: 1 });
+
+/** How each money is marked: its sign, and whether it goes before the figure or after. */
+const MONEY: Record<Currency, { sign: string; after: boolean }> = {
+  TRY: { sign: '₺', after: false },
+  PLN: { sign: 'zł', after: true },
+  USD: { sign: '$', after: false },
+  EUR: { sign: '€', after: false },
+};
+
+/** The sign of a money on its own — `₺`, `zł`, `$`, `€`. */
+export const moneySign = (currency: Currency): string => MONEY[currency].sign;
+
+/**
+ * An amount of money, whole units, grouped: `₺3,000`, `3,000 zł`, `$3,000`. Cents are
+ * noise for what a habit cost or saved.
+ */
+export function money(v: number, currency: Currency): string {
+  const figure = Math.floor(v).toLocaleString('en-US', { maximumFractionDigits: 0 });
+  const { sign, after } = MONEY[currency];
+  return after ? `${figure} ${sign}` : `${sign}${figure}`;
+}
 
 /** Percent, clamped to 0–100 and rounded — every progress indicator goes through this. */
 export const pct = (value: number, target: number): number =>
   target <= 0 ? 0 : Math.min(100, Math.round((value / target) * 100));
-
-/** `1 day` / `7 days` — pluralize a count that is rendered next to a noun. */
-export const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
  * How many decimals a step implies. A step of 1 or 500 means whole numbers; 0.5 means one.

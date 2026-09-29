@@ -11,7 +11,7 @@ const KEY = 'aura.theme';
  */
 export type ThemeMode = 'light' | 'dark' | 'system';
 
-export const THEME_MODES: readonly ThemeMode[] = ['light', 'dark', 'system'];
+const THEME_MODES: readonly ThemeMode[] = ['light', 'dark', 'system'];
 
 export const readMode = (raw: unknown): ThemeMode =>
   THEME_MODES.includes(raw as ThemeMode) ? (raw as ThemeMode) : 'system';
@@ -49,7 +49,7 @@ export const useThemeMode = create<Store>((set) => ({
   },
 }));
 
-// Another window of the app — a desktop widget, or the main window — changed the mode.
+// Another tab of the app (in a browser) changed the mode.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
     if (e.key === KEY) useThemeMode.setState({ mode: readMode(e.newValue) });

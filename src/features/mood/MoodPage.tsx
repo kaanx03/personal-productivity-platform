@@ -3,10 +3,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '../../components/ui/Button';
 import { Segmented } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
-import { dkey, longDate, shortDate, today as todayFn } from '../../domain/dates';
+import { dkey, today as todayFn } from '../../domain/dates';
 import {
   RATINGS,
-  RATING_LABEL,
   journalEntries,
   ratingColor,
   ratingOn,
@@ -15,8 +14,8 @@ import {
   wordCount,
   type RatedDay,
 } from '../../domain/days';
-import { num } from '../../domain/format';
 import type { DayRating } from '../../domain/types';
+import { useI18n } from '../../i18n';
 import { smooth, stagger } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
 import { Insights } from './Insights';
@@ -39,6 +38,7 @@ function MoodPageInner({
   const [range, setRange] = useState<Range>('30');
   // Ten at a time: a year of entries is a long page to render at once.
   const [shown, setShown] = useState(10);
+  const tx = useI18n();
   const t = todayFn();
   const todayKey = dkey(t);
   const series = ratingSeries(days, t, Number(range));
@@ -50,9 +50,11 @@ function MoodPageInner({
     <>
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div className="min-w-0">
-          <p className="font-ui text-label uppercase text-ink-3">Mood</p>
+          <p className="font-ui text-label uppercase text-ink-3">{tx.t('nav.mood')}</p>
           <h1 className="mt-2 font-display text-display-sm text-ink">
-            {stats.average !== undefined ? `${num(stats.average)} average` : 'No days rated yet'}
+            {stats.average !== undefined
+              ? tx.t('mood.average', { n: stats.average })
+              : tx.t('mood.noneRated')}
           </h1>
         </div>
         <Button
@@ -60,29 +62,29 @@ function MoodPageInner({
           icon={closedToday ? 'edit' : 'edit_note'}
           onClick={() => onWrite(todayKey, null)}
         >
-          {closedToday ? "Edit today's entry" : 'Write today'}
+          {closedToday ? tx.t('mood.editToday') : tx.t('mood.writeToday')}
         </Button>
       </header>
 
       <section
         className="rounded-md bg-surface shadow-card p-6 md:p-7"
-        aria-label="Ratings over time"
+        aria-label={tx.t('mood.chartAria')}
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="font-sans text-title-md text-ink">Days</h2>
+            <h2 className="font-sans text-title-md text-ink">{tx.t('mood.days')}</h2>
             <p className="text-meta text-ink-3 mt-1">
-              {stats.rated} of {series.length} days rated
+              {tx.t('mood.rated', { done: stats.rated, total: series.length })}
             </p>
           </div>
           <div className="w-[220px]">
             <Segmented
-              label="Range"
+              label={tx.t('mood.range')}
               value={range}
               onChange={setRange}
               options={[
-                { value: '30', label: '30 days' },
-                { value: '90', label: '90 days' },
+                { value: '30', label: tx.tn('count.day', 30) },
+                { value: '90', label: tx.tn('count.day', 90) },
               ]}
             />
           </div>
@@ -99,7 +101,7 @@ function MoodPageInner({
                   style={{ backgroundColor: ratingColor(r) }}
                   aria-hidden="true"
                 />
-                <span className="font-ui text-meta text-ink-3 truncate">{RATING_LABEL[r]}</span>
+                <span className="font-ui text-meta text-ink-3 truncate">{tx.t(`rating.${r}`)}</span>
               </div>
               <p className="figure text-num-lg text-ink mt-1">{stats.counts[r - 1]}</p>
             </div>
@@ -109,10 +111,10 @@ function MoodPageInner({
 
       <Insights />
 
-      <section aria-label="Journal">
+      <section aria-label={tx.t('mood.journal')}>
         <div className="flex items-baseline justify-between gap-3 mb-4">
-          <h2 className="font-sans text-title-md text-ink">Journal</h2>
-          <p className="text-meta text-ink-3">{entries.length} entries</p>
+          <h2 className="font-sans text-title-md text-ink">{tx.t('mood.journal')}</h2>
+          <p className="text-meta text-ink-3">{tx.tn('count.entry', entries.length)}</p>
         </div>
         {entries.length ? (
           <div className="space-y-3">
@@ -134,14 +136,14 @@ function MoodPageInner({
                   icon="expand_circle_down"
                   onClick={() => setShown((n) => n + 10)}
                 >
-                  Show older entries
+                  {tx.t('mood.older')}
                 </Button>
               </div>
             ) : null}
           </div>
         ) : (
           <p className="rounded-md bg-surface shadow-card px-6 py-10 text-center text-body text-ink-3">
-            Entries appear here as days are closed. The first one can be written tonight.
+            {tx.t('mood.empty')}
           </p>
         )}
       </section>
@@ -153,6 +155,7 @@ function MoodChart({ series }: { series: RatedDay[] }) {
   const [hovered, setHovered] = useState<number | null>(null);
   const shown = hovered !== null ? series[hovered] : null;
   const labelEvery = series.length > 45 ? 15 : 5;
+  const tx = useI18n();
 
   return (
     <div className="mt-6">
@@ -160,16 +163,16 @@ function MoodChart({ series }: { series: RatedDay[] }) {
       <p className="sr-only">
         {series
           .filter((d) => d.rating)
-          .map((d) => `${shortDate(d.date.getTime())}: ${RATING_LABEL[d.rating!]}`)
+          .map((d) => `${tx.shortDate(d.date.getTime())}: ${tx.t(`rating.${d.rating!}`)}`)
           .join(', ')}
       </p>
 
       <div className="h-6 mb-1 text-meta text-ink-3" aria-hidden="true">
         {shown ? (
           <span>
-            {longDate(shown.date)} ·{' '}
+            {tx.longDate(shown.date)} ·{' '}
             <span className="text-ink">
-              {shown.rating ? RATING_LABEL[shown.rating] : 'Not rated'}
+              {shown.rating ? tx.t(`rating.${shown.rating}`) : tx.t('mood.notRated')}
             </span>
           </span>
         ) : null}
@@ -228,7 +231,7 @@ function MoodChart({ series }: { series: RatedDay[] }) {
               }`}
               style={{ left: `${d.current ? 100 : (i / series.length) * 100}%` }}
             >
-              {d.current ? 'Today' : shortDate(d.date.getTime())}
+              {d.current ? tx.t('common.today') : tx.shortDate(d.date.getTime())}
             </span>
           ) : null,
         )}
@@ -254,6 +257,7 @@ function Entry({
 }) {
   const [open, setOpen] = useState(false);
   const long = text.length > 320;
+  const tx = useI18n();
 
   return (
     <motion.article
@@ -269,15 +273,15 @@ function Entry({
           style={{ backgroundColor: ratingColor(rating), color: ratingOn(rating) }}
         >
           <span className="figure">{rating}</span>
-          {RATING_LABEL[rating]}
+          {tx.t(`rating.${rating}`)}
         </span>
         <h3 id={`entry-${dateKey}`} className="font-sans text-title-sm text-ink">
-          {longDate(date)}
+          {tx.longDate(date)}
         </h3>
-        <span className="text-meta text-ink-4">{wordCount(text)} words</span>
+        <span className="text-meta text-ink-4">{tx.tn('count.word', wordCount(text))}</span>
         <span className="flex-1" />
         <Button size="sm" variant="ghost" icon="edit" onClick={onEdit}>
-          Edit
+          {tx.t('common.edit')}
         </Button>
       </div>
 
@@ -299,7 +303,7 @@ function Entry({
           onClick={() => setOpen((o) => !o)}
           className="pressable mt-2 inline-flex items-center gap-1 h-7 px-1.5 -mx-1.5 rounded font-ui text-button-sm text-ink-3 hover:text-ink"
         >
-          {open ? 'Show less' : 'Read all'}
+          {open ? tx.t('mood.showLess') : tx.t('mood.readAll')}
           <Icon name={open ? 'keyboard_arrow_up' : 'keyboard_arrow_down'} className="text-[16px]" />
         </button>
       ) : null}

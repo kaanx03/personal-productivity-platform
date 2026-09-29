@@ -1,5 +1,5 @@
 @import './fonts.css';
-/* Open Sans is the fallback face, not the UI face. Latin + latin-ext only. */
+/* Open Sans is the last fallback face, not the UI face. Latin + latin-ext only. */
 @import '@fontsource/open-sans/latin-400.css';
 @import '@fontsource/open-sans/latin-500.css';
 @import '@fontsource/open-sans/latin-600.css';
@@ -355,14 +355,4 @@
 ::view-transition-new(root) {
   animation-duration: var(--dur-3);
   animation-timing-function: var(--ease-out);
-}
-
-/* ── Desktop widgets ──
-   A widget's window is transparent and frameless; only its card is drawn. Nothing
-   scrolls the window itself, so the page's reserved scrollbar gutter is dropped too. */
-html.widget,
-html.widget body {
-  background: transparent;
-  overflow: hidden;
-  scrollbar-gutter: auto;
 }

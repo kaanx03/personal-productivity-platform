@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { dkey, today as todayFn } from '../../domain/dates';
 import { isDone } from '../../domain/habits';
-import { doneByLink, LINK_LABEL, linkOf } from '../../domain/links';
+import { doneByLink, linkOf } from '../../domain/links';
 import { dueOn } from '../../domain/weekly';
+import { t } from '../../i18n';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
 import { useHabitLogs, useLinkSources } from './useHabitLogs';
@@ -26,11 +27,11 @@ export function useLinkedCompletion(quiet: boolean): void {
   // marked by hand reads the stored entries alone.
   const effective = useHabitLogs();
 
-  const t = todayFn();
-  const key = dkey(t);
+  const today = todayFn();
+  const key = dkey(today);
   // A string, so the effect below runs when the set changes rather than on every render.
   const done = habits
-    .filter((h) => dueOn(effective, h, t) && doneByLink(h, src, key))
+    .filter((h) => dueOn(effective, h, today) && doneByLink(h, src, key))
     .map((h) => h.id)
     .join(',');
 
@@ -47,11 +48,12 @@ export function useLinkedCompletion(quiet: boolean): void {
       const link = linkOf(habit);
       if (!quiet) {
         // "Journal done — from Journal." says the page twice; the name alone is enough then.
-        const from =
-          link && LINK_LABEL[link].toLowerCase() !== habit.name.trim().toLowerCase()
-            ? ` — from ${LINK_LABEL[link]}`
-            : '';
-        toast.done(`${habit.name} done${from}.`);
+        const page = link ? t(`link.${link}`) : '';
+        toast.done(
+          page && page.toLowerCase() !== habit.name.trim().toLowerCase()
+            ? t('app.linkedDoneFrom', { name: habit.name, page })
+            : t('app.linkedDone', { name: habit.name }),
+        );
       }
       markJustDone(id);
     }

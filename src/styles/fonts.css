@@ -8,14 +8,13 @@
  *   S     small text — labels, metadata, buttons, table data
  *   Mono  live counters, where digits change in place and must not jitter
  *
- * These are trial cuts with a reduced character set, and some glyphs outside basic Latin
- * are *wrong* rather than missing — `ł` draws as a plain `l`, silently mangling the złoty
- * symbol. A missing glyph falls back on its own; an incorrect one does not. So every face
- * below declares a `unicode-range` covering basic Latin and the punctuation the UI uses,
- * and anything beyond it resolves in Open Sans instead.
- *
- * The range deliberately excludes U+0100–017F (Latin Extended-A) and U+20A0–20BF
- * (currency symbols).
+ * These are trial cuts, and every accented letter in them is *wrong* rather than missing:
+ * `ü` draws as `u`, `ç` as `c`, `ğ` as `g`, `ł` as `l` — rendered and checked, September
+ * 2026: "Günaydın · Çarşamba" came out "Gunaydin · Carsamba". A missing glyph falls back on
+ * its own; an incorrect one does not. So every face below declares a `unicode-range` of
+ * basic Latin, the Latin-1 symbols (`·`, `°`, `×`…) and the punctuation the UI uses — no
+ * accented letter at all. The interface is English, so this only touches what a person
+ * types (a name, a habit); those letters resolve in Open Sans, the next face in the stack.
  */
 
 @font-face {
@@ -24,7 +23,7 @@
   font-weight: 300;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+  unicode-range: U+0000-00BF, U+00D7, U+00F7, U+2010-2027, U+2030-205E;
 }
 @font-face {
   font-family: 'GT Standard L';
@@ -32,7 +31,7 @@
   font-weight: 400;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+  unicode-range: U+0000-00BF, U+00D7, U+00F7, U+2010-2027, U+2030-205E;
 }
 
 @font-face {
@@ -41,7 +40,7 @@
   font-weight: 400;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+  unicode-range: U+0000-00BF, U+00D7, U+00F7, U+2010-2027, U+2030-205E;
 }
 @font-face {
   font-family: 'GT Standard M';
@@ -49,7 +48,7 @@
   font-weight: 500;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+  unicode-range: U+0000-00BF, U+00D7, U+00F7, U+2010-2027, U+2030-205E;
 }
 @font-face {
   font-family: 'GT Standard M';
@@ -57,7 +56,7 @@
   font-weight: 600;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+  unicode-range: U+0000-00BF, U+00D7, U+00F7, U+2010-2027, U+2030-205E;
 }
 
 @font-face {
@@ -66,7 +65,7 @@
   font-weight: 400;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+  unicode-range: U+0000-00BF, U+00D7, U+00F7, U+2010-2027, U+2030-205E;
 }
 @font-face {
   font-family: 'GT Standard S';
@@ -74,7 +73,7 @@
   font-weight: 500;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+  unicode-range: U+0000-00BF, U+00D7, U+00F7, U+2010-2027, U+2030-205E;
 }
 @font-face {
   font-family: 'GT Standard S';
@@ -82,7 +81,7 @@
   font-weight: 600;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+  unicode-range: U+0000-00BF, U+00D7, U+00F7, U+2010-2027, U+2030-205E;
 }
 
 @font-face {
@@ -91,7 +90,7 @@
   font-weight: 400;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+  unicode-range: U+0000-00BF, U+00D7, U+00F7, U+2010-2027, U+2030-205E;
 }
 @font-face {
   font-family: 'GT Standard Mono';
@@ -99,5 +98,5 @@
   font-weight: 500;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0000-00FF, U+2010-2027, U+2030-205E;
+  unicode-range: U+0000-00BF, U+00D7, U+00F7, U+2010-2027, U+2030-205E;
 }

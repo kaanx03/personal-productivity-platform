@@ -1,7 +1,7 @@
 {
   "name": "aura",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,9 +9,10 @@
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
+    "app": "tauri dev --config src-tauri/tauri.dev.conf.json",
     "package": "tauri build",
     "images": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/optimize-images.ps1",
-    "icon": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/make-icon.ps1 && tauri icon scripts/icon-source.png && powershell -NoProfile -Command \"Remove-Item -Recurse -Force src-tauri/icons/android,src-tauri/icons/ios -ErrorAction SilentlyContinue\"",
+    "icon": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/make-icon.ps1 && tauri icon scripts/icon-source.png && powershell -NoProfile -Command \"Remove-Item -Recurse -Force src-tauri/icons/android,src-tauri/icons/ios,src-tauri/icons/64x64.png,src-tauri/icons/icon.png,src-tauri/icons/Square*Logo.png,src-tauri/icons/StoreLogo.png,scripts/icon-source.png -ErrorAction SilentlyContinue\"",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"**/*.{ts,tsx,css,json,md}\"",

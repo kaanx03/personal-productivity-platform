@@ -21,15 +21,6 @@ import type {
  * coloured.
  */
 
-export const MUSCLE_LABEL: Record<Muscle, string> = {
-  chest: 'Chest',
-  back: 'Back',
-  shoulders: 'Shoulders',
-  arms: 'Arms',
-  legs: 'Legs',
-  core: 'Core',
-};
-
 const lib = (muscle: Muscle, items: [id: string, name: string][]): Exercise[] =>
   items.map(([id, name]) => ({ id, name, muscle }));
 
@@ -352,9 +343,18 @@ export function trainingWeek(lifts: LiftMap, today: Date): { key: string; traine
   });
 }
 
+/**
+ * A weight to two decimals — plates go to the quarter kilo, so `num` would show 50.25 as
+ * 50.3.
+ */
+export const kgFigure = (kg: number): string =>
+  kg.toLocaleString('en-US', { maximumFractionDigits: 2 });
+
+/** Bodyweight, where a set has no load. */
+export const BODYWEIGHT = 'BW';
+
 /** `80 kg`, `82.5 kg`, or `BW` for a bodyweight line. */
-export const kgLabel = (kg: number): string =>
-  kg > 0 ? `${kg.toLocaleString('en-US', { maximumFractionDigits: 2 })} kg` : 'BW';
+export const kgLabel = (kg: number): string => (kg > 0 ? `${kgFigure(kg)} kg` : BODYWEIGHT);
 
 /** `4 × 8 @ 80 kg`. */
 export const entryLabel = (e: LiftEntry): string => `${e.sets} × ${e.reps} @ ${kgLabel(e.kg)}`;
@@ -363,8 +363,7 @@ export const entryLabel = (e: LiftEntry): string => `${e.sets} × ${e.reps} @ ${
 export function signedKg(n: number): string {
   const r = Math.round(n * 100) / 100;
   if (r === 0) return '±0 kg';
-  const abs = Math.abs(r).toLocaleString('en-US', { maximumFractionDigits: 2 });
-  return `${r > 0 ? '+' : '−'}${abs} kg`;
+  return `${r > 0 ? '+' : '−'}${kgFigure(Math.abs(r))} kg`;
 }
 
 /**
@@ -396,7 +395,7 @@ export function expandSets(entries: LiftEntry[]): SetRow[] {
 
 /** `80 × 8`, or `BW × 12` for bodyweight. */
 export const setLabel = (kg: number, reps: number): string =>
-  `${kg > 0 ? kg.toLocaleString('en-US', { maximumFractionDigits: 2 }) : 'BW'} × ${reps}`;
+  `${kg > 0 ? kgFigure(kg) : BODYWEIGHT} × ${reps}`;
 
 /** Everything lifted in the Monday-first week `today` is in. */
 export function weekVolume(lifts: LiftMap, today: Date): number {

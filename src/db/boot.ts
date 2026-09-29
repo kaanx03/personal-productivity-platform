@@ -1,4 +1,7 @@
-import { isTauri, onChanged } from '../lib/platform';
+import { useDailyPref } from '../lib/dailyPref';
+import { isTauri } from '../lib/platform';
+import { useProfile } from '../lib/profilePref';
+import { mergeLegacyPrefs, type LegacyPrefs } from '../store/legacyPrefs';
 import { normalizeState, useAppStore } from '../store/useAppStore';
 import { allUpserts, applyOps, dailyBackup, loadTables, openDb, startWriter } from './client';
 import { isEmpty, rowsToState } from './rows';
@@ -7,8 +10,8 @@ import { isEmpty, rowsToState } from './rows';
 const LEGACY_KEY = 'aura.data';
 const LEGACY_BACKUP_KEY = 'aura.data.backup';
 
-export const widgetName = (): string | null =>
-  typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('widget');
+function legacyPrefs(): LegacyPrefs {
+}
 
 /** The record saved in `localStorage` by earlier versions, if there is one. */
 function legacyState() {
@@ -29,13 +32,24 @@ function legacyState() {
  *   written takes what earlier versions kept in `localStorage` — imported once, and the
  *   old copy kept aside as `aura.data.backup` rather than deleted. From then on the store
  *   is written back as it changes (`startWriter`), and a copy is made once a day.
- * - **A widget window** reads the same file but never writes it: it loads, and loads again
- *   whenever the main window says the record changed. Its actions go to the main window.
  * - **In a browser** (`pnpm dev`, the tests) nothing changes: the store keeps itself in
- *   `localStorage`, and a second tab — a widget preview — follows the first.
+ *   `localStorage`, and a second tab follows the first.
  */
 export async function boot(): Promise<void> {
   if (!isTauri()) {
+    // The store has already read itself back from `localStorage`; bring the old device
+    // preferences in where the saved record has no values of its own.
+    const saved = (() => {
+      try {
+        const raw = localStorage.getItem(LEGACY_KEY);
+        return raw ? ((JSON.parse(raw) as { state?: { data?: object } }).state?.data ?? {}) : {};
+      } catch {
+        return {};
+      }
+    })();
+    const now = useAppStore.getState().data;
+    const merged = mergeLegacyPrefs(now, (k) => k in saved, legacyPrefs());
+    if (merged !== now) useAppStore.setState({ data: merged });
     window.addEventListener('storage', (e) => {
       if (e.key === LEGACY_KEY) void useAppStore.persist.rehydrate();
     });
@@ -43,14 +57,6 @@ export async function boot(): Promise<void> {
   }
 
   await openDb();
-
-  if (widgetName()) {
-    const reload = async () => useAppStore.setState({ data: rowsToState(await loadTables()) });
-    await reload();
-    await onChanged(() => void reload());
-    return;
-  }
-
   let tables = await loadTables();
   if (isEmpty(tables)) {
     const legacy = legacyState();
@@ -64,5 +70,9 @@ export async function boot(): Promise<void> {
   const state = rowsToState(tables);
   useAppStore.setState({ data: state });
   startWriter(state);
+  // Set after the writer starts, so what is brought over is written to the file.
+  const inRecord = new Set((tables.meta ?? []).map((r) => String(r.key)));
+  const merged = mergeLegacyPrefs(state, (k) => inRecord.has(k), legacyPrefs());
+  if (merged !== state) useAppStore.setState({ data: merged });
   void dailyBackup();
 }

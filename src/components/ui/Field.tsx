@@ -19,7 +19,7 @@ const well =
   'hover:bg-surface-sunken-hover focus:bg-surface ' +
   'disabled:opacity-45 disabled:cursor-not-allowed';
 
-export const inputClass = `${well} h-10 px-3 text-body`;
+const inputClass = `${well} h-10 px-3 text-body`;
 
 export function TextInput({
   invalid,

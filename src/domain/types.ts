@@ -182,6 +182,63 @@ export type DayEntry = { rating: DayRating; text: string; closedAt: number };
 /** `days[dateKey] = { rating, text }`. */
 export type DayMap = Record<string, DayEntry>;
 
+export type Sex = 'female' | 'male';
+export const ACTIVITY_LEVELS = ['sedentary', 'light', 'moderate', 'active', 'very'] as const;
+export type Activity = (typeof ACTIVITY_LEVELS)[number];
+export const BODY_GOALS = ['lose', 'maintain', 'gain'] as const;
+export type BodyGoal = (typeof BODY_GOALS)[number];
+
+/**
+ * Who uses the app, as the first-run setup asks it: a name, and what the plan is built
+ * from. Every field but the name may stay unanswered. Kept in the record, not in device
+ * preferences, so a backup or an exported copy carries the whole person with it.
+ */
+export type Profile = {
+  firstName: string;
+  lastName: string;
+  sex: Sex | null;
+  birthYear: number | null;
+  heightCm: number | null;
+  activity: Activity | null;
+  goal: BodyGoal | null;
+  targetKg: number | null;
+  /** Weeks to reach `targetKg` in, as the setup asked; null for the usual pace. */
+  targetWeeks: number | null;
+  /** The first-run setup was finished or skipped; it is not shown again. */
+  setupDone: boolean;
+};
+
+/** The parts of the app a person uses. Today is always there; the rest can be turned off. */
+export type Section = (typeof SECTIONS)[number];
+export type Sections = Record<Section, boolean>;
+
+/** Calories to eat and to burn in a day — goals to reach, never netted against each other. */
+export type Goals = { eat: number; burn: number };
+
+/** A day of the cycle: flow 0 none · 1 spotting · 2 light · 3 medium · 4 heavy. */
+export type CycleEntry = { flow: 0 | 1 | 2 | 3 | 4; symptoms: string[] };
+export type CycleMap = Record<string, CycleEntry>;
+
+/**
+ * The money a daily cost is written in — Turkish lira unless changed. One for the record,
+ * not one per quit: a person thinks in one money.
+ */
+export const CURRENCIES = ['TRY', 'PLN', 'USD', 'EUR'] as const;
+export type Currency = (typeof CURRENCIES)[number];
+
+/** Something given up, counted from `since` (the start of the current run). */
+export type Quit = {
+  id: string;
+  name: string;
+  since: string;
+  /** What it cost in a day, to count what was saved; null when not given. */
+  dailyCost: number | null;
+  created: string;
+};
+
+/** A run that ended with a slip — kept, so the longest run and the attempts are known. */
+export type QuitReset = { id: string; quitId: string; started: string; ended: string };
+
 /**
  * The whole persisted state.
  *
@@ -211,4 +268,13 @@ export type AppState = {
    */
   since: string;
   lastBackup: number | null;
+  /** September 2026, all additive: the person, their sections and goals, cycle, quits. */
+  profile: Profile;
+  sections: Sections;
+  goals: Goals;
+  cycle: CycleMap;
+  quits: Quit[];
+  quitResets: QuitReset[];
+  /** The money the quits' daily costs are in. */
+  currency: Currency;
 };

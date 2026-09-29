@@ -4,11 +4,10 @@ import { AutoHeight } from '../../components/ui/AutoHeight';
 import { Button, ConfirmButton } from '../../components/ui/Button';
 import { TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
-import { dkey, pkey, shortDate, today as todayFn } from '../../domain/dates';
-import { num, plural } from '../../domain/format';
+import { dkey, pkey, today as todayFn } from '../../domain/dates';
 import {
-  MUSCLE_LABEL,
   WORKOUT_TEMPLATES,
+  kgFigure,
   lastDone,
   lastWorkout,
   nextProgram,
@@ -18,12 +17,10 @@ import {
 } from '../../domain/gym';
 import type { Exercise, LiftMap, Program, Workout } from '../../domain/types';
 import { smooth, snappy, stagger } from '../../lib/motion';
+import { useI18n } from '../../i18n';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
 import { WorkoutEditor } from './WorkoutEditor';
-
-/** Plates go to the quarter kilo, so two decimals — `num` would show 50.25 as 50.3. */
-const kgFigure = (v: number): string => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
 
 /**
  * Today's training, in one card, in one of three states.
@@ -93,22 +90,29 @@ function Today({
   const byId = new Map(exercises.map((e) => [e.id, e]));
   const sets = today.reduce((n, w) => n + workoutSets(w), 0);
   const volume = today.reduce((n, w) => n + workoutVolume(w), 0);
+  const tx = useI18n();
 
   return (
-    <section className="rounded-md bg-surface shadow-card p-6 md:p-7" aria-label="Today's workout">
+    <section
+      className="rounded-md bg-surface shadow-card p-6 md:p-7"
+      aria-label={tx.t('workout.todayAria')}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-sans text-title-md text-ink">Today</h2>
+          <h2 className="font-sans text-title-md text-ink">{tx.t('common.today')}</h2>
           <p className="text-meta text-ink-3 mt-1">
             {today.length
-              ? `${plural(today.length, 'workout')} · ${plural(sets, 'set')} · ${num(volume)} kg`
+              ? `${tx.tn('count.workout', today.length)} · ${tx.tn('count.set', sets)} · ${tx.num(volume)} kg`
               : last
-                ? `Nothing logged yet. Last: ${last.name}, ${shortDate(pkey(last.date).getTime())}.`
-                : 'Nothing logged yet.'}
+                ? tx.t('workout.nothingLast', {
+                    name: last.name,
+                    date: tx.shortDate(pkey(last.date).getTime()),
+                  })
+                : tx.t('workout.nothing')}
           </p>
         </div>
         <Button variant="primary" icon="add" onClick={onAdd}>
-          Add workout
+          {tx.t('workout.add')}
         </Button>
       </div>
 
@@ -131,10 +135,8 @@ function Today({
               className="pressable w-full py-10 flex flex-col items-center justify-center gap-1.5 rounded-md border border-dashed border-hairline-strong text-ink-2 hover:text-ink hover:bg-surface-hover"
             >
               <Icon name="add" className="text-[22px]" />
-              <span className="font-ui text-button">Add workout</span>
-              <span className="text-meta text-ink-3">
-                Pick one and its exercises are ready for today&rsquo;s sets.
-              </span>
+              <span className="font-ui text-button">{tx.t('workout.add')}</span>
+              <span className="text-meta text-ink-3">{tx.t('workout.addHint')}</span>
             </button>
           </Fold>
         )}
@@ -173,6 +175,7 @@ function SavedWorkout({
 }) {
   const editWorkout = useAppStore((s) => s.editWorkout);
   const removeWorkout = useAppStore((s) => s.removeWorkout);
+  const tx = useI18n();
 
   return (
     <Fold>
@@ -190,21 +193,20 @@ function SavedWorkout({
           <div className="min-w-0">
             <h3 className="font-sans text-title-lg text-ink truncate">{workout.name}</h3>
             <p className="text-meta text-ink-3 mt-1">
-              {plural(workout.exercises.length, 'exercise')} · {plural(workoutSets(workout), 'set')}{' '}
-              · {num(workoutVolume(workout))} kg
+              {tx.tn('count.exercise', workout.exercises.length)} ·{' '}
+              {tx.tn('count.set', workoutSets(workout))} · {tx.num(workoutVolume(workout))} kg
             </p>
           </div>
           <div className="flex items-center gap-1.5">
             <Button icon="edit" onClick={() => editWorkout(workout.id)}>
-              Edit
+              {tx.t('common.edit')}
             </Button>
             <ConfirmButton
               icon="delete"
-              label={`Delete ${workout.name}`}
-              confirm="Yes, delete"
+              label={tx.t('workout.deleteNamed', { name: workout.name })}
               onConfirm={() => {
                 removeWorkout(workout.id);
-                toast(`${workout.name} deleted.`, 'neutral', 'delete');
+                toast(tx.t('app.habitDeleted', { name: workout.name }), 'neutral', 'delete');
               }}
             />
           </div>
@@ -223,16 +225,16 @@ function SavedWorkout({
               >
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="text-title-sm text-ink truncate">
-                    {ex?.name ?? 'Removed exercise'}
+                    {ex?.name ?? tx.t('workout.removedExercise')}
                   </p>
                   <p className="shrink-0 font-ui text-meta text-ink-3">
-                    {ex ? MUSCLE_LABEL[ex.muscle] : ''}
+                    {ex ? tx.t(`muscle.${ex.muscle}`) : ''}
                   </p>
                 </div>
                 {/* Three sets tall, like the editor's table; a fourth scrolls inside. */}
                 <ol
                   className="mt-2.5 space-y-1 h-[68px] overflow-y-auto overscroll-contain"
-                  aria-label={`${ex?.name ?? 'Exercise'} sets`}
+                  aria-label={tx.t('workout.sets', { name: ex?.name ?? tx.t('workout.exercise') })}
                 >
                   {e.sets.map((s, i) => (
                     <li key={i} className="grid grid-cols-[24px_88px_1fr] items-center gap-2">
@@ -240,7 +242,7 @@ function SavedWorkout({
                         {i + 1}
                       </span>
                       <span className="figure text-num-sm text-ink">
-                        {s.kg > 0 ? `${kgFigure(s.kg)} kg` : 'Bodyweight'}
+                        {s.kg > 0 ? `${kgFigure(s.kg)} kg` : tx.t('workout.bodyweight')}
                       </span>
                       <span className="figure text-num-sm text-ink-2">× {s.reps}</span>
                     </li>
@@ -271,6 +273,7 @@ function Chooser({
   onDone: () => void;
 }) {
   const startWorkout = useAppStore((s) => s.startWorkout);
+  const tx = useI18n();
   const [name, setName] = useState('');
   const names = new Map(exercises.map((e) => [e.id, e.name]));
   const saved = new Set(programs.map((p) => p.name.toLowerCase()));
@@ -303,16 +306,17 @@ function Chooser({
       .join(', ');
 
   return (
-    <section className="rounded-md bg-surface shadow-card p-6 md:p-7" aria-label="New workout">
+    <section
+      className="rounded-md bg-surface shadow-card p-6 md:p-7"
+      aria-label={tx.t('chooser.aria')}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="font-sans text-title-md text-ink">Which workout?</h2>
-          <p className="text-body-sm text-ink-3 mt-1 max-w-[60ch]">
-            A saved workout opens with its exercises listed, ready for today&rsquo;s sets.
-          </p>
+          <h2 className="font-sans text-title-md text-ink">{tx.t('chooser.title')}</h2>
+          <p className="text-body-sm text-ink-3 mt-1 max-w-[60ch]">{tx.t('chooser.body')}</p>
         </div>
         <Button variant="ghost" onClick={onDone}>
-          Cancel
+          {tx.t('common.cancel')}
         </Button>
       </div>
 
@@ -328,7 +332,7 @@ function Chooser({
               className="pt-6"
               exit={{ opacity: 0, transition: { duration: 0.2 } }}
             >
-              <p className="font-ui text-label uppercase text-ink-3">Saved</p>
+              <p className="font-ui text-label uppercase text-ink-3">{tx.t('chooser.saved')}</p>
               <div className="relative mt-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                 <AnimatePresence mode="popLayout">
                   {programs.map((p, i) => (
@@ -351,7 +355,7 @@ function Chooser({
         {templates.length ? (
           <motion.div layout="position" transition={smooth} className="pt-6">
             <p className="font-ui text-label uppercase text-ink-3">
-              {programs.length ? 'Templates' : 'Start from a template'}
+              {programs.length ? tx.t('chooser.templates') : tx.t('chooser.fromTemplate')}
             </p>
             <div className="mt-2 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
               {/* Motion moves the wrapper, never the button: `.pressable` puts a CSS
@@ -381,7 +385,7 @@ function Chooser({
                   >
                     <span className="block text-title-sm text-ink">{t.name}</span>
                     <span className="block mt-1 text-meta text-ink-3">
-                      {plural(t.exerciseIds.length, 'exercise')}
+                      {tx.tn('count.exercise', t.exerciseIds.length)}
                     </span>
                   </button>
                 </motion.div>
@@ -402,13 +406,13 @@ function Chooser({
           <TextInput
             value={name}
             maxLength={32}
-            placeholder="Or name a new one, e.g. Arms"
-            aria-label="Workout name"
+            placeholder={tx.t('chooser.namePh')}
+            aria-label={tx.t('chooser.nameAria')}
             onChange={(e) => setName(e.target.value)}
             className="w-full sm:w-[320px]"
           />
           <Button type="submit" variant="primary" icon="arrow_forward" disabled={!name.trim()}>
-            Start
+            {tx.t('chooser.start')}
           </Button>
         </motion.form>
       </AutoHeight>
@@ -435,6 +439,7 @@ const SavedPlan = forwardRef<
 >(function SavedPlan({ plan, index, upNext, done, preview, onStart }, ref) {
   const removeProgram = useAppStore((s) => s.removeProgram);
   const present = useIsPresent();
+  const tx = useI18n();
 
   return (
     <motion.div
@@ -455,27 +460,29 @@ const SavedPlan = forwardRef<
           <span className="text-title-md text-ink truncate">{plan.name}</span>
           {upNext ? (
             <span className="shrink-0 rounded-sm bg-action px-1.5 py-0.5 font-ui text-label uppercase text-on-action">
-              Up next
+              {tx.t('plan.upNext')}
             </span>
           ) : null}
         </span>
         <span className="block mt-1 text-meta text-ink-3">
-          {plural(plan.exerciseIds.length, 'exercise')} ·{' '}
-          {done ? `last done ${shortDate(pkey(done).getTime())}` : 'not done yet'}
+          {tx.tn('count.exercise', plan.exerciseIds.length)} ·{' '}
+          {done
+            ? tx.t('plan.lastDone', { date: tx.shortDate(pkey(done).getTime()) })
+            : tx.t('plan.notDone')}
         </span>
         <span className="block mt-2 text-meta text-ink-2 line-clamp-2">
-          {preview || 'No exercises yet'}
+          {preview || tx.t('plan.noExercises')}
         </span>
       </button>
       <div className="absolute top-2.5 right-2.5">
         <ConfirmButton
           icon="delete"
-          label={`Delete ${plan.name}`}
-          confirm="Delete"
+          label={tx.t('workout.deleteNamed', { name: plan.name })}
+          confirm={tx.t('common.delete')}
           size="sm"
           onConfirm={() => {
             removeProgram(plan.id);
-            toast(`${plan.name} deleted. Its workouts stay.`, 'neutral', 'delete');
+            toast(tx.t('plan.deleted', { name: plan.name }), 'neutral', 'delete');
           }}
         />
       </div>

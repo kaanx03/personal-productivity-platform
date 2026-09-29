@@ -12,15 +12,30 @@ import { useFocusSession } from './timerStore';
 
 export type { TimerStatus };
 
-/** Re-renders four times a second while `on` — fine enough that no displayed second is stale. */
-function useNow(on: boolean): number {
+/**
+ * Re-renders when the displayed second changes, while the timer runs toward `endsAt`.
+ *
+ * It used to re-render four times a second so that no second was shown stale — the clock,
+ * the ring and the header chip, three of every four renders showing the same thing. Each
+ * render now waits for the moment the countdown's second turns (`clock` rounds up, so that
+ * is when the time left crosses a whole second), which is once a second and never late.
+ */
+function useNow(endsAt: number | null): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!on) return;
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(id);
-  }, [on]);
+    if (endsAt === null) return;
+    let id: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const t = Date.now();
+      setNow(t);
+      const left = endsAt - t;
+      if (left <= 0) return;
+      // A few milliseconds past the turn, so the timeout never lands just before it.
+      id = setTimeout(tick, ((left - 1) % 1000) + 1 + 8);
+    };
+    tick();
+    return () => clearTimeout(id);
+  }, [endsAt]);
   return now;
 }
 
@@ -46,7 +61,7 @@ export function useFocusTimer() {
   const settings = useTimerSettings((s) => s.settings);
   const session = useFocusSession();
   const running = session.status === 'running';
-  const now = useNow(running);
+  const now = useNow(running ? session.endsAt : null);
   const total = phaseMs(settings, session.phase);
   const leftMs = sessionLeft(session, total, now);
 
@@ -88,7 +103,9 @@ export function useTimerEngine(): void {
     }
     const run = () => {
       const now = Date.now();
-      document.title = `${clock(Math.max(0, endsAt - now))} · ${PHASE_LABEL[phase]} — Aura`;
+      const title = `${clock(Math.max(0, endsAt - now))} · ${PHASE_LABEL[phase]} — Aura`;
+      // Checked four times a second so a phase ends on time; the title only changes once.
+      if (document.title !== title) document.title = title;
       tick(now);
     };
     run();

@@ -1,3 +1,6 @@
+import type { Sections } from '../domain/types';
+import type { MessageKey } from '../i18n';
+
 
 export type View = (typeof VIEWS)[number];
 
@@ -5,11 +8,18 @@ export type View = (typeof VIEWS)[number];
  * The pages, in the order the day uses them: what you meant to do, what the clock asks
  * the day went. Settings is not a page; it is a control in the header.
  */
-export const NAV: { view: View; label: string; icon: string }[] = [
-  { view: 'today', label: 'Today', icon: 'today' },
-  { view: 'study', label: 'Study', icon: 'menu_book' },
-  { view: 'gym', label: 'Gym', icon: 'fitness_center' },
-  { view: 'mood', label: 'Mood', icon: 'mood' },
+export const NAV: { view: View; label: MessageKey; icon: string }[] = [
+  { view: 'today', label: 'nav.today', icon: 'today' },
+  { view: 'study', label: 'nav.study', icon: 'menu_book' },
+  { view: 'gym', label: 'nav.gym', icon: 'fitness_center' },
+  { view: 'mood', label: 'nav.mood', icon: 'mood' },
+  { view: 'cycle', label: 'nav.cycle', icon: 'water_drop' },
+  { view: 'quit', label: 'nav.quit', icon: 'block' },
 ];
 
-export const isView = (v: string): v is View => (VIEWS as readonly string[]).includes(v);
+/** Today is always there; every other page is shown only while its section is on. */
+export const viewOn = (view: View, sections: Sections): boolean =>
+  view === 'today' || sections[view];
+
+/** The tabs for the sections a person uses, in the usual order. */
+export const navFor = (sections: Sections) => NAV.filter((item) => viewOn(item.view, sections));

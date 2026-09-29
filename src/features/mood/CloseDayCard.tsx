@@ -3,14 +3,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { dkey } from '../../domain/dates';
-import {
-  JOURNAL_TARGET_WORDS,
-  RATING_LABEL,
-  isEvening,
-  ratingColor,
-  wordCount,
-} from '../../domain/days';
+import { JOURNAL_TARGET_WORDS, isEvening, ratingColor, wordCount } from '../../domain/days';
 import type { DayRating } from '../../domain/types';
+import { useI18n } from '../../i18n';
 import { smooth } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
 import { RatingPicker } from './RatingPicker';
@@ -35,6 +30,7 @@ function CloseDayCardInner({
   const key = dkey(new Date(now));
   const entry = useAppStore((s) => s.data.days[key]);
   const evening = isEvening(new Date(now));
+  const tx = useI18n();
 
   return (
     <AnimatePresence initial={false} mode="popLayout">
@@ -54,18 +50,18 @@ function CloseDayCardInner({
             aria-hidden="true"
           />
           <p className="text-body-sm text-ink-2 min-w-0 flex-1">
-            <span className="text-ink">Day closed</span> · {RATING_LABEL[entry.rating]} ·{' '}
-            {wordCount(entry.text)} words
+            <span className="text-ink">{tx.t('close.closed')}</span> ·{' '}
+            {tx.t(`rating.${entry.rating}`)} · {tx.tn('count.word', wordCount(entry.text))}
           </p>
           <Button size="sm" variant="ghost" icon="edit" onClick={() => onCloseDay(key, null)}>
-            Edit
+            {tx.t('common.edit')}
           </Button>
         </motion.div>
       ) : evening ? (
         <motion.section
           key="open"
           layout
-          aria-label="Close the day"
+          aria-label={tx.t('close.title')}
           className="rounded-md bg-surface shadow-card p-6 md:p-7 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:items-center"
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -75,10 +71,10 @@ function CloseDayCardInner({
           <div className="min-w-0">
             <h2 className="font-sans text-title-md text-ink flex items-center gap-2">
               <Icon name="edit_note" className="text-[20px] text-ink-3" />
-              How was today?
+              {tx.t('close.question')}
             </h2>
             <p className="text-body-sm text-ink-3 mt-1.5">
-              Rate it, then write about {JOURNAL_TARGET_WORDS} words before the day ends.
+              {tx.t('close.body', { n: JOURNAL_TARGET_WORDS })}
             </p>
           </div>
           <RatingPicker value={null} onChange={(r) => onCloseDay(key, r)} />

@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useI18n } from '../../i18n';
 import { snappy } from '../../lib/motion';
 import { Icon } from './Icon';
 
@@ -202,7 +203,7 @@ export const IconButton = forwardRef<
  */
 export function ConfirmButton({
   children,
-  confirm = 'Yes, delete',
+  confirm,
   onConfirm,
   size = 'md',
   icon,
@@ -213,12 +214,18 @@ export function ConfirmButton({
   confirm?: string;
   onConfirm: () => void;
   size?: ButtonSize;
-  /** Icon-only form: the glyph, and the name a screen reader hears. */
+  /**
+   * The glyph, in both states — `delete` when not given. With `label` the button is icon-only
+   * and `label` is the name a screen reader hears; with children it sits beside the words.
+   * An action that deletes nothing (a restore, a slip, a reset) says so with its own glyph.
+   */
   icon?: string;
   label?: string;
   className?: string;
 }) {
+  const { t } = useI18n();
   const [armed, setArmed] = useState(false);
+  const glyph = icon ?? 'delete';
   // The first render shows as it is; only a change of state pops.
   const settled = useRef(false);
 
@@ -233,8 +240,20 @@ export function ConfirmButton({
   }, [armed]);
 
   const control = armed ? (
-    <Button size={size} variant="danger" icon="delete" type="button" onClick={onConfirm} autoFocus>
-      {confirm}
+    // Disarmed as it acts: a button that outlives its action (a slip, a restore) would
+    // otherwise stay armed for its four seconds, and a second press would do it twice.
+    <Button
+      size={size}
+      variant="danger"
+      icon={glyph}
+      type="button"
+      onClick={() => {
+        setArmed(false);
+        onConfirm();
+      }}
+      autoFocus
+    >
+      {confirm ?? t('common.yesDelete')}
     </Button>
   ) : icon && label ? (
     <IconButton
@@ -248,7 +267,7 @@ export function ConfirmButton({
     <Button
       size={size}
       variant="ghost"
-      icon="delete"
+      icon={glyph}
       className="text-danger"
       type="button"
       onClick={() => setArmed(true)}

@@ -34,11 +34,11 @@ export type InsightInput = {
 };
 
 /** Days needed on each side before a comparison is worth stating. */
-export const MIN_DAYS = 3;
+const MIN_DAYS = 3;
 /** The smallest difference in average rating that is said at all. */
-export const MIN_DIFF = 0.3;
+const MIN_DIFF = 0.3;
 /** Focus time that counts as a real study day. */
-export const FOCUS_DAY_MINUTES = 120;
+const FOCUS_DAY_MINUTES = 120;
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 const avg = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;

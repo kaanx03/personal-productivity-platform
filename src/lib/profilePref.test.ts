@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_PROFILE, NAME_MAX, clampProfile } from './profilePref';
 
 describe('clampProfile', () => {
-  it('starts with no name and the welcome not yet seen', () => {
+  it('starts with no name', () => {
     expect(clampProfile(undefined)).toEqual(DEFAULT_PROFILE);
-    expect(clampProfile(null)).toEqual({ name: '', welcomed: false });
+    expect(clampProfile(null)).toEqual({ name: '' });
   });
 
   it('folds whitespace and caps the length', () => {
@@ -13,8 +13,6 @@ describe('clampProfile', () => {
   });
 
   it('ignores the wrong shapes', () => {
-    expect(
-      clampProfile({ name: 42 as unknown as string, welcomed: 'yes' as unknown as boolean }),
-    ).toEqual(DEFAULT_PROFILE);
+    expect(clampProfile({ name: 42 as unknown as string })).toEqual(DEFAULT_PROFILE);
   });
 });

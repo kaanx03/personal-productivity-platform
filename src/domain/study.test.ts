@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanName, nextStatus, subjectRatio, subjectsOf, topicsOn } from './study';
+import { cleanName, nextStatus, studiedTopic, subjectRatio, subjectsOf, topicsOn } from './study';
 import type { Topic } from './types';
 
 const topic = (id: string, subject: string, status: Topic['status'], minutes = 0): Topic => ({
@@ -57,5 +57,30 @@ describe('topicsOn', () => {
 
   it('clears finished topics at midnight and carries the rest over', () => {
     expect(topicsOn(list, '2026-09-29').map((t) => t.id)).toEqual(['open', 'going']);
+  });
+});
+
+describe('studiedTopic', () => {
+  const list = [topic('a', 'Java', 'todo'), topic('b', 'Java', 'doing'), topic('c', 'SQL', 'done')];
+
+  it('keeps the topic focus time goes to while it is being studied', () => {
+    expect(studiedTopic(list, 'b')).toBe('b');
+  });
+
+  it('drops one that is not Studying — the old Focus switch could point anywhere', () => {
+    expect(studiedTopic([topic('a', 'Java', 'todo'), topic('c', 'SQL', 'done')], 'a')).toBeNull();
+    expect(studiedTopic([topic('a', 'Java', 'todo')], 'gone')).toBeNull();
+  });
+
+  it('credits the one topic being studied when none is pointed at', () => {
+    expect(studiedTopic(list, null)).toBe('b');
+    expect(studiedTopic(list, 'a')).toBe('b');
+  });
+
+  it('picks none when several are Studying and none is pointed at', () => {
+    const two = [topic('a', 'Java', 'doing'), topic('b', 'Java', 'doing')];
+    expect(studiedTopic(two, null)).toBeNull();
+    expect(studiedTopic(two, 'a')).toBe('a');
+    expect(studiedTopic([], 5)).toBeNull();
   });
 });

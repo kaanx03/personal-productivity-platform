@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { IconButton } from './Button';
+import { useI18n } from '../../i18n';
 import { glide, smooth } from '../../lib/motion';
 
 type PanelProps = {
@@ -37,6 +38,7 @@ export function Panel({
   dismissible = true,
   wide = false,
 }: PanelProps) {
+  const { t } = useI18n();
   const panelRef = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
 
@@ -125,7 +127,7 @@ export function Panel({
         <header className="flex items-center justify-between gap-4 px-6 pt-5 pb-4 shrink-0">
           <h2 className="font-display text-title-md text-ink">{title}</h2>
           {dismissible ? (
-            <IconButton icon="close" label="Close" size="sm" onClick={onClose} />
+            <IconButton icon="close" label={t('common.close')} size="sm" onClick={onClose} />
           ) : null}
         </header>
 

@@ -64,10 +64,3 @@ export const stagger = (index: number, step = 0.035): Transition => ({
   ...smooth,
   delay: Math.min(index, 8) * step,
 });
-
-/** Fade for anything that only changes in place, like a swapped label. */
-export const crossfade: Variants = {
-  initial: { opacity: 0 },
-  animate: { opacity: 1 },
-  exit: { opacity: 0 },
-};

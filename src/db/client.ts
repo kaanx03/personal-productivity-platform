@@ -1,7 +1,15 @@
 import Database from '@tauri-apps/plugin-sql';
 import { dkey, today } from '../domain/dates';
 import type { AppState } from '../domain/types';
-import { backupDatabase, broadcastChanged } from '../lib/platform';
+import {
+  backupDatabase,
+  exportDatabase,
+  restartApp,
+  restoreDatabase,
+  type CopyInfo,
+} from '../lib/platform';
+import { t } from '../i18n';
+import { toast } from '../lib/toast';
 import { useAppStore } from '../store/useAppStore';
 import { PRIMARY_KEY, TABLES, diffRows, stateToRows, type Op, type Row, type Tables } from './rows';
 
@@ -13,19 +21,20 @@ import { PRIMARY_KEY, TABLES, diffRows, stateToRows, type Op, type Row, type Tab
  * the plugin when it opens.
  */
 
+const DB_URL = 'sqlite:aura.db';
+
 let db: Database | null = null;
 
 export async function openDb(): Promise<Database> {
   if (!db) {
-    db = await Database.load('sqlite:aura.db');
-    // Readers (the widgets) do not block the writer, and a crash mid-write cannot tear
-    // the file.
+    db = await Database.load(DB_URL);
+    // A crash mid-write cannot tear the file.
     await db.execute('PRAGMA journal_mode = WAL');
   }
   return db;
 }
 
-/** Every table, whole. Read once at start — and by a widget whenever the record changes. */
+/** Every table, whole. Read once at start. */
 export async function loadTables(): Promise<Tables> {
   const d = await openDb();
   const out = {} as Tables;
@@ -104,6 +113,35 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let chain: Promise<void> = Promise.resolve();
 
 /**
+ * A failed write is tried again by itself — 2, 4, 8, 16 and 32 seconds later — and then
+ * waits for the next change (or Quit) rather than retrying forever. While it is failing
+ * the user is told, once, and the notice stays until a write goes through: a save that
+ * fails quietly is a journal that is not there tomorrow.
+ */
+const RETRY_DELAYS = [2_000, 4_000, 8_000, 16_000, 32_000];
+let failures = 0;
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+let failNotice: number | null = null;
+
+function saved() {
+  failures = 0;
+  clearTimeout(retryTimer);
+  if (failNotice !== null) toast.dismiss(failNotice);
+  failNotice = null;
+}
+
+function failed(e: unknown) {
+  console.error('Aura: could not save', e);
+  if (failNotice === null || !toast.showing(failNotice)) {
+    failNotice = toast.stuck(t('app.saveFailed'));
+  }
+  const delay = RETRY_DELAYS[failures];
+  failures++;
+  clearTimeout(retryTimer);
+  if (delay !== undefined) retryTimer = setTimeout(() => void flush(), delay);
+}
+
+/**
  * Writes what changed since the last write. Queued, so two flushes never interleave; on a
  * failure `written` stays where it was and the next flush sends the difference again.
  */
@@ -116,9 +154,9 @@ export function flush(): Promise<void> {
       const ops = diffRows(written, next);
       if (ops.length) await applyOps(ops);
       written = next;
-      if (ops.length) await broadcastChanged();
+      saved();
     })
-    .catch((e: unknown) => console.error('Aura: could not save', e));
+    .catch(failed);
   return chain;
 }
 
@@ -131,10 +169,15 @@ export function startWriter(initial: AppState): void {
   useAppStore.subscribe((s, prev) => {
     if (s.data === prev.data) return;
     clearTimeout(timer);
+    // A change starts the retries over: it is a new chance for the write to go through.
+    failures = 0;
     timer = setTimeout(() => void flush(), 250);
   });
-  // A reload or a closed widget host should not lose the last quarter-second.
+  // A reload should not lose the last quarter-second.
   window.addEventListener('beforeunload', () => void flush());
+  // The app lives in the tray for days at a time; "once a day on start" would mean no
+  // backups at all for as long as it stays open. Checked hourly — still one copy a day.
+  setInterval(() => void dailyBackup(), 60 * 60 * 1000);
 }
 
 // ── Backups ─────────────────────────────────────────────────────────────
@@ -142,17 +185,72 @@ export function startWriter(initial: AppState): void {
 const BACKUP_KEY = 'aura.lastBackupDay';
 
 /**
- * Once a day, on the first start: the write-ahead log is folded into the file and the
- * file copied to `backups/aura-<weekday>.db`. Seven rotating copies, no settings.
+ * Once a day: the write-ahead log is folded into the file and the file copied to
+ * `backups/aura-<weekday>.db`. Seven rotating copies, no settings. Says whether a copy was
+ * made (or had already been made today).
  */
-export async function dailyBackup(force = false): Promise<void> {
+export async function dailyBackup(force = false): Promise<boolean> {
   const day = dkey(today());
   try {
-    if (!force && localStorage.getItem(BACKUP_KEY) === day) return;
+    if (!force && localStorage.getItem(BACKUP_KEY) === day) return true;
     const d = await openDb();
     await d.execute('PRAGMA wal_checkpoint(TRUNCATE)');
-    if (await backupDatabase()) localStorage.setItem(BACKUP_KEY, day);
+    if (!(await backupDatabase())) return false;
   } catch (e) {
     console.error('Aura: backup failed', e);
+    return false;
   }
+  try {
+    localStorage.setItem(BACKUP_KEY, day);
+  } catch {
+    // Not remembered: at worst another copy is made on the next check.
+  }
+  return true;
+}
+
+// ── Copies you keep yourself ────────────────────────────────────────────
+
+/**
+ * A copy of the record in `Documents\Aura`, named for today. It stays when the app is
+ * uninstalled — even with its data — and can be restored here or on another computer.
+ * Returns where it was written, or null.
+ */
+export async function exportRecord(): Promise<string | null> {
+  try {
+    await flush();
+    const d = await openDb();
+    await d.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+    return await exportDatabase(dkey(today()));
+  } catch (e) {
+    console.error('Aura: export failed', e);
+    return null;
+  }
+}
+
+/**
+ * Replaces the record with a copy and starts the app again on it. What is replaced is kept
+ * as `backups/aura-before-restore.db`. Pending writes go first; then the database is
+ * closed, so nothing is written to the file while it is swapped. If the swap fails, the
+ * database is opened again and the record carries on as it was.
+ */
+export async function restoreRecord(copy: Pick<CopyInfo, 'folder' | 'name'>): Promise<boolean> {
+  try {
+    await flush();
+    const d = await openDb();
+    await d.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+    await d.close();
+    db = null;
+  } catch (e) {
+    console.error('Aura: could not close the record for a restore', e);
+    return false;
+  }
+  try {
+    await restoreDatabase(copy);
+  } catch (e) {
+    console.error('Aura: restore failed', e);
+    await openDb();
+    return false;
+  }
+  await restartApp();
+  return true;
 }

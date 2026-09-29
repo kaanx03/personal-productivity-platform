@@ -58,8 +58,3 @@ export const categoryImage = (category: HabitCategory | undefined): string | und
 /** The picker's version of `categoryImage`, same fallback, a fraction of the decode. */
 export const categoryThumb = (category: HabitCategory | undefined): string | undefined =>
   byName(thumbs, 'thumbs', category ?? 'default') ?? byName(thumbs, 'thumbs', 'default');
-
-/** Which categories actually have a photo — used by the habit form's category picker. */
-export const availableCategories = new Set(
-  Object.keys(categories).map((p) => p.replace('./categories/', '').replace('.jpg', '')),
-);

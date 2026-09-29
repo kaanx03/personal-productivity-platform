@@ -79,10 +79,6 @@ export function weeklyStreak(logs: LogMap, h: Habit, today: Date): number {
   return n;
 }
 
-/** Habits still in use — an archived one keeps its history but leaves every view of today. */
-export const activeHabits = (habits: readonly Habit[]): Habit[] =>
-  habits.filter((h) => !h.archived);
-
 /**
  * Whether a habit is due on the wall on `date`: not archived, on one of its days, and — for
  * a weekly habit — still short of the week's number (or done that day).

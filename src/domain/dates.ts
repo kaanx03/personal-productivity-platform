@@ -10,8 +10,17 @@ export const DAY = 86_400_000;
  */
 export const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
 
-/** Local calendar day key, `YYYY-MM-DD`. Never UTC — the user's day is what counts. */
-export const dkey = (d: Date): string => format(d, 'yyyy-MM-dd');
+const pad2 = (n: number): string => (n < 10 ? `0${n}` : String(n));
+
+/**
+ * Local calendar day key, `YYYY-MM-DD`. Never UTC — the user's day is what counts.
+ *
+ * Built by hand rather than with date-fns `format`: it is inside every walk through the
+ * history (streaks, weeks, records, insights), and `format` parses its pattern on each
+ * call — about 40 times slower. The output is the same; a test holds it to `format`.
+ */
+export const dkey = (d: Date): string =>
+  `${String(d.getFullYear()).padStart(4, '0')}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
 /** Parse a `YYYY-MM-DD` key back into a local midnight Date. */
 export const pkey = (k: string): Date => {
@@ -24,11 +33,18 @@ export const today = (): Date => startOfDay(new Date());
 
 export const addDays = (d: Date, n: number): Date => addDaysFns(d, n);
 
+/** Whole days from `a` to `b` (`YYYY-MM-DD`); rounded, so a clock change cannot shift it. */
+export const daysFrom = (a: string, b: string): number =>
+  Math.round((pkey(b).getTime() - pkey(a).getTime()) / DAY);
+
 /** `Monday, 26 September` — the header date. */
 export const longDate = (d: Date): string => format(d, 'EEEE, d MMMM', { locale: enUS });
 
 /** `26 Sep` — compact date for lists. */
 export const shortDate = (ts: number): string => format(new Date(ts), 'd MMM', { locale: enUS });
+
+/** `September 2026` — a calendar's month. */
+export const monthYear = (d: Date): string => format(d, 'LLLL yyyy', { locale: enUS });
 
 /** Which hero photograph the clock calls for. See images/README.md. */
 export type TimeOfDay = 'morning' | 'daytime' | 'afternoon' | 'night';
@@ -41,13 +57,15 @@ export function timeOfDay(d: Date): TimeOfDay {
   return 'night';
 }
 
+export type DayPart = 'morning' | 'afternoon' | 'evening';
+
 /**
- * The greeting on Today, by the hour. Only three — "good night" is a goodbye, and the app
- * is opened after dark far more often than it is closed.
+ * Which greeting the hour calls for. Only three — "good night" is a goodbye, and the app
+ * is opened after dark far more often than it is closed. The words are the interface's.
  */
-export function greeting(d: Date): string {
+export function dayPart(d: Date): DayPart {
   const h = d.getHours();
-  if (h >= 5 && h < 12) return 'Good morning';
-  if (h >= 12 && h < 17) return 'Good afternoon';
-  return 'Good evening';
+  if (h >= 5 && h < 12) return 'morning';
+  if (h >= 12 && h < 17) return 'afternoon';
+  return 'evening';
 }

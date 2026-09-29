@@ -11,6 +11,9 @@ import {
 import type {
   AppState,
   BurnMap,
+  CycleMap,
+  Quit,
+  QuitReset,
   DayMap,
   DayRating,
   FocusMap,
@@ -25,6 +28,7 @@ import type {
   WeightMap,
   WorkoutDraft,
 } from '../domain/types';
+import { DEFAULT_GOALS, DEFAULT_PROFILE, DEFAULT_SECTIONS } from '../domain/profile';
 import { linkOf } from '../domain/links';
 
 /**
@@ -394,6 +398,35 @@ export function seed(): AppState {
   // Yesterday is closed, so the sample does not open on the must-close sheet.
   days[dkey(addDays(t, -1))] ??= { rating: 4, text: LINES.join(' '), closedAt: 0 };
 
+  // Three periods, 28 and 29 days apart — for the Cycle page, whose section is off in the
+  // sample as it is by default. The next one is due in a day or two.
+  // Two things given up, one on its third try — for the Quit page, off in the sample too.
+  const ago = (n: number) => dkey(addDays(t, -n));
+  const quits: Quit[] = [
+    { id: 'qt1', name: 'Smoking', since: ago(43), dailyCost: 25, created: ago(120) },
+    { id: 'qt2', name: 'Energy drinks', since: ago(12), dailyCost: 8, created: ago(40) },
+  ];
+  const quitResets: QuitReset[] = [
+    { id: 'qr1', quitId: 'qt1', started: ago(120), ended: ago(95) },
+    { id: 'qr2', quitId: 'qt1', started: ago(95), ended: ago(43) },
+    { id: 'qr3', quitId: 'qt2', started: ago(40), ended: ago(12) },
+  ];
+
+  const cycle: CycleMap = {};
+  const FLOW = [3, 4, 3, 2, 1] as const;
+  for (const [ago, length] of [
+    [84, 5],
+    [56, 5],
+    [27, 4],
+  ] as const) {
+    for (let d = 0; d < length; d++) {
+      cycle[dkey(addDays(t, -ago + d))] = {
+        flow: FLOW[d],
+        symptoms: d === 0 ? ['cramps', 'fatigue'] : d === 1 ? ['cramps', 'backache'] : [],
+      };
+    }
+  }
+
   return {
     v: 3,
     sample: true,
@@ -412,6 +445,14 @@ export function seed(): AppState {
     days,
     since: created,
     lastBackup: null,
+    // The sample is for looking around, not for the first-run setup.
+    profile: { ...DEFAULT_PROFILE, setupDone: true },
+    sections: DEFAULT_SECTIONS,
+    goals: DEFAULT_GOALS,
+    cycle,
+    quits,
+    quitResets,
+    currency: 'TRY',
   };
 }
 
@@ -434,4 +475,11 @@ export const emptyState = (): AppState => ({
   days: {},
   since: dkey(today()),
   lastBackup: null,
+  profile: DEFAULT_PROFILE,
+  sections: DEFAULT_SECTIONS,
+  goals: DEFAULT_GOALS,
+  cycle: {},
+  quits: [],
+  quitResets: [],
+  currency: 'TRY',
 });

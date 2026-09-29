@@ -29,6 +29,9 @@ export const TABLES = [
   'programs',
   'workouts',
   'days',
+  'cycle_log',
+  'quits',
+  'quit_resets',
   'meta',
 ] as const;
 
@@ -48,6 +51,9 @@ export const PRIMARY_KEY: Record<Table, string[]> = {
   programs: ['id'],
   workouts: ['id'],
   days: ['date'],
+  cycle_log: ['date'],
+  quits: ['id'],
+  quit_resets: ['id'],
   meta: ['key'],
 };
 
@@ -199,6 +205,32 @@ const SLICES: Slice[] = [
   {
       ks.map((k, i) => ({ number: i + 1, started: k.started, finished: k.finished })),
   },
+  {
+    table: 'cycle_log',
+    pick: (s) => s.cycle,
+    keyed: true,
+    rowsFor: (date, e: AppState['cycle'][string]) =>
+      e ? [{ date, flow: e.flow, symptoms: json(e.symptoms) }] : [],
+  },
+  {
+    table: 'quits',
+    pick: (s) => s.quits,
+    rows: (qs: AppState['quits']) =>
+      qs.map((q, sort) => ({
+        id: q.id,
+        name: q.name,
+        since: q.since,
+        daily_cost: q.dailyCost,
+        created: q.created,
+        sort,
+      })),
+  },
+  {
+    table: 'quit_resets',
+    pick: (s) => s.quitResets,
+    rows: (rs: AppState['quitResets']) =>
+      rs.map((r) => ({ id: r.id, quit_id: r.quitId, started: r.started, ended: r.ended })),
+  },
 ];
 
 /** The single values, as `meta` rows. Each is compared on its own. */
@@ -209,6 +241,10 @@ const META: { key: string; pick: (s: AppState) => unknown }[] = [
   { key: 'workoutDraft', pick: (s) => s.workoutDraft },
   { key: 'sample', pick: (s) => Boolean(s.sample) },
   { key: 'lastBackup', pick: (s) => s.lastBackup },
+  { key: 'profile', pick: (s) => s.profile },
+  { key: 'sections', pick: (s) => s.sections },
+  { key: 'goals', pick: (s) => s.goals },
+  { key: 'currency', pick: (s) => s.currency },
 ];
 
 const metaRows = (s: AppState): Row[] => META.map((m) => ({ key: m.key, value: json(m.pick(s)) }));
@@ -393,6 +429,29 @@ export function rowsToState(t: Partial<Tables>): AppState {
     },
     since: meta.since,
     lastBackup: meta.lastBackup ?? null,
+    profile: meta.profile,
+    sections: meta.sections,
+    goals: meta.goals,
+    currency: meta.currency,
+    cycle: Object.fromEntries(
+      rows('cycle_log').map((r) => [
+        str(r.date),
+        { flow: n(r.flow), symptoms: parse(r.symptoms, []) },
+      ]),
+    ),
+    quits: [...rows('quits')].sort(bySort).map((q) => ({
+      id: str(q.id),
+      name: str(q.name),
+      since: str(q.since),
+      dailyCost: q.daily_cost === null || q.daily_cost === undefined ? null : n(q.daily_cost),
+      created: str(q.created),
+    })),
+    quitResets: rows('quit_resets').map((r) => ({
+      id: str(r.id),
+      quitId: str(r.quit_id),
+      started: str(r.started),
+      ended: str(r.ended),
+    })),
   };
   return normalizeState(raw);
 }

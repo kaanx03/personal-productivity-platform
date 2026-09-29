@@ -2,13 +2,13 @@ import { addDays, dkey, pkey } from './dates';
 import type { Habit, LogMap, Weekday } from './types';
 
 /**
- * Ported verbatim from `aura-design.html`. The quirks are load-bearing — read the
- * comments before "simplifying" any of these.
+ * Ported verbatim from the original prototype (`aura-design.html`, now only in git history).
+ * The quirks are load-bearing — read the comments before "simplifying" any of these.
  *
  * Every function takes `today` explicitly so it stays pure and testable.
  */
 
-/** Guard against a runaway loop on corrupt data. Matches the design file. */
+/** Guard against a runaway loop on corrupt data. Matches the prototype. */
 const MAX_LOOKBACK = 800;
 
 /** `isSched` — scheduled on this weekday, and not before the habit existed. */
@@ -87,7 +87,7 @@ export function dayRatio(logs: LogMap, habits: Habit[], date: Date): number | nu
 }
 
 /** A day counts toward the consistency streak at or above this completion ratio. */
-export const CONSISTENCY_THRESHOLD = 0.75;
+const CONSISTENCY_THRESHOLD = 0.75;
 
 /**
  * `consistency` — the run of days at or above 75% completion.

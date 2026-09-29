@@ -260,7 +260,7 @@ describe('normalizeValue', () => {
 
   it('rounds half-up only where the float allows it', () => {
     // 1.005 * 100 is 100.49999999999999, so this lands on 1.00, not 1.01.
-    // Ported behavior from aura-design.html — the UI never shows a third decimal either way.
+    // Ported behavior from the prototype — the UI never shows a third decimal either way.
     expect(normalizeValue(1.005)).toBe(1);
     // 1.125 is exactly representable, so its half does round up.
     expect(normalizeValue(1.125)).toBe(1.13);

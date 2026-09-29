@@ -5,11 +5,10 @@ import { Stepper } from '../../components/ui/Stepper';
 import { TrendChart } from '../../components/ui/TrendChart';
 import { dkey, today as todayFn } from '../../domain/dates';
 import { latestWeight, weightBounds, weightChange, weightSeries } from '../../domain/nutrition';
+import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
 
 const WINDOW = 30;
-
-const kg = (v: number): string => `${v.toFixed(1)} kg`;
 
 /**
  * Weight, over the last month.
@@ -23,6 +22,8 @@ const kg = (v: number): string => `${v.toFixed(1)} kg`;
 export function WeightCard() {
   const weights = useAppStore((s) => s.data.weights);
   const setWeight = useAppStore((s) => s.setWeight);
+  const tx = useI18n();
+  const kg = (v: number): string => `${tx.fixed(v, 1)} kg`;
 
   const t = todayFn();
   const series = weightSeries(weights, t, WINDOW);
@@ -49,11 +50,10 @@ export function WeightCard() {
   return (
     <section
       className="rounded-md bg-surface shadow-card p-6 md:p-7 flex flex-col"
-      aria-label="Weight"
+      aria-label={tx.t('weight.title')}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-sans text-title-md text-ink">Weight</h2>
-        <p className="font-ui text-meta text-ink-3">Last {WINDOW} days</p>
+        <h2 className="font-sans text-title-md text-ink">{tx.t('weight.title')}</h2>
       </div>
 
       <p className="mt-3 flex flex-wrap items-baseline gap-x-3">
@@ -62,10 +62,13 @@ export function WeightCard() {
         </span>
         <span className="font-ui text-meta text-ink-3">
           {change !== undefined
-            ? `${change > 0 ? '+' : change < 0 ? '−' : '±'}${Math.abs(change).toFixed(1)} kg in ${WINDOW} days`
+            ? tx.t('weight.change', {
+                change: `${change > 0 ? '+' : change < 0 ? '−' : '±'}${tx.fixed(Math.abs(change), 1)}`,
+                n: WINDOW,
+              })
             : latest
-              ? 'First reading — the line starts with the next one'
-              : 'No readings yet'}
+              ? tx.t('weight.first')
+              : tx.t('weight.none')}
         </span>
       </p>
 
@@ -73,16 +76,16 @@ export function WeightCard() {
         <TrendChart
           points={series.map((p) => ({ t: p.date.getTime(), v: p.kg }))}
           bounds={weightBounds(series)}
-          format={(v) => v.toFixed(1)}
+          format={(v) => tx.fixed(v, 1)}
           height={170}
-          empty="Log your weight below to start the line."
+          empty={tx.t('weight.empty')}
         />
       </div>
 
       <div className="mt-5 pt-5 border-t border-hairline flex flex-wrap items-center gap-3">
         <div className="w-[220px]">
           <Stepper
-            label="Weight"
+            label={tx.t('weight.title')}
             value={draft}
             step={0.1}
             min={20}
@@ -93,7 +96,7 @@ export function WeightCard() {
           />
         </div>
         <Button variant={loggedToday ? 'secondary' : 'primary'} onClick={() => setWeight(draft)}>
-          {loggedToday ? "Update today's" : 'Log today'}
+          {loggedToday ? tx.t('weight.update') : tx.t('weight.log')}
         </Button>
       </div>
     </section>

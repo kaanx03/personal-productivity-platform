@@ -12,14 +12,6 @@ import type { DayEntry, DayMap, DayRating } from './types';
 
 export const RATINGS: readonly DayRating[] = [1, 2, 3, 4, 5];
 
-export const RATING_LABEL: Record<DayRating, string> = {
-  1: 'Bad',
-  2: 'Poor',
-  3: 'Okay',
-  4: 'Good',
-  5: 'Great',
-};
-
 /** The ramp step a rating wears: 1 → red … 5 → deep green. */
 export const ratingColor = (r: DayRating): string => SCALE[r].color;
 
@@ -34,7 +26,7 @@ export const JOURNAL_TARGET_WORDS = 200;
 export const JOURNAL_MIN_WORDS = 150;
 
 /** From this hour the day can be closed, and Today asks for it. */
-export const DAY_CLOSE_HOUR = 20;
+const DAY_CLOSE_HOUR = 20;
 
 /**
  * Words, as a person would count them: runs of anything that has a letter or a digit in

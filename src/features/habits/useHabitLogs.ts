@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { effectiveLogs, type LinkSources } from '../../domain/links';
-import type { LogMap } from '../../domain/types';
+import type { Habit, LogMap } from '../../domain/types';
 import { useAppStore } from '../../store/useAppStore';
 
 /**
@@ -20,6 +20,22 @@ export function useLinkSources(): LinkSources {
 }
 
 /**
+ * The last result, shared. Half a dozen places read the effective logs at once — App, the
+ * day header, the wall, the overview, insights — and each `useMemo` of its own walked the
+ * whole history again for the same change. The inputs are immutable, so the same six
+ * references mean the same answer.
+ */
+let last: { key: readonly unknown[]; logs: LogMap } | null = null;
+
+function shared(logs: LogMap, habits: readonly Habit[], src: LinkSources): LogMap {
+  const key = [logs, habits, src.focus, src.workouts, src.workoutDraft, src.days];
+  if (last && last.key.every((v, i) => v === key[i])) return last.logs;
+  const out = effectiveLogs(logs, habits, src);
+  last = { key, logs: out };
+  return out;
+}
+
+/**
  * The habit logs as the wall should see them: the stored entries, with every linked
  * habit's page value folded in (`effectiveLogs`). Read this, not `data.logs`, anywhere a
  * habit's value, done state or streak is shown.
@@ -28,5 +44,5 @@ export function useHabitLogs(): LogMap {
   const logs = useAppStore((s) => s.data.logs);
   const habits = useAppStore((s) => s.data.habits);
   const src = useLinkSources();
-  return useMemo(() => effectiveLogs(logs, habits, src), [logs, habits, src]);
+  return useMemo(() => shared(logs, habits, src), [logs, habits, src]);
 }

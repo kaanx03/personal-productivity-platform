@@ -7,17 +7,25 @@ import type { Topic, TopicStatus } from './types';
  * step. Its completion is progress toward a goal (every topic done), so it takes the ramp.
  */
 
-export const TOPIC_STATUS: readonly TopicStatus[] = ['todo', 'doing', 'done'];
-
-export const STATUS_LABEL: Record<TopicStatus, string> = {
-  todo: 'To study',
-  doing: 'Studying',
-  done: 'Done',
-};
+const TOPIC_STATUS: readonly TopicStatus[] = ['todo', 'doing', 'done'];
 
 /** Pressing the status moves it on: to study → studying → done → to study. */
 export const nextStatus = (s: TopicStatus): TopicStatus =>
   TOPIC_STATUS[(TOPIC_STATUS.indexOf(s) + 1) % TOPIC_STATUS.length];
+
+/**
+ * The topic focus time goes to: the one being studied.
+ *
+ * An older record could point at a topic that is not marked Studying — there was a Focus
+ * switch of its own beside the status — and with that switch gone nothing could turn it
+ * off, so such a pointer is dropped. A record with exactly one topic Studying and none
+ * pointed at credits that one, which is what the page now says it does.
+ */
+export function studiedTopic(topics: readonly Topic[], stored: unknown): string | null {
+  const doing = topics.filter((t) => t.status === 'doing');
+  if (typeof stored === 'string' && doing.some((t) => t.id === stored)) return stored;
+  return doing.length === 1 ? doing[0].id : null;
+}
 
 /** Trimmed and with runs of spaces collapsed, so "java " and "Java" meet as one subject. */
 export const cleanName = (s: string): string => s.trim().replace(/\s+/g, ' ');

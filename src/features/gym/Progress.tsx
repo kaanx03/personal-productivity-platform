@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { TrendChart } from '../../components/ui/TrendChart';
-import { pkey, shortDate } from '../../domain/dates';
-import { num, plural } from '../../domain/format';
+import { pkey } from '../../domain/dates';
 import {
-  MUSCLE_LABEL,
   expandSets,
   kgLabel,
   paddedBounds,
@@ -16,6 +14,7 @@ import {
   type Session,
 } from '../../domain/gym';
 import { MUSCLES, type Exercise, type LiftMap, type Muscle } from '../../domain/types';
+import { useI18n } from '../../i18n';
 import { smooth } from '../../lib/motion';
 
 type Trained = { exercise: Exercise; sessions: Session[]; progress: LiftProgress };
@@ -50,31 +49,37 @@ export function Progress({ lifts, exercises }: { lifts: LiftMap; exercises: Exer
   const region = muscle ?? trained[0]?.exercise.muscle ?? 'chest';
   const inRegion = trained.filter((b) => b.exercise.muscle === region);
   const current = inRegion.find((b) => b.exercise.id === picked) ?? inRegion[0];
+  const tx = useI18n();
 
   if (!trained.length) {
     return (
-      <section className="rounded-md bg-surface shadow-card p-6 md:p-7" aria-label="Progress">
-        <h2 className="font-sans text-title-md text-ink">Progress</h2>
-        <p className="mt-3 text-body-sm text-ink-3">
-          Save a workout and its lifts show up here — every session, the heaviest weight, and how
-          far it has come.
-        </p>
+      <section
+        className="rounded-md bg-surface shadow-card p-6 md:p-7"
+        aria-label={tx.t('progress.title')}
+      >
+        <h2 className="font-sans text-title-md text-ink">{tx.t('progress.title')}</h2>
+        <p className="mt-3 text-body-sm text-ink-3">{tx.t('progress.empty')}</p>
       </section>
     );
   }
 
   return (
-    <section className="rounded-md bg-surface shadow-card p-6 md:p-7" aria-label="Progress">
+    <section
+      className="rounded-md bg-surface shadow-card p-6 md:p-7"
+      aria-label={tx.t('progress.title')}
+    >
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="font-sans text-title-md text-ink">Progress</h2>
-        <p className="text-meta text-ink-3">{plural(trained.length, 'lift')} trained</p>
+        <h2 className="font-sans text-title-md text-ink">{tx.t('progress.title')}</h2>
+        <p className="text-meta text-ink-3">
+          {tx.t('progress.trained', { lifts: tx.tn('count.lift', trained.length) })}
+        </p>
       </div>
 
       {/* The muscles: always all six, so the row never changes shape. One with nothing
           trained yet is there, and says so, but cannot be picked. */}
       <div
         role="radiogroup"
-        aria-label="Muscle"
+        aria-label={tx.t('progress.muscle')}
         className="mt-5 grid grid-cols-3 md:grid-cols-6 gap-2"
       >
         {MUSCLES.map((m) => {
@@ -96,10 +101,9 @@ export function Progress({ lifts, exercises }: { lifts: LiftMap; exercises: Exer
               }`}
             >
               <span className={`font-ui text-button ${on ? '' : 'text-ink'}`}>
-                {MUSCLE_LABEL[m]}
+                {tx.t(`muscle.${m}`)}
               </span>
               <span className={`font-ui text-meta ${on ? 'text-on-action/75' : 'text-ink-3'}`}>
-                {count ? plural(count, 'lift') : 'None yet'}
               </span>
             </button>
           );
@@ -140,6 +144,7 @@ function LiftStrip({
   onPick: (id: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const tx = useI18n();
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -157,7 +162,7 @@ function LiftStrip({
     <div
       ref={ref}
       role="radiogroup"
-      aria-label="Lift"
+      aria-label={tx.t('progress.lift')}
       className="mt-3 -mx-1 px-1 py-1 flex gap-2 overflow-x-auto no-scrollbar"
     >
       {items.map((b) => {
@@ -189,36 +194,45 @@ function LiftStrip({
 function Detail({ item }: { item: Trained }) {
   const { exercise, sessions, progress: p } = item;
   const recent = [...sessions].reverse();
+  const tx = useI18n();
 
   return (
     <div className="mt-5 pt-5 border-t border-hairline">
       <div className="flex items-baseline justify-between gap-4 min-w-0">
         <h3 className="font-sans text-title-lg text-ink truncate">{exercise.name}</h3>
-        <p className="shrink-0 text-meta text-ink-3">{plural(p.sessions, 'session')}</p>
+        <p className="shrink-0 text-meta text-ink-3">{tx.tn('count.session', p.sessions)}</p>
       </div>
 
       <div className="mt-4 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5 lg:gap-7">
         <div className="min-w-0">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <Stat
-              label="Heaviest now"
+              label={tx.t('progress.heaviest')}
               value={kgLabel(p.latest!.topKg)}
-              note={shortDate(p.latest!.date.getTime())}
+              note={tx.shortDate(p.latest!.date.getTime())}
             />
             <Stat
-              label="Best ever"
+              label={tx.t('progress.best')}
               value={kgLabel(p.best!.kg)}
-              note={shortDate(pkey(p.best!.key).getTime())}
+              note={tx.shortDate(pkey(p.best!.key).getTime())}
             />
             <Stat
-              label="Since first"
+              label={tx.t('progress.sinceFirst')}
               value={p.change !== undefined ? signedKg(p.change) : '—'}
-              note={p.sessions > 1 ? `over ${p.sessions} sessions` : 'after one session'}
+              note={
+                p.sessions > 1
+                  ? tx.t('progress.over', { sessions: tx.tn('count.session', p.sessions) })
+                  : tx.t('progress.afterOne')
+              }
             />
             <Stat
-              label="Est. 1 rep max"
+              label={tx.t('progress.e1rm')}
               value={p.latest!.bestE1rm ? kgLabel(p.latest!.bestE1rm) : '—'}
-              note={p.e1rmChange !== undefined ? `${signedKg(p.e1rmChange)} since first` : '—'}
+              note={
+                p.e1rmChange !== undefined
+                  ? tx.t('progress.changeSinceFirst', { change: signedKg(p.e1rmChange) })
+                  : '—'
+              }
             />
           </div>
 
@@ -226,24 +240,24 @@ function Detail({ item }: { item: Trained }) {
             <TrendChart
               points={sessions.map((s) => ({ t: s.date.getTime(), v: s.topKg }))}
               bounds={paddedBounds(sessions.map((s) => s.topKg))}
-              format={(v) => `${num(Math.round(v * 4) / 4)} kg`}
+              format={(v) => `${tx.num(Math.round(v * 4) / 4)} kg`}
               height={240}
-              empty="No sessions yet."
+              empty={tx.t('progress.noSessions')}
             />
           </div>
         </div>
 
         {/* Every session, newest first, in a box of its own height. */}
         <div className="min-w-0 flex flex-col">
-          <p className="font-ui text-label uppercase text-ink-3">Sessions</p>
+          <p className="font-ui text-label uppercase text-ink-3">{tx.t('progress.sessions')}</p>
           <ul className="mt-1 h-[240px] lg:h-auto lg:flex-1 lg:min-h-0 lg:basis-0 overflow-y-auto pr-1">
             {recent.map((s) => (
               <li key={s.key} className="py-2.5 border-b border-hairline last:border-0">
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="font-ui text-meta text-ink-2">
-                    {shortDate(s.date.getTime())}
+                    {tx.shortDate(s.date.getTime())}
                   </span>
-                  <span className="figure text-num-sm text-ink-3">{num(s.volume)} kg</span>
+                  <span className="figure text-num-sm text-ink-3">{tx.num(s.volume)} kg</span>
                 </span>
                 <span className="mt-0.5 block figure text-num-sm text-ink">
                   {expandSets(s.entries)

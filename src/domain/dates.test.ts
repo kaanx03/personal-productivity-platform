@@ -1,9 +1,10 @@
+import { format } from 'date-fns';
 import { describe, expect, it } from 'vitest';
 import {
   addDays,
   DAY,
+  dayPart,
   dkey,
-  greeting,
   longDate,
   pkey,
   shortDate,
@@ -15,6 +16,21 @@ import {
 describe('dates', () => {
   it('formats a local calendar key', () => {
     expect(dkey(new Date(2026, 0, 5))).toBe('2026-01-05');
+  });
+
+  it('matches date-fns format on every day across years, leap days and DST changes', () => {
+    // dkey is hand-built for speed; it must never drift from what `format` would say.
+    let d = new Date(1999, 11, 25, 0, 30);
+    for (let i = 0; i < 12_000; i++, d = addDays(d, 1)) {
+      expect(dkey(d)).toBe(format(d, 'yyyy-MM-dd'));
+    }
+    for (const late of [
+      new Date(2026, 2, 29, 23, 59),
+      new Date(2026, 9, 25, 0, 0),
+      new Date(987, 0, 1),
+    ]) {
+      expect(dkey(late)).toBe(format(late, 'yyyy-MM-dd'));
+    }
   });
 
   it('round-trips a key through pkey', () => {
@@ -71,17 +87,17 @@ describe('timeOfDay', () => {
   });
 });
 
-describe('greeting', () => {
-  const at = (h: number) => greeting(new Date(2026, 8, 28, h));
-  it('says morning from five until noon', () => {
-    expect(at(5)).toBe('Good morning');
-    expect(at(11)).toBe('Good morning');
+describe('dayPart', () => {
+  const at = (h: number) => dayPart(new Date(2026, 8, 28, h));
+  it('is morning from five until noon', () => {
+    expect(at(5)).toBe('morning');
+    expect(at(11)).toBe('morning');
   });
-  it('says afternoon until five, and evening through the night', () => {
-    expect(at(12)).toBe('Good afternoon');
-    expect(at(16)).toBe('Good afternoon');
-    expect(at(17)).toBe('Good evening');
-    expect(at(23)).toBe('Good evening');
-    expect(at(3)).toBe('Good evening');
+  it('is afternoon until five, and evening through the night', () => {
+    expect(at(12)).toBe('afternoon');
+    expect(at(16)).toBe('afternoon');
+    expect(at(17)).toBe('evening');
+    expect(at(23)).toBe('evening');
+    expect(at(3)).toBe('evening');
   });
 });

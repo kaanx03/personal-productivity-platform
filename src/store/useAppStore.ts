@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import { createJSONStorage, persist, type PersistStorage } from 'zustand/middleware';
+import { withDay, type Flow, type Symptom } from '../domain/cycle';
 import { dkey, today } from '../domain/dates';
 import { isRating } from '../domain/days';
 import {
@@ -14,13 +15,29 @@ import {
   workoutsFromLifts,
 } from '../domain/gym';
 import { habitValue, isDone, normalizeValue } from '../domain/habits';
-import { cleanName } from '../domain/study';
+import { cleanName, studiedTopic } from '../domain/study';
+import { cleanCost, slip } from '../domain/quit';
+import {
+  cleanPersonName,
+  normalizeCurrency,
+  normalizeCycle,
+  normalizeGoals,
+  normalizeProfile,
+  normalizeQuitResets,
+  normalizeQuits,
+  normalizeSections,
+} from '../domain/profile';
 import type {
   AppState,
   DayRating,
+  Goals,
   Habit,
   LiftMap,
   Muscle,
+  Currency,
+  Profile,
+  QuitReset,
+  Sections,
   TopicStatus,
   Workout,
   WorkoutDraft,
@@ -39,17 +56,39 @@ import { isTauri } from '../lib/platform';
  * the action signatures below.
  */
 
-const uid = (): string => Math.random().toString(36).slice(2, 9);
+/**
+ * A new row id. Several tables key on `id` alone, so a collision would overwrite another
+ * day's row — the random UUID makes that practically impossible. Older ids stay as they are.
+ */
+const uid = (): string => crypto.randomUUID();
 
 const todayKey = (): string => dkey(today());
 
 /** Fields the form supplies; the store fills in id and created. */
 export type HabitDraft = Omit<Habit, 'id' | 'created'>;
 
+export type QuitDraft = { name: string; since: string; dailyCost: number | null };
+
+/** A quit's fields as kept: the name tidied, the day never after today, the cost clean. */
+const quitFields = (d: QuitDraft) => {
+  const key = todayKey();
+  return {
+    name: cleanPersonName(d.name),
+    since: /^\d{4}-\d{2}-\d{2}$/.test(d.since) && d.since <= key ? d.since : key,
+    dailyCost: cleanCost(d.dailyCost),
+  };
+};
+
 const STORAGE_KEY = 'aura.data';
 
-/** A storage that keeps nothing — the desktop app's store is saved by `src/db`. */
-const NO_STORAGE: StateStorage = {
+/**
+ * A storage that keeps nothing — the desktop app's store is saved by `src/db`.
+ *
+ * Handed to `persist` as it is, not through `createJSONStorage`: that wrapper serialises the
+ * whole record on every change before calling `setItem`, so a storage that throws the
+ * result away still paid for `JSON.stringify` of years of history on each press.
+ */
+const NO_STORAGE: PersistStorage<unknown> = {
   getItem: () => null,
   setItem: () => {},
   removeItem: () => {},
@@ -90,6 +129,7 @@ export function normalizeState(raw: unknown): AppState {
     v && typeof v === 'object' && !Array.isArray(v) ? v : fallback;
   const arr = <T>(v: T[] | undefined, fallback: T[]): T[] => (Array.isArray(v) ? v : fallback);
   const programs = arr(s.programs, base.programs);
+  const topics = arr(s.topics, base.topics);
   // Before workouts were saved as a whole, sets went straight into `lifts[day]`.
   const lifts = (raw as { lifts?: LiftMap }).lifts;
   return {
@@ -101,8 +141,8 @@ export function normalizeState(raw: unknown): AppState {
     meals: obj(s.meals, base.meals),
     weights: obj(s.weights, base.weights),
     burned: obj(s.burned, base.burned),
-    topics: arr(s.topics, base.topics),
-    activeTopic: typeof s.activeTopic === 'string' ? s.activeTopic : null,
+    topics,
+    activeTopic: studiedTopic(topics, s.activeTopic),
     // An older save has no exercises at all and gets the library; one with an older
     // library gets what has been added to it since.
     exercises: arr(s.exercises, []).length ? mergeLibrary(s.exercises!) : base.exercises,
@@ -115,6 +155,13 @@ export function normalizeState(raw: unknown): AppState {
     since:
       typeof s.since === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.since) ? s.since : base.since,
     lastBackup: typeof s.lastBackup === 'number' ? s.lastBackup : null,
+    profile: normalizeProfile(s.profile),
+    sections: normalizeSections(s.sections),
+    goals: normalizeGoals(s.goals),
+    currency: normalizeCurrency(s.currency),
+    cycle: normalizeCycle(s.cycle),
+    quits: normalizeQuits(s.quits),
+    quitResets: normalizeQuitResets(s.quitResets),
   };
 }
 
@@ -151,7 +198,6 @@ type Store = {
   addTopic: (subject: string, name: string) => void;
   setTopicStatus: (id: string, status: TopicStatus) => void;
   removeTopic: (id: string) => void;
-  setActiveTopic: (id: string | null) => void;
 
   addMeal: (label: string, kcal: number) => void;
   removeMeal: (id: string) => void;
@@ -187,6 +233,23 @@ type Store = {
 
   /** Rates and journals a day. Writing again replaces the entry. */
   closeDay: (dateKey: string, rating: DayRating, text: string) => void;
+
+  setProfile: (patch: Partial<Profile>) => void;
+  setSections: (patch: Partial<Sections>) => void;
+  setGoals: (patch: Partial<Goals>) => void;
+
+  /** Something given up: its name, the day it stopped (`YYYY-MM-DD`) and an optional daily cost. */
+  addQuit: (draft: QuitDraft) => void;
+  updateQuit: (id: string, draft: QuitDraft) => void;
+  /** The money the daily costs are in. */
+  setCurrency: (currency: Currency) => void;
+  /** A slip: the run is kept, the count starts again today. The run that ended, if any. */
+  slipQuit: (id: string) => QuitReset | null;
+  /** The quit and every run it had. */
+  removeQuit: (id: string) => void;
+
+  /** A day of the cycle: its flow set, or one symptom switched on or off. */
+  setCycleDay: (dateKey: string, patch: { flow?: Flow; symptom?: Symptom }) => void;
 
   addHabit: (draft: HabitDraft) => void;
   updateHabit: (id: string, draft: HabitDraft) => void;
@@ -342,13 +405,19 @@ export const useAppStore = create<Store>()(
 
         setTopicStatus: (id, status) =>
           patch((d) => ({
+            // One topic is studied at a time, and it is the one focus time goes to: moving a
+            // topic to Studying moves the one studied before back to To study (its minutes
+            // stay). There used to be a separate Focus switch for this, beside the status,
+            // and two controls for one idea read as two ideas.
             topics: d.topics.map((t) =>
               t.id === id
                 ? { ...t, status, doneOn: status === 'done' ? todayKey() : undefined }
-                : t,
+                : status === 'doing' && t.status === 'doing'
+                  ? { ...t, status: 'todo' as const }
+                  : t,
             ),
-            // A finished topic stops collecting focus time.
-            activeTopic: status === 'done' && d.activeTopic === id ? null : d.activeTopic,
+            // Leaving Studying — done, or back to To study — stops the crediting.
+            activeTopic: status === 'doing' ? id : d.activeTopic === id ? null : d.activeTopic,
           })),
 
         removeTopic: (id) =>
@@ -356,8 +425,6 @@ export const useAppStore = create<Store>()(
             topics: d.topics.filter((t) => t.id !== id),
             activeTopic: d.activeTopic === id ? null : d.activeTopic,
           })),
-
-        setActiveTopic: (id) => patch(() => ({ activeTopic: id })),
 
         addMeal: (label, kcal) => {
           if (!Number.isFinite(kcal) || kcal <= 0) return;
@@ -475,6 +542,68 @@ export const useAppStore = create<Store>()(
           }));
         },
 
+        // The cycle is never on for a man: saying "male" turns it off, and it cannot be
+        // turned on again while that stands.
+        setProfile: (p) =>
+          patch((d) => {
+            const profile = normalizeProfile({ ...d.profile, ...p });
+            return profile.sex === 'male' && d.sections.cycle
+              ? { profile, sections: { ...d.sections, cycle: false } }
+              : { profile };
+          }),
+
+        setSections: (p) =>
+          patch((d) => {
+            const sections = normalizeSections({ ...d.sections, ...p });
+            if (d.profile.sex === 'male') sections.cycle = false;
+            return { sections };
+          }),
+
+        setGoals: (p) => patch((d) => ({ goals: normalizeGoals({ ...d.goals, ...p }) })),
+
+
+        addQuit: (draft) => {
+          const fields = quitFields(draft);
+          if (!fields.name) return;
+          patch((d) => ({ quits: [...d.quits, { id: uid(), created: todayKey(), ...fields }] }));
+        },
+
+        updateQuit: (id, draft) => {
+          const fields = quitFields(draft);
+          if (!fields.name) return;
+          patch((d) => ({ quits: d.quits.map((q) => (q.id === id ? { ...q, ...fields } : q)) }));
+        },
+
+        setCurrency: (currency) => patch(() => ({ currency: normalizeCurrency(currency) })),
+
+        slipQuit: (id) => {
+          const q = get().data.quits.find((x) => x.id === id);
+          if (!q) return null;
+          const out = slip(q, today(), uid);
+          if (!out.reset) return null;
+          const reset = out.reset;
+          patch((d) => ({
+            quits: d.quits.map((x) => (x.id === id ? out.quit : x)),
+            quitResets: [...d.quitResets, reset],
+          }));
+          return reset;
+        },
+
+        removeQuit: (id) =>
+          patch((d) => ({
+            quits: d.quits.filter((q) => q.id !== id),
+            quitResets: d.quitResets.filter((r) => r.quitId !== id),
+          })),
+
+        setCycleDay: (dateKey, p) =>
+          patch((d) => {
+            const next = withDay(d.cycle[dateKey], p);
+            const cycle = { ...d.cycle };
+            if (next) cycle[dateKey] = next;
+            else delete cycle[dateKey];
+            return { cycle };
+          }),
+
         addHabit: (draft) =>
           patch((d) => ({
             habits: [...d.habits, { ...draft, id: uid(), created: todayKey() }],
@@ -499,7 +628,14 @@ export const useAppStore = create<Store>()(
               .filter((h): h is Habit => Boolean(h)),
           })),
 
-        loadSample: () => set({ data: seed() }),
+        // The sample is someone else's record, but it is still you looking at it: your name
+        // stays, so the greeting and Settings do not read as if it had been lost.
+        loadSample: () =>
+          set((st) => {
+            const sample = seed();
+            const { firstName, lastName } = st.data.profile;
+            return { data: { ...sample, profile: { ...sample.profile, firstName, lastName } } };
+          }),
 
         wipe: () => set((s) => ({ data: { ...emptyState(), lastBackup: s.data.lastBackup } })),
 
@@ -512,7 +648,7 @@ export const useAppStore = create<Store>()(
       // In the desktop app the record is the SQLite file (`src/db`); `localStorage` is only
       // where a browser session keeps it. The desktop store therefore persists nowhere
       // here — `db/boot.ts` loads it and `db/client.ts` writes it.
-      storage: createJSONStorage(() => (isTauri() ? NO_STORAGE : localStorage)),
+      storage: isTauri() ? NO_STORAGE : createJSONStorage(() => localStorage),
       // Only the record is saved — never `justDone` or anything else that is a moment.
       partialize: (s) => ({ data: s.data }),
       merge: (persisted, current) => ({

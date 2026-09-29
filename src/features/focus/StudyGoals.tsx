@@ -1,10 +1,10 @@
 import { motion } from 'motion/react';
 import { dkey, today as todayFn } from '../../domain/dates';
-import { formatDuration } from '../../domain/duration';
 import { habitValue } from '../../domain/habits';
 import { focusFactor, habitsLinkedTo } from '../../domain/links';
-import { scaleColor, scaleLabel } from '../../domain/scale';
+import { bandOf, scaleColor } from '../../domain/scale';
 import { dueOn } from '../../domain/weekly';
+import { useI18n } from '../../i18n';
 import { smooth } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
 import { useHabitLogs } from '../habits/useHabitLogs';
@@ -20,6 +20,7 @@ import { useHabitLogs } from '../habits/useHabitLogs';
 export function StudyGoals() {
   const habits = useAppStore((s) => s.data.habits);
   const logs = useHabitLogs();
+  const tx = useI18n();
   const t = todayFn();
   const key = dkey(t);
   const goals = habitsLinkedTo(habits, 'focus').filter((h) => dueOn(logs, h, t));
@@ -35,21 +36,25 @@ export function StudyGoals() {
         const figure =
           h.type === 'check' || !factor
             ? value >= h.target
-              ? 'Done'
-              : 'Not yet — any focus time counts'
-            : `${formatDuration(value / factor)} of ${formatDuration(h.target / factor)}`;
+              ? tx.t('goals.done')
+              : tx.t('goals.anyFocus')
+            : tx.t('goals.ofTime', {
+                value: tx.duration(value / factor),
+                target: tx.duration(h.target / factor),
+              });
         return (
           <li key={h.id} className="min-w-0">
             <p className="flex items-baseline justify-between gap-3">
               <span className="text-body-sm text-ink truncate">{h.name}</span>
               <span className="shrink-0 font-ui text-meta text-ink-3">
-                <span className="figure text-ink-2">{figure}</span> · {scaleLabel(ratio)}
+                <span className="figure text-ink-2">{figure}</span> ·{' '}
+                {tx.t(`scale.${bandOf(ratio)}`)}
               </span>
             </p>
             <div
               className="mt-1.5 h-[5px] rounded-sm bg-surface-sunken overflow-hidden"
               role="progressbar"
-              aria-label={`${h.name} progress`}
+              aria-label={tx.t('card.progress', { name: h.name })}
               aria-valuenow={Math.round(ratio * 100)}
               aria-valuemin={0}
               aria-valuemax={100}

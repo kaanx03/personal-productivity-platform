@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
-import { RATINGS, RATING_LABEL, ratingColor } from '../../domain/days';
+import { RATINGS, ratingColor } from '../../domain/days';
 import type { DayRating } from '../../domain/types';
+import { useI18n } from '../../i18n';
 import { snappy } from '../../lib/motion';
 
 /**
@@ -25,8 +26,9 @@ export function RatingPicker({
   size?: 'md' | 'lg';
 }) {
   const box = size === 'lg' ? 'h-16' : 'h-14';
+  const tx = useI18n();
   return (
-    <div role="radiogroup" aria-label="How was the day" className="grid grid-cols-5 gap-2">
+    <div role="radiogroup" aria-label={tx.t('rating.aria')} className="grid grid-cols-5 gap-2">
       {RATINGS.map((r) => {
         const on = value === r;
         return (
@@ -35,7 +37,7 @@ export function RatingPicker({
             type="button"
             role="radio"
             aria-checked={on}
-            aria-label={`${r}, ${RATING_LABEL[r]}`}
+            aria-label={`${r}, ${tx.t(`rating.${r}`)}`}
             onClick={() => onChange(r)}
             whileTap={{ scale: 0.95 }}
             transition={snappy}
@@ -54,7 +56,7 @@ export function RatingPicker({
             }
           >
             <span className="figure text-num-md leading-none">{r}</span>
-            <span className="font-ui text-meta">{RATING_LABEL[r]}</span>
+            <span className="font-ui text-meta">{tx.t(`rating.${r}`)}</span>
           </motion.button>
         );
       })}

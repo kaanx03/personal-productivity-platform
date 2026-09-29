@@ -1,11 +1,11 @@
 import { memo } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { dkey, greeting, longDate, today as todayFn } from '../../domain/dates';
+import { dayPart, dkey, today as todayFn } from '../../domain/dates';
 import { isDone } from '../../domain/habits';
 import { dueOn } from '../../domain/weekly';
 import { scaleColor } from '../../domain/scale';
 import { smooth, snappy } from '../../lib/motion';
-import { useProfile } from '../../lib/profilePref';
+import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
 import { useHabitLogs } from './useHabitLogs';
 
@@ -17,32 +17,35 @@ import { useHabitLogs } from './useHabitLogs';
  * the headline belongs to the day, not to the habits.
  */
 function DayHeaderInner() {
-  const data = useAppStore((s) => s.data);
+  const habits = useAppStore((s) => s.data.habits);
   // Linked habits count from their pages, so "3 of 4 done" agrees with the wall.
   const logs = useHabitLogs();
-  const name = useProfile((s) => s.profile.name);
+  const name = useAppStore((s) => s.data.profile.firstName);
   // Ticks so the greeting turns from morning to afternoon with the app left open.
   const now = useMinute();
+  const { t, longDate } = useI18n();
 
-  const t = todayFn();
-  const key = dkey(t);
-  const scheduled = data.habits.filter((h) => dueOn(logs, h, t));
+  const today = todayFn();
+  const key = dkey(today);
+  const scheduled = habits.filter((h) => dueOn(logs, h, today));
   const done = scheduled.filter((h) => isDone(logs, h, key)).length;
   const ratio = scheduled.length ? done / scheduled.length : 0;
   const allDone = scheduled.length > 0 && done === scheduled.length;
 
   const heading =
     scheduled.length === 0
-      ? 'Nothing scheduled'
+      ? t('day.nothingScheduled')
       : allDone
-        ? 'All done today.'
-        : `${done} of ${scheduled.length} done`;
+        ? t('day.allDone')
+        : t('day.progress', { done, total: scheduled.length });
 
   return (
     <header className="flex flex-wrap items-end justify-between gap-5">
       <div className="min-w-0">
         <p className="font-ui text-label uppercase text-ink-3">
-          {name ? `${greeting(new Date(now))}, ${name} · ${longDate(t)}` : longDate(t)}
+          {name
+            ? `${t(`greet.${dayPart(new Date(now))}`)}, ${name} · ${longDate(today)}`
+            : longDate(today)}
         </p>
         {/* The heading swaps as you finish habits, so it crossfades in place rather
             than snapping to a different sentence. */}
@@ -74,7 +77,7 @@ function DayHeaderInner() {
               aria-valuenow={Math.round(ratio * 100)}
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-label="Habits done today"
+              aria-label={t('day.progressLabel')}
             />
           </div>
           <motion.span
