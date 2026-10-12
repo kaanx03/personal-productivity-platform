@@ -1,39 +1,15 @@
-import { dailyBackup, exportRecord } from '../db/client';
+import { exportRecord } from '../db/client';
+import { isBlankRecord } from '../domain/record';
 import { isTauri } from '../lib/platform';
 import { useProfile } from '../lib/profilePref';
 import { useAppStore } from './useAppStore';
 
-/** Where your own record waits while the sample is shown. */
-const STASH_KEY = 'aura.data.before-sample';
-
 /**
- * Swaps in the sample data to look around — every page filled, every feature in use —
- * with your own record set aside first, to come back with `restoreData`. In the desktop
- * app a copy of the database is saved as well. Returns false, and changes nothing, if the
- * record could not be set aside.
- *
- * The stash is required everywhere, the desktop included: it is the only thing Restore can
- * bring back. Going ahead on the database copy alone left no Restore button, and the
- * weekday's copy was overwritten a week later — the record gone without a word.
- *
- * Whether to stash is decided by the stash, not by the record's `sample` flag. A record
- * that grew out of the sample — habits added while looking around — still carries the
- * flag, and trusting it once replaced such a record with no stash to bring it back.
+ * Where your own record waited while the sample was shown. Settings no longer loads the
+ * sample (removed at the owner's request, October 2026); what is here is for a record an
+ * earlier version left showing it: `restoreData` brings yours back, `clearSample` empties it.
  */
-export async function loadSampleData(): Promise<boolean> {
-  const current = useAppStore.getState().data;
-  // Loading the sample over the sample keeps the stash that is already there.
-  if (!hasStash()) {
-    try {
-      localStorage.setItem(STASH_KEY, JSON.stringify(current));
-    } catch {
-      return false;
-    }
-  }
-  if (isTauri()) await dailyBackup(true);
-  useAppStore.getState().loadSample();
-  return true;
-}
+const STASH_KEY = 'aura.data.before-sample';
 
 export const hasStash = (): boolean => {
   try {
@@ -94,7 +70,10 @@ function forgetLocalCopies(): void {
  * app a copy is exported to `Documents\Aura` first, and if that fails nothing is removed.
  */
 export async function startOver(): Promise<boolean> {
-  if (isTauri() && !(await exportRecord())) return false;
+  // A blank record has nothing to lose, and a copy of it would only sit in the list as a
+  // trap (see `isBlankRecord`).
+  const blank = isBlankRecord(useAppStore.getState().data);
+  if (isTauri() && !blank && !(await exportRecord())) return false;
   useAppStore.getState().wipe();
   forgetLocalCopies();
   // The name kept before it moved into the record, so it is not brought back on the next start.

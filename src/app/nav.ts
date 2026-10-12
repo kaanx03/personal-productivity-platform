@@ -1,17 +1,27 @@
 import type { Sections } from '../domain/types';
 import type { MessageKey } from '../i18n';
 
+export const VIEWS = [
+  'today',
+  'study',
+  'gym',
+  'calories',
+  'mood',
+  'cycle',
+  'quit',
+] as const;
 
 export type View = (typeof VIEWS)[number];
 
 /**
  * The pages, in the order the day uses them: what you meant to do, what the clock asks
- * the day went. Settings is not a page; it is a control in the header.
+ * and — last — how the day went. Settings is not a page; it is a control in the header.
  */
 export const NAV: { view: View; label: MessageKey; icon: string }[] = [
   { view: 'today', label: 'nav.today', icon: 'today' },
   { view: 'study', label: 'nav.study', icon: 'menu_book' },
   { view: 'gym', label: 'nav.gym', icon: 'fitness_center' },
+  { view: 'calories', label: 'nav.calories', icon: 'local_fire_department' },
   { view: 'mood', label: 'nav.mood', icon: 'mood' },
   { view: 'cycle', label: 'nav.cycle', icon: 'water_drop' },
   { view: 'quit', label: 'nav.quit', icon: 'block' },

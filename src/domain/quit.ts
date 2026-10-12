@@ -1,5 +1,5 @@
 import { daysFrom, dkey } from './dates';
-import type { Quit, QuitReset } from './types';
+import { QUIT_KINDS, type Quit, type QuitKind, type QuitReset } from './types';
 
 /**
  * What was given up: the days since, the longest run, how many tries it has taken, and —
@@ -13,6 +13,9 @@ import type { Quit, QuitReset } from './types';
  * quitting feature had all three and the owner had them removed. The cost is a number in
  * whatever money the person thinks in.
  */
+
+export const isQuitKind = (v: unknown): v is QuitKind =>
+  typeof v === 'string' && (QUIT_KINDS as readonly string[]).includes(v);
 
 /** Most days back a quit can be dated — ten years. */
 export const SINCE_MAX_DAYS = 3650;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { decimalsForStep, digitsFor, numberDraft, numberFrom } from '../../domain/format';
 import { useI18n } from '../../i18n';
 import { Icon } from './Icon';
 
@@ -26,6 +27,11 @@ type StepperProps = {
    * stepper, leaving the reading unsaved until the button was pressed as well.
    */
   onSubmit?: (value: number) => void;
+  /**
+   * Decimals the value keeps — typed or stepped. The step's own by default: a step of 1 or
+   * 500 means whole numbers (steps, calories, reps), 0.1 means one decimal (a weight).
+   */
+  decimals?: number;
 };
 
 /**
@@ -41,6 +47,10 @@ type StepperProps = {
  *    Enter or blur commits, Escape abandons. No spinner, no scroll-to-change.
  *  - **Both ends are honest.** The minus dims at the floor rather than silently doing
  *    nothing.
+ *  - **Only a number goes in.** The typed field takes digits and, where the value keeps
+ *    decimals, one separator — no minus, no exponent, no letters, and no more decimals or
+ *    digits than the field can hold (`numberDraft`). What is committed is rounded and held
+ *    within the range (`numberFrom`), so -100 or 5.5 steps can never be recorded.
  */
 export function Stepper({
   value,
@@ -54,13 +64,15 @@ export function Stepper({
   format,
   editUnit,
   onSubmit,
+  decimals = decimalsForStep(step),
 }: StepperProps) {
   const { t, num } = useI18n();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n * 100) / 100));
+  const f = 10 ** decimals;
+  const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n * f) / f));
   const atMin = value <= min;
   const atMax = value >= max;
 
@@ -69,8 +81,7 @@ export function Stepper({
   }, [editing]);
 
   function commit(submit = false) {
-    const parsed = Number(draft.replace(',', '.'));
-    const next = Number.isFinite(parsed) && draft.trim() !== '' ? clamp(parsed) : value;
+    const next = numberFrom(draft, { decimals, min, max }) ?? value;
     if (next !== value) onChange(next);
     setEditing(false);
     if (submit) onSubmit?.(next);
@@ -100,10 +111,11 @@ export function Stepper({
           <div className="flex items-center justify-center gap-1.5">
             <input
               ref={inputRef}
-              type="number"
-              inputMode="decimal"
+              type="text"
+              inputMode={decimals > 0 ? 'decimal' : 'numeric'}
+              autoComplete="off"
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => setDraft(numberDraft(e.target.value, decimals, digitsFor(max)))}
               onBlur={() => commit()}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -130,7 +142,7 @@ export function Stepper({
           <button
             type="button"
             onClick={() => {
-              setDraft(String(value));
+              setDraft(numberDraft(String(value), decimals, digitsFor(max)));
               setEditing(true);
             }}
             title={t('common.typeValue')}

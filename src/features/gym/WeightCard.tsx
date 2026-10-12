@@ -58,7 +58,7 @@ export function WeightCard() {
 
       <p className="mt-3 flex flex-wrap items-baseline gap-x-3">
         <span className="figure text-num-xl text-ink">
-          {latest ? <AnimatedNumber value={latest.kg} step={0.1} format={kg} /> : '—'}
+          {latest ? <AnimatedNumber value={latest.kg} step={0.1} format={kg} /> : '–'}
         </span>
         <span className="font-ui text-meta text-ink-3">
           {change !== undefined

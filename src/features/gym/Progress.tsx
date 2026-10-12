@@ -218,7 +218,7 @@ function Detail({ item }: { item: Trained }) {
             />
             <Stat
               label={tx.t('progress.sinceFirst')}
-              value={p.change !== undefined ? signedKg(p.change) : '—'}
+              value={p.change !== undefined ? signedKg(p.change) : '–'}
               note={
                 p.sessions > 1
                   ? tx.t('progress.over', { sessions: tx.tn('count.session', p.sessions) })
@@ -227,11 +227,11 @@ function Detail({ item }: { item: Trained }) {
             />
             <Stat
               label={tx.t('progress.e1rm')}
-              value={p.latest!.bestE1rm ? kgLabel(p.latest!.bestE1rm) : '—'}
+              value={p.latest!.bestE1rm ? kgLabel(p.latest!.bestE1rm) : '–'}
               note={
                 p.e1rmChange !== undefined
                   ? tx.t('progress.changeSinceFirst', { change: signedKg(p.e1rmChange) })
-                  : '—'
+                  : '–'
               }
             />
           </div>
@@ -250,7 +250,7 @@ function Detail({ item }: { item: Trained }) {
         {/* Every session, newest first, in a box of its own height. */}
         <div className="min-w-0 flex flex-col">
           <p className="font-ui text-label uppercase text-ink-3">{tx.t('progress.sessions')}</p>
-          <ul className="mt-1 h-[240px] lg:h-auto lg:flex-1 lg:min-h-0 lg:basis-0 overflow-y-auto pr-1">
+          <ul className="mt-1 h-[240px] lg:h-auto lg:flex-1 lg:min-h-0 lg:basis-0 overflow-y-auto scroll-inset pr-1">
             {recent.map((s) => (
               <li key={s.key} className="py-2.5 border-b border-hairline last:border-0">
                 <span className="flex items-baseline justify-between gap-3">

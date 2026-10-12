@@ -283,3 +283,70 @@ describe('quits', () => {
     expect(d.sections.gym).toBe(true);
   });
 });
+
+describe('steps', () => {
+  it('sets the day, whole and within the limits; zero clears it', () => {
+    const st = useAppStore.getState();
+    st.setSteps(8432.4);
+    expect(useAppStore.getState().data.steps[k()]).toBe(8432);
+    st.setSteps(-50);
+    expect(useAppStore.getState().data.steps[k()]).toBeUndefined();
+    st.setSteps(9_999_999, '2026-09-30');
+    expect(useAppStore.getState().data.steps['2026-09-30']).toBe(100_000);
+  });
+
+  it("clears the walk's own entry for the day, which would hold the value up", () => {
+    useAppStore.setState({ data: { ...emptyState(), logs: { [k()]: { w: 12000 } } } });
+    useAppStore.getState().setSteps(6000, k(), 'w');
+    const d = useAppStore.getState().data;
+    expect(d.steps[k()]).toBe(6000);
+    expect(d.logs[k()].w).toBe(0);
+  });
+});
+
+describe('calorie entries', () => {
+  it('are whole and never past what one entry can be', () => {
+    const st = useAppStore.getState();
+    st.addMeal({ label: '', kcal: 450.6, slot: 'lunch' });
+    st.addMeal({ label: 'Everything', kcal: 99_999, slot: 'dinner' });
+    const d = useAppStore.getState().data;
+    expect(d.meals[k()][0]).toMatchObject({ kcal: 451, slot: 'lunch' });
+    expect(d.meals[k()][1].kcal).toBe(5000);
+  });
+
+  it('keep a weighed food: grams to a tenth, its measure and source, never a bad slot', () => {
+    useAppStore.getState().addMeal({
+      label: ' Egg, whole, boiled ',
+      kcal: 143,
+      protein: 12.44,
+      fat: 10,
+      carbs: -1,
+      grams: 100,
+      portion: '2 × 1 egg',
+      food: 'usda:2707154',
+      slot: 'brunch' as never,
+    });
+    const { id, ...kept } = useAppStore.getState().data.meals[k()][0];
+    expect(typeof id).toBe('string');
+    expect(kept).toEqual({
+      label: 'Egg, whole, boiled',
+      kcal: 143,
+      protein: 12.4,
+      fat: 10,
+      carbs: 0,
+      grams: 100,
+      portion: '2 × 1 egg',
+      food: 'usda:2707154',
+      slot: 'snack',
+    });
+  });
+
+  it('take nothing of no calories, and no source that is not a known one', () => {
+    const st = useAppStore.getState();
+    st.addMeal({ label: 'Water', kcal: 0, slot: 'lunch' });
+    st.addMeal({ label: 'Toast', kcal: 80, food: 'javascript:alert(1)', slot: 'breakfast' });
+    const day = useAppStore.getState().data.meals[k()];
+    expect(day).toHaveLength(1);
+    expect(day[0].food).toBeUndefined();
+  });
+});

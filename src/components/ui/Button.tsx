@@ -11,7 +11,15 @@ import { useI18n } from '../../i18n';
 import { snappy } from '../../lib/motion';
 import { Icon } from './Icon';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'onDark';
+export type ButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'ghost'
+  | 'danger'
+  | 'dangerQuiet'
+  | 'onDark'
+  | 'onPhoto'
+  | 'onPhotoSolid';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 type Base = Omit<
@@ -31,7 +39,7 @@ type ButtonProps = Base & {
 };
 
 /**
- * One button, five voices.
+ * One button, a few voices (two of them for paper turned dark or a picture).
  *
  * Only `primary` is solid ink: at most one per region, so the eye always finds the next
  * action. Hover changes colour and nothing else — buttons used to rise a pixel under the
@@ -116,7 +124,15 @@ const VARIANTS: Record<ButtonVariant, string> = {
   secondary: 'bg-surface text-ink shadow-raise hover:bg-surface-hover',
   ghost: 'bg-transparent text-ink-2 hover:bg-action-soft hover:text-ink',
   danger: 'bg-danger text-white hover:brightness-110 shadow-raise',
+  // The way into something that cannot be undone (Start over): red words on the plain
+  // button, filling red under the pointer, as GitHub's Danger zone buttons do.
+  dangerQuiet: 'bg-surface text-danger-text shadow-raise hover:bg-danger hover:text-white',
   onDark: 'on-dark bg-white/15 text-white hover:bg-white/25',
+  // Over a picture that stays bright (the timer's background): `onDark`'s white tint
+  // would lighten what is behind the words, so these darken it instead, and the one
+  // action that matters is white, as `primary` is the one solid button on paper.
+  onPhoto: 'on-dark bg-black/40 text-white hover:bg-black/55',
+  onPhotoSolid: 'on-dark bg-white text-on-white hover:bg-white/85 shadow-raise',
 };
 
 function Spinner() {
@@ -208,6 +224,8 @@ export function ConfirmButton({
   size = 'md',
   icon,
   label,
+  plain = false,
+  onPhoto = false,
   className = '',
 }: {
   children?: ReactNode;
@@ -221,6 +239,16 @@ export function ConfirmButton({
    */
   icon?: string;
   label?: string;
+  /**
+   * Starts as an ordinary button rather than red words: for an action that loses nothing
+   * for good, like going back to a copy (what it replaces is kept). It still arms in red.
+   */
+  plain?: boolean;
+  /**
+   * Over a photograph (a quit's card): dark glass and white words until armed, since red
+   * words on a dark picture are under 3:1. It still arms in the red fill.
+   */
+  onPhoto?: boolean;
   className?: string;
 }) {
   const { t } = useI18n();
@@ -260,15 +288,16 @@ export function ConfirmButton({
       icon={icon}
       label={label}
       size={size}
+      variant={onPhoto ? 'onPhoto' : undefined}
       type="button"
       onClick={() => setArmed(true)}
     />
   ) : (
     <Button
       size={size}
-      variant="ghost"
+      variant={onPhoto ? 'onPhoto' : plain ? 'secondary' : 'ghost'}
       icon={glyph}
-      className="text-danger"
+      className={plain || onPhoto ? '' : 'text-danger'}
       type="button"
       onClick={() => setArmed(true)}
     >

@@ -1,8 +1,9 @@
-import { forwardRef, useEffect, useRef, useState, type ReactNode } from 'react';
+import { forwardRef, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useIsPresent } from 'motion/react';
 import { AutoHeight } from '../../components/ui/AutoHeight';
 import { Button, ConfirmButton } from '../../components/ui/Button';
 import { TextInput } from '../../components/ui/Field';
+import { Fold } from '../../components/ui/Fold';
 import { Icon } from '../../components/ui/Icon';
 import { dkey, pkey, today as todayFn } from '../../domain/dates';
 import {
@@ -16,7 +17,7 @@ import {
   workoutsOn,
 } from '../../domain/gym';
 import type { Exercise, LiftMap, Program, Workout } from '../../domain/types';
-import { smooth, snappy, stagger } from '../../lib/motion';
+import { smooth, stagger } from '../../lib/motion';
 import { useI18n } from '../../i18n';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
@@ -145,24 +146,6 @@ function Today({
   );
 }
 
-/**
- * Opens from nothing and folds back to nothing: height and opacity together, the way a
- * removed set row goes. It clips only while it moves — at rest a focus halo at its edge
- * must not be cut off.
- */
-function Fold({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <motion.div
-      initial={{ height: 0, opacity: 0, overflow: 'hidden' }}
-      animate={{ height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } }}
-      exit={{ height: 0, opacity: 0, overflow: 'hidden' }}
-      transition={{ opacity: snappy, height: smooth }}
-    >
-      <div className={className}>{children}</div>
-    </motion.div>
-  );
-}
-
 /** A saved workout as it was done: every exercise and every set, to read — not to edit. */
 function SavedWorkout({
   workout,
@@ -233,7 +216,7 @@ function SavedWorkout({
                 </div>
                 {/* Three sets tall, like the editor's table; a fourth scrolls inside. */}
                 <ol
-                  className="mt-2.5 space-y-1 h-[68px] overflow-y-auto overscroll-contain"
+                  className="mt-2.5 space-y-1 h-[68px] overflow-y-auto overscroll-contain scroll-inset"
                   aria-label={tx.t('workout.sets', { name: ex?.name ?? tx.t('workout.exercise') })}
                 >
                   {e.sets.map((s, i) => (

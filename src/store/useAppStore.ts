@@ -16,7 +16,9 @@ import {
 } from '../domain/gym';
 import { habitValue, isDone, normalizeValue } from '../domain/habits';
 import { cleanName, studiedTopic } from '../domain/study';
-import { cleanCost, slip } from '../domain/quit';
+import { cleanCost, isQuitKind, slip } from '../domain/quit';
+import { cleanSteps, normalizeSteps } from '../domain/steps';
+import { KCAL_ENTRY_LIMITS } from '../domain/nutrition';
 import {
   cleanPersonName,
   normalizeCurrency,
@@ -33,9 +35,13 @@ import type {
   Goals,
   Habit,
   LiftMap,
+  MealEntry,
+  MealSlot,
   Muscle,
   Currency,
+  Place,
   Profile,
+  QuitKind,
   QuitReset,
   Sections,
   TopicStatus,
@@ -43,6 +49,7 @@ import type {
   WorkoutDraft,
   WorkoutSet,
 } from '../domain/types';
+import { MEAL_SLOTS } from '../domain/types';
 import { emptyState, seed } from './seed';
 import { isTauri } from '../lib/platform';
 
@@ -67,7 +74,13 @@ const todayKey = (): string => dkey(today());
 /** Fields the form supplies; the store fills in id and created. */
 export type HabitDraft = Omit<Habit, 'id' | 'created'>;
 
-export type QuitDraft = { name: string; since: string; dailyCost: number | null };
+export type QuitDraft = {
+  name: string;
+  since: string;
+  dailyCost: number | null;
+  /** One of the common kinds, or none for a quit typed by hand. */
+  kind?: QuitKind | null;
+};
 
 /** A quit's fields as kept: the name tidied, the day never after today, the cost clean. */
 const quitFields = (d: QuitDraft) => {
@@ -76,6 +89,7 @@ const quitFields = (d: QuitDraft) => {
     name: cleanPersonName(d.name),
     since: /^\d{4}-\d{2}-\d{2}$/.test(d.since) && d.since <= key ? d.since : key,
     dailyCost: cleanCost(d.dailyCost),
+    kind: isQuitKind(d.kind) ? d.kind : null,
   };
 };
 
@@ -93,6 +107,34 @@ const NO_STORAGE: PersistStorage<unknown> = {
   setItem: () => {},
   removeItem: () => {},
 };
+
+/** One entry's calories: whole, and within what one meal can be. */
+const kcalEntry = (kcal: number): number =>
+  Math.round(Math.min(KCAL_ENTRY_LIMITS.max, Math.max(KCAL_ENTRY_LIMITS.min, kcal)));
+
+/** What the Calories page hands over to be eaten: a weighed food, or calories alone. */
+export type MealDraft = Omit<MealEntry, 'id' | 'slot'> & { slot: MealSlot };
+
+/** A gram figure as kept: a tenth at most, never below zero; absent stays absent. */
+const grams = (v: number | undefined): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v * 10) / 10) : undefined;
+
+/** An entry as kept: the fields checked, and the ones not given left out rather than null. */
+function mealEntry(id: string, d: MealDraft): MealEntry {
+  const out: MealEntry = {
+    id,
+    label: d.label.trim().slice(0, 120),
+    kcal: kcalEntry(d.kcal),
+    slot: (MEAL_SLOTS as readonly string[]).includes(d.slot) ? d.slot : 'snack',
+  };
+  for (const key of ['protein', 'fat', 'carbs', 'grams'] as const) {
+    const v = grams(d[key]);
+    if (v !== undefined) out[key] = v;
+  }
+  if (d.portion?.trim()) out.portion = d.portion.trim().slice(0, 80);
+  if (d.food && /^(usda|off):[\w-]+$/.test(d.food)) out.food = d.food;
+  return out;
+}
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -162,6 +204,7 @@ export function normalizeState(raw: unknown): AppState {
     cycle: normalizeCycle(s.cycle),
     quits: normalizeQuits(s.quits),
     quitResets: normalizeQuitResets(s.quitResets),
+    steps: normalizeSteps(s.steps),
   };
 }
 
@@ -199,13 +242,22 @@ type Store = {
   setTopicStatus: (id: string, status: TopicStatus) => void;
   removeTopic: (id: string) => void;
 
-  addMeal: (label: string, kcal: number) => void;
+  /**
+   * Something eaten today: a food weighed (its name, grams, measure, macros, where it came
+   * from) or a quick add (calories alone), under a meal. Calories whole and within one
+   * entry's limits; grams of each macro never below zero.
+   */
+  addMeal: (draft: MealDraft) => void;
   removeMeal: (id: string) => void;
-  addBurn: (label: string, kcal: number) => void;
-  removeBurn: (id: string) => void;
 
   /** One weight per day; weighing again replaces the reading rather than adding to it. */
   setWeight: (kg: number, dateKey?: string) => void;
+  /**
+   * A day's steps, set outright — the count is the phone's, typed once. Whole, never below
+   * zero; zero clears the day. From a steps habit's card, that habit's own manual entry for
+   * the day is cleared too, as `setFocusOn` does, or it would hold the value up.
+   */
+  setSteps: (count: number, dateKey?: string, habitId?: string) => void;
 
   /** Returns the new exercise's id, or an existing one with the same name. */
   addExercise: (name: string, muscle: Muscle) => string;
@@ -426,10 +478,10 @@ export const useAppStore = create<Store>()(
             activeTopic: d.activeTopic === id ? null : d.activeTopic,
           })),
 
-        addMeal: (label, kcal) => {
-          if (!Number.isFinite(kcal) || kcal <= 0) return;
+        addMeal: (draft) => {
+          if (!Number.isFinite(draft.kcal) || draft.kcal <= 0) return;
           const k = todayKey();
-          const entry = { id: uid(), label: label.trim(), kcal: Math.round(kcal) };
+          const entry = mealEntry(uid(), draft);
           patch((d) => ({ meals: { ...d.meals, [k]: [...(d.meals[k] ?? []), entry] } }));
         },
 
@@ -440,24 +492,25 @@ export const useAppStore = create<Store>()(
           }));
         },
 
-        addBurn: (label, kcal) => {
-          if (!Number.isFinite(kcal) || kcal <= 0) return;
-          const k = todayKey();
-          const entry = { id: uid(), label: label.trim(), kcal: Math.round(kcal) };
-          patch((d) => ({ burned: { ...d.burned, [k]: [...(d.burned[k] ?? []), entry] } }));
-        },
-
-        removeBurn: (id) => {
-          const k = todayKey();
-          patch((d) => ({
-            burned: { ...d.burned, [k]: (d.burned[k] ?? []).filter((e) => e.id !== id) },
-          }));
-        },
-
         setWeight: (kg, dateKey) => {
           if (!Number.isFinite(kg) || kg <= 0) return;
           const k = dateKey ?? todayKey();
           patch((d) => ({ weights: { ...d.weights, [k]: Math.round(kg * 10) / 10 } }));
+        },
+
+        setSteps: (count, dateKey, habitId) => {
+          if (!Number.isFinite(count)) return;
+          const k = dateKey ?? todayKey();
+          const n = cleanSteps(count);
+          patch((d) => {
+            const rest = { ...d.steps };
+            delete rest[k];
+            const logs =
+              habitId && d.logs[k]?.[habitId]
+                ? { ...d.logs, [k]: { ...d.logs[k], [habitId]: 0 } }
+                : d.logs;
+            return { steps: n > 0 ? { ...d.steps, [k]: n } : rest, logs };
+          });
         },
 
         addExercise: (name, muscle) => {

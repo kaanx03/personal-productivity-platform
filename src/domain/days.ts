@@ -21,10 +21,6 @@ export const ratingOn = (r: DayRating): string => SCALE[r].on;
 export const isRating = (n: unknown): n is DayRating =>
   typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 5;
 
-/** Around two hundred words is the aim; fewer than this and the day cannot be closed. */
-export const JOURNAL_TARGET_WORDS = 200;
-export const JOURNAL_MIN_WORDS = 150;
-
 /** From this hour the day can be closed, and Today asks for it. */
 const DAY_CLOSE_HOUR = 20;
 
@@ -36,8 +32,11 @@ export function wordCount(text: string): number {
   return text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 }
 
-export const canClose = (rating: DayRating | null, text: string): boolean =>
-  rating !== null && wordCount(text) >= JOURNAL_MIN_WORDS;
+/**
+ * A day is closed by its rating; the journal is written or not, as the person likes. There
+ * was a 150-word minimum (with 200 as the aim) until September 2026 — the owner removed it.
+ */
+export const canClose = (rating: DayRating | null): boolean => rating !== null;
 
 export const isEvening = (now: Date): boolean => now.getHours() >= DAY_CLOSE_HOUR;
 

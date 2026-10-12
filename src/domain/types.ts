@@ -62,7 +62,31 @@ export type FocusMap = Record<string, number>;
 
 
 /** One thing eaten. The label is free text; an empty one is fine and common. */
-export type MealEntry = { id: string; label: string; kcal: number };
+/** The four parts of a day's eating, as a food diary keeps them. */
+export const MEAL_SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+export type MealSlot = (typeof MEAL_SLOTS)[number];
+
+/**
+ * Something eaten. From October 2026 a food is searched and weighed (the owner wanted the
+ * page to work like FatSecret): the entry keeps the food's name, how much (`grams`, and the
+ * measure it was picked as, "2 × 1 large egg"), its calories and grams of protein, fat and
+ * carbohydrate, where the food came from, and the meal it belongs to. A quick add is
+ * calories alone. Every field after `kcal` is absent on older entries and quick adds.
+ */
+export type MealEntry = {
+  id: string;
+  label: string;
+  kcal: number;
+  protein?: number;
+  fat?: number;
+  carbs?: number;
+  grams?: number;
+  portion?: string;
+  /** `usda:<FoodData Central id>` or `off:<barcode>` (Open Food Facts). */
+  food?: string;
+  /** Absent on an older entry, which shows under Snacks. */
+  slot?: MealSlot;
+};
 
 /** `meals[dateKey] = [...]`, in the order they were added. */
 export type MealMap = Record<string, MealEntry[]>;
@@ -70,7 +94,13 @@ export type MealMap = Record<string, MealEntry[]>;
 /** `weights[dateKey] = kilograms`. One reading per day; a second one replaces it. */
 export type WeightMap = Record<string, number>;
 
-/** A day's calories burned — a workout, a walk. Same shape as a meal, counted the other way. */
+/** `steps[dateKey] = steps walked`. One count per day, set rather than added to. */
+export type StepsMap = Record<string, number>;
+
+/**
+ * A day's calories burned — an activity. Same shape as a meal, counted the other way; the
+ * label says what it was ("Running · 30 min"), or is empty for a figure typed as is.
+ */
 export type BurnEntry = { id: string; label: string; kcal: number };
 
 /** `burned[dateKey] = [...]`. */
@@ -212,6 +242,20 @@ export type Profile = {
 export type Section = (typeof SECTIONS)[number];
 export type Sections = Record<Section, boolean>;
 
+/**
+ * id. The name and the line under it are kept with it, so the strip can print the place
+ * without the full list of places loaded. Coordinates and a time zone are known only for
+ * machine's clock — the place picked is where you are — and nothing can be computed offline.
+ */
+export type Place = {
+  name: string;
+  /** Where it is, in one line: "İstanbul · Türkiye", "Poland". */
+  area: string;
+  lat?: number;
+  lng?: number;
+  zone?: string;
+};
+
 /** Calories to eat and to burn in a day — goals to reach, never netted against each other. */
 export type Goals = { eat: number; burn: number };
 
@@ -226,6 +270,26 @@ export type CycleMap = Record<string, CycleEntry>;
 export const CURRENCIES = ['TRY', 'PLN', 'USD', 'EUR'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
+/**
+ * The common things people give up, picked from photographs on the sheet (the owner's
+ * request, October 2026); anything else is typed. The kind names a quit until the person
+ * names it otherwise. Each has its own photograph (`quitPhoto` in `assets/backgrounds`).
+ */
+export const QUIT_KINDS = [
+  'smoking',
+  'vaping',
+  'alcohol',
+  'porn',
+  'masturbation',
+  'socialMedia',
+  'gambling',
+  'sugar',
+  'caffeine',
+  'cannabis',
+  'gaming',
+] as const;
+export type QuitKind = (typeof QUIT_KINDS)[number];
+
 /** Something given up, counted from `since` (the start of the current run). */
 export type Quit = {
   id: string;
@@ -234,6 +298,11 @@ export type Quit = {
   /** What it cost in a day, to count what was saved; null when not given. */
   dailyCost: number | null;
   created: string;
+  /**
+   * Which of the common kinds it is, for its photograph; null for one typed by hand. Added
+   * October 2026; an older quit reads back null.
+   */
+  kind: QuitKind | null;
 };
 
 /** A run that ended with a slip — kept, so the longest run and the attempts are known. */
@@ -272,9 +341,13 @@ export type AppState = {
   profile: Profile;
   sections: Sections;
   goals: Goals;
+  /**
+   */
   cycle: CycleMap;
   quits: Quit[];
   quitResets: QuitReset[];
   /** The money the quits' daily costs are in. */
   currency: Currency;
+  /** September 2026, additive: steps walked, one count a day (shown on Gym). */
+  steps: StepsMap;
 };

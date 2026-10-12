@@ -72,12 +72,30 @@ describe('normalizeSections', () => {
   });
 });
 
+describe('normalizeSections and the Calories page', () => {
+  it("gives a record from before it the Gym page's answer — calories were on Gym", () => {
+    expect(normalizeSections({ gym: false }).calories).toBe(false);
+    expect(normalizeSections({ gym: true }).calories).toBe(true);
+    expect(normalizeSections({ gym: false, calories: true }).calories).toBe(true);
+  });
+});
+
   it('clamps the calorie goals and falls back to the defaults', () => {
     expect(normalizeGoals({ eat: 50, burn: 99999 })).toEqual({ eat: 800, burn: 3000 });
     expect(normalizeGoals({ eat: 1849.6 })).toEqual({ eat: 1850, burn: DEFAULT_GOALS.burn });
     expect(normalizeGoals(null)).toEqual(DEFAULT_GOALS);
   });
 
+    });
+  });
+
+    expect(
+    ).toEqual({
+      name: 'Çan',
+      area: 'Çanakkale · Türkiye',
+    });
+      lat: 52.2297,
+    });
   });
 });
 
@@ -109,15 +127,31 @@ describe('normalizeQuits and normalizeQuitResets', () => {
           since: '2026-08-01',
           dailyCost: 12.345,
           created: '2026-06-01',
+          kind: 'smoking',
         },
-        { id: 'b', name: 'Sugar', since: '2026-09-01', dailyCost: -3 },
+        { id: 'b', name: 'Sugar', since: '2026-09-01', dailyCost: -3, kind: 'chocolate' },
         { id: 'c', name: '', since: '2026-09-01' },
         { id: 'd', name: 'Soda', since: 'soon' },
         'nothing',
       ]),
     ).toEqual([
-      { id: 'a', name: 'Smoking', since: '2026-08-01', dailyCost: 12.35, created: '2026-06-01' },
-      { id: 'b', name: 'Sugar', since: '2026-09-01', dailyCost: null, created: '2026-09-01' },
+      {
+        id: 'a',
+        name: 'Smoking',
+        since: '2026-08-01',
+        dailyCost: 12.35,
+        created: '2026-06-01',
+        kind: 'smoking',
+      },
+      // An unknown kind, or none (an older quit), is a quit typed by hand.
+      {
+        id: 'b',
+        name: 'Sugar',
+        since: '2026-09-01',
+        dailyCost: null,
+        created: '2026-09-01',
+        kind: null,
+      },
     ]);
   });
 

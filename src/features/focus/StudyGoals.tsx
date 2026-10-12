@@ -15,9 +15,10 @@ import { useHabitLogs } from '../habits/useHabitLogs';
  * the card on Today shows the same number.
  *
  * The bar wears the ramp: a study goal is progress toward a target in exactly the sense a
- * habit is. The focus total and its week stay ink; they are totals.
+ * habit is. The focus total and its week stay ink; they are totals. Over the page's picture
+ * (`onPhoto`) the words are white and the well is a light tint; the bar keeps its colour.
  */
-export function StudyGoals() {
+export function StudyGoals({ onPhoto = false }: { onPhoto?: boolean }) {
   const habits = useAppStore((s) => s.data.habits);
   const logs = useHabitLogs();
   const tx = useI18n();
@@ -45,14 +46,20 @@ export function StudyGoals() {
         return (
           <li key={h.id} className="min-w-0">
             <p className="flex items-baseline justify-between gap-3">
-              <span className="text-body-sm text-ink truncate">{h.name}</span>
-              <span className="shrink-0 font-ui text-meta text-ink-3">
-                <span className="figure text-ink-2">{figure}</span> ·{' '}
-                {tx.t(`scale.${bandOf(ratio)}`)}
+              <span className={`text-body-sm truncate ${onPhoto ? 'text-white' : 'text-ink'}`}>
+                {h.name}
+              </span>
+              <span
+                className={`shrink-0 font-ui text-meta ${onPhoto ? 'text-white/85' : 'text-ink-3'}`}
+              >
+                <span className={`figure ${onPhoto ? 'text-white' : 'text-ink-2'}`}>{figure}</span>{' '}
+                · {tx.t(`scale.${bandOf(ratio)}`)}
               </span>
             </p>
             <div
-              className="mt-1.5 h-[5px] rounded-sm bg-surface-sunken overflow-hidden"
+              className={`mt-1.5 h-[5px] rounded-sm overflow-hidden ${
+                onPhoto ? 'bg-white/25' : 'bg-surface-sunken'
+              }`}
               role="progressbar"
               aria-label={tx.t('card.progress', { name: h.name })}
               aria-valuenow={Math.round(ratio * 100)}

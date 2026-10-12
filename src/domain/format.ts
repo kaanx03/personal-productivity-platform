@@ -41,3 +41,53 @@ export function decimalsForStep(step: number): number {
   const tail = String(step).split('.')[1];
   return tail ? Math.min(tail.length, 2) : 0;
 }
+
+/** Digits in the whole part of the largest value a field takes; nine when there is no end. */
+export const digitsFor = (max: number): number =>
+  Number.isFinite(max) && max > 0 ? String(Math.floor(max)).length : 9;
+
+/**
+ * What a number field may hold while it is typed: digits, and — where the field takes
+ * decimals — one separator (a comma reads as a point) with at most `decimals` digits after
+ * it. No sign, no exponent, no spaces, no letters: every number the app asks for is zero
+ * or more, so a minus is not a character it accepts. The whole part is capped at
+ * `maxDigits`. A paste goes through the same filter, so nothing else can get in.
+ */
+export function numberDraft(text: string, decimals: number, maxDigits = 9): string {
+  let out = '';
+  let whole = 0;
+  let frac = 0;
+  let separated = false;
+  for (const ch of text) {
+    if (ch >= '0' && ch <= '9') {
+      if (separated) {
+        if (frac < decimals) {
+          out += ch;
+          frac++;
+        }
+      } else if (whole < maxDigits) {
+        out += ch;
+        whole++;
+      }
+    } else if ((ch === '.' || ch === ',') && decimals > 0 && !separated) {
+      out += whole ? '.' : '0.';
+      separated = true;
+    }
+  }
+  return out;
+}
+
+/**
+ * A typed number made fit to keep: rounded to `decimals`, then held within the field's
+ * range. Null when nothing usable was typed, so the old value stands.
+ */
+export function numberFrom(
+  draft: string,
+  { decimals, min, max }: { decimals: number; min: number; max: number },
+): number | null {
+  if (!/\d/.test(draft)) return null;
+  const n = Number(draft);
+  if (!Number.isFinite(n)) return null;
+  const f = 10 ** decimals;
+  return Math.min(max, Math.max(min, Math.round(n * f) / f));
+}

@@ -63,8 +63,22 @@ describe('stateToRows / rowsToState', () => {
         '2026-09-02': { flow: 2, symptoms: [] },
       },
       quits: [
-        { id: 'q1', name: 'Smoking', since: '2026-08-10', dailyCost: 12.5, created: '2026-06-01' },
-        { id: 'q2', name: 'Sugar', since: '2026-09-20', dailyCost: null, created: '2026-09-20' },
+        {
+          id: 'q1',
+          name: 'Smoking',
+          since: '2026-08-10',
+          dailyCost: 12.5,
+          created: '2026-06-01',
+          kind: 'smoking',
+        },
+        {
+          id: 'q2',
+          name: 'Sugar',
+          since: '2026-09-20',
+          dailyCost: null,
+          created: '2026-09-20',
+          kind: null,
+        },
       ],
       quitResets: [{ id: 'r1', quitId: 'q1', started: '2026-06-01', ended: '2026-08-10' }],
     });
@@ -112,10 +126,10 @@ describe('diffRows', () => {
   });
 
   it('deletes a row that is gone', () => {
-    const key = Object.keys(base.focus)[0];
-    const focus = { ...base.focus };
-    delete focus[key];
-    expect(diffRows(base, { ...base, focus })).toEqual([
+    // A day of its own: the sample's focus is the week so far, which on a Monday can be empty.
+    const key = '2026-01-05';
+    const before = { ...base, focus: { ...base.focus, [key]: 30 } };
+    expect(diffRows(before, { ...before, focus: base.focus })).toEqual([
       { table: 'focus_log', kind: 'delete', key: { date: key } },
     ]);
   });

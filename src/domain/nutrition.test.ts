@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  burnedOn,
+  eatenAverage,
   kcalGoal,
+  kcalWeek,
   kcalOn,
   latestWeight,
   mealTotal,
   mealsOn,
-  netKcal,
+  totalsOf,
   weightBounds,
   weightChange,
   weightSeries,
@@ -130,13 +131,32 @@ describe('weightBounds', () => {
   });
 });
 
-describe('burned and net', () => {
-  const meals = { '2025-09-24': [{ id: 'm', label: '', kcal: 2000 }] };
-  const burned = { '2025-09-24': [{ id: 'b', label: 'Run', kcal: 450 }] };
+describe('totalsOf', () => {
+  it('adds calories and grams; a quick add counts its calories alone', () => {
+    const day: MealEntry[] = [
+      { id: 'a', label: 'Egg', kcal: 72, protein: 6.2, fat: 5, carbs: 0.5, grams: 50 },
+      { id: 'b', label: 'Rice', kcal: 205, protein: 4.3, fat: 0.4, carbs: 44.5, grams: 158 },
+      { id: 'c', label: '', kcal: 300 },
+    ];
+    expect(totalsOf(day)).toEqual({ kcal: 577, protein: 10.5, fat: 5.4, carbs: 45 });
+    expect(totalsOf([])).toEqual({ kcal: 0, protein: 0, fat: 0, carbs: 0 });
+  });
+});
 
-  it('sums burned calories and nets them against what was eaten', () => {
-    expect(burnedOn(burned, '2025-09-24')).toBe(450);
-    expect(burnedOn(burned, '2025-09-23')).toBe(0);
-    expect(netKcal(meals, burned, '2025-09-24')).toBe(1550);
+describe('kcalWeek', () => {
+  // Thursday 1 October 2026.
+  const today = new Date(2026, 9, 1);
+  const meals: MealMap = { '2026-09-28': [entry(2000)], '2026-10-01': [entry(900), entry(600)] };
+
+  it('is the week, Monday first', () => {
+    const week = kcalWeek(meals, today);
+    expect(week[0]).toMatchObject({ key: '2026-09-28', eaten: 2000 });
+    expect(week[2]).toMatchObject({ key: '2026-09-30', eaten: 0 });
+    expect(week[3]).toMatchObject({ key: '2026-10-01', eaten: 1500, current: true });
+    expect(week[4].future).toBe(true);
+  });
+
+  it('averages the days something was eaten', () => {
+    expect(eatenAverage(kcalWeek(meals, today))).toBe(1750);
   });
 });

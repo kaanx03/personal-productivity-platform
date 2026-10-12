@@ -132,3 +132,6 @@ export function consistency(
 
 /** `setVal` — clamp at zero and round to 2dp, the way the design file stores values. */
 export const normalizeValue = (value: number): number => Math.max(0, Math.round(value * 100) / 100);
+
+/** The largest target a habit may have — a hundred thousand steps, or anything short of it. */
+export const TARGET_MAX = 100_000;

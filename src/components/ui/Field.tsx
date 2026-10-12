@@ -21,13 +21,13 @@ const well =
 
 const inputClass = `${well} h-10 px-3 text-body`;
 
-export function TextInput({
-  invalid,
-  className = '',
-  ...rest
-}: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
+export const TextInput = forwardRef<
+  HTMLInputElement,
+  InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }
+>(function TextInput({ invalid, className = '', ...rest }, ref) {
   return (
     <input
+      ref={ref}
       // `!` because the well's own `shadow-inset` is emitted later in the stylesheet and
       // silently won: the red edge was never drawn, and the only sign of a missing name
       // was the message.
@@ -36,7 +36,7 @@ export function TextInput({
       {...rest}
     />
   );
-}
+});
 
 /** A text field for writing at length — the same well as `TextInput`, grown to a page. */
 export const TextArea = forwardRef<
@@ -113,11 +113,14 @@ export function Segmented<T extends string>({
   value,
   onChange,
   label,
+  onPhoto = false,
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
   label: string;
+  /** Over a picture: a dark well and a white thumb, the same in both themes. */
+  onPhoto?: boolean;
 }) {
   const index = Math.max(
     0,
@@ -128,11 +131,15 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="relative flex p-1 rounded bg-surface-sunken shadow-inset"
+      className={`relative flex p-1 rounded ${
+        onPhoto ? 'on-dark bg-black/40' : 'bg-surface-sunken shadow-inset'
+      }`}
     >
       <span
         aria-hidden="true"
-        className="absolute top-1 bottom-1 left-1 rounded-sm bg-surface shadow-raise transition-transform duration-3 ease-out"
+        className={`absolute top-1 bottom-1 left-1 rounded-sm shadow-raise transition-transform duration-3 ease-out ${
+          onPhoto ? 'bg-white' : 'bg-surface'
+        }`}
         style={{
           width: `calc((100% - 0.5rem) / ${options.length})`,
           transform: `translateX(${index * 100}%)`,
@@ -146,7 +153,13 @@ export function Segmented<T extends string>({
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={`pressable relative z-10 flex-1 h-9 rounded-sm font-ui text-button transition-colors duration-2 ease-out ${
-            value === o.value ? 'text-ink' : 'text-ink-3 hover:text-ink-2'
+            onPhoto
+              ? value === o.value
+                ? 'text-on-white'
+                : 'text-white/85 hover:text-white'
+              : value === o.value
+                ? 'text-ink'
+                : 'text-ink-3 hover:text-ink-2'
           }`}
         >
           {o.label}

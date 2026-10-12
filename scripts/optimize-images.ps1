@@ -59,6 +59,60 @@ $Heroes = [ordered]@{
     night     = @('night', 'nocturne')
 }
 
+# The first-run welcome: one photograph beside the words, half the window, full height.
+# Optional; without it the welcome borrows the daytime hero.
+$Welcome = [ordered]@{
+    welcome = @('welcome', 'intro', 'cover')
+}
+
+# The Calories page's own hero, apart from the habits' nutrition photo (which a food habit's
+# card keeps). The hero is a wide band, so it is cut to 2.4:1 around the table, a little
+# below the middle where the food is. Optional; without it the hero borrows nutrition.
+$CaloriesHero = [ordered]@{
+    calories = @('calories')
+}
+$CaloriesAspect = 2.4
+$CaloriesFocus = @{ calories = 0.56 }
+
+# A photograph per thing given up, for the tiles on the Quit sheet: about 125px wide and
+# 4:3, so 320px covers a 2x screen. Named quit-<kind> so none can be taken for a habit's.
+$QuitWidth = 320
+$QuitQuality = 74
+$QuitAspect = 4.0 / 3.0
+$Quits = [ordered]@{
+    smoking      = @('quit-smoking')
+    vaping       = @('quit-vaping')
+    alcohol      = @('quit-alcohol')
+    porn         = @('quit-porn')
+    masturbation = @('quit-masturbation')
+    socialMedia  = @('quit-social-media', 'quit-socialmedia')
+    gambling     = @('quit-gambling')
+    sugar        = @('quit-sugar')
+    caffeine     = @('quit-caffeine')
+    cannabis     = @('quit-cannabis')
+    gaming       = @('quit-gaming')
+}
+# Where the subject sits in the tall ones, so the 4:3 cut keeps it: the glass under the
+# pour, the cup under the spout, the screen above the desk.
+$QuitFocus = @{ alcohol = 0.52; caffeine = 0.56; gaming = 0.34 }
+# The same photos behind a whole card on the Quit page: about 480px wide on the widest
+# window, so 960 covers a 2x screen, cut to the card's 4:3.
+$QuitCardWidth = 960
+$QuitCardQuality = 78
+
+# Backgrounds for the Study page, `study-<n>` in images/ — any number of them, each found by
+# name, so dropping in another and re-running is enough. The page is always wider than it
+# is tall, so a portrait source would be cut to a square (`$StudyFocus` says where its
+# subject is): the rest would never be drawn. A wide one is kept whole, at up to the hero
+# width; nothing is upscaled, and the quality is kept high, since a flat cartoon shows JPEG
+# blocks sooner than a photograph does.
+$StudyWidth = 1920
+$StudyQuality = 86
+# The picker shows them two to a row, about 180px wide.
+$StudyThumbWidth = 360
+$StudyThumbAspect = 4.0 / 3.0
+$StudyFocus = @{}
+
 $Categories = [ordered]@{
     run       = @('run', 'running')
     steps     = @('steps', 'step', 'walk', 'walking')
@@ -98,10 +152,26 @@ function Find-Source {
 
 function Convert-Image {
     param([string]$From, [string]$To, [int]$MaxWidth, [int]$Quality, [double]$Aspect = 0,
-        [double]$FocusY = 0.5)
+        [double]$FocusY = 0.5, [switch]$TallOnly)
 
     $source = [System.Drawing.Image]::FromFile($From)
     try {
+        # A phone stores a picture as it was shot and says in EXIF which way is up; a
+        # browser turns it, System.Drawing does not. Four of the timer's backgrounds were
+        # landscape frames stored on their side, and came out cut and sideways.
+        $turned = $false
+        if ($source.PropertyIdList -contains 0x0112) {
+            $turn = switch ([BitConverter]::ToUInt16($source.GetPropertyItem(0x0112).Value, 0)) {
+                2 { 'RotateNoneFlipX' } 3 { 'Rotate180FlipNone' } 4 { 'Rotate180FlipX' }
+                5 { 'Rotate90FlipX' } 6 { 'Rotate90FlipNone' } 7 { 'Rotate270FlipX' }
+                8 { 'Rotate270FlipNone' } default { $null }
+            }
+            if ($turn) {
+                $source.RotateFlip([System.Drawing.RotateFlipType]$turn)
+                $source.RemovePropertyItem(0x0112)
+                $turned = $true
+            }
+        }
         # Never upscale: a small source stays at its own size.
         $scale = [Math]::Min(1.0, $MaxWidth / $source.Width)
         $w = [int][Math]::Round($source.Width * $scale)
@@ -111,6 +181,8 @@ function Convert-Image {
         # decode four times the pixels it ever draws.
         $srcX = 0; $srcY = 0
         $srcW = $source.Width; $srcH = $source.Height
+        # `TallOnly` cuts a frame only when it is taller than `Aspect`; a wider one is kept.
+        if ($TallOnly -and $source.Width / $source.Height -ge $Aspect) { $Aspect = 0 }
         if ($Aspect -gt 0) {
             $wanted = [int][Math]::Round($source.Width / $Aspect)
             if ($wanted -lt $source.Height) {
@@ -149,6 +221,15 @@ function Convert-Image {
                 [System.Drawing.Imaging.Encoder]::Quality, [int]$Quality)
             try { $bitmap.Save($To, $codec, $params) } finally { $params.Dispose() }
 
+            # A JPEG kept at its own size and frame is better left as it was: encoding it
+            # again only loses a little more of it, and here it came out larger as well.
+            $untouched = -not $turned -and $w -eq $source.Width -and $h -eq $source.Height -and
+                $srcW -eq $source.Width -and $srcH -eq $source.Height
+            if ($untouched -and $From -match '\.jpe?g$' -and
+                (Get-Item $From).Length -le (Get-Item $To).Length) {
+                Copy-Item $From $To -Force
+            }
+
             return [pscustomobject]@{
                 Width  = $w
                 Height = $h
@@ -163,7 +244,7 @@ function Convert-Image {
 
 function Build-Set {
     param([string]$Label, $Map, [string]$Target, [int]$MaxWidth, [int]$Quality, [double]$Aspect = 0,
-        $Focus = $null)
+        $Focus = $null, [switch]$TallOnly)
 
     New-Item -ItemType Directory -Force -Path $Target | Out-Null
     $missing = @()
@@ -177,7 +258,7 @@ function Build-Set {
 
         $out = Join-Path $Target "$key.jpg"
         $f = if ($Focus -and $Focus.Contains($key)) { [double]$Focus[$key] } else { 0.5 }
-        $r = Convert-Image -From $src -To $out -MaxWidth $MaxWidth -Quality $Quality -Aspect $Aspect -FocusY $f
+        $r = Convert-Image -From $src -To $out -MaxWidth $MaxWidth -Quality $Quality -Aspect $Aspect -FocusY $f -TallOnly:$TallOnly
         $name = Split-Path $src -Leaf
         Write-Host ("  {0,-10} <- {1,-18} {2,5}x{3,-5} {4,6:N0} KB" -f `
                 $key, $name, $r.Width, $r.Height, ($r.Bytes / 1KB))
@@ -195,6 +276,22 @@ $heroMissing = Build-Set 'heroes' $Heroes (Join-Path $OutDir 'heroes') $HeroWidt
 $catMissing = Build-Set 'categories' $Categories (Join-Path $OutDir 'categories') $CardWidth $CardQuality
 $null = Build-Set 'thumbs' $Categories (Join-Path $OutDir 'thumbs') $ThumbWidth $ThumbQuality
 $null = Build-Set 'strips' $Heroes (Join-Path $OutDir 'strips') $StripWidth $StripQuality $StripAspect $StripFocus
+$null = Build-Set 'welcome' $Welcome (Join-Path $OutDir 'welcome') $HeroWidth $HeroQuality
+$null = Build-Set 'calories' $CaloriesHero (Join-Path $OutDir 'calories') $HeroWidth $HeroQuality $CaloriesAspect $CaloriesFocus
+$null = Build-Set 'quits' $Quits (Join-Path $OutDir 'quits') $QuitWidth $QuitQuality $QuitAspect $QuitFocus
+$null = Build-Set 'quit-cards' $Quits (Join-Path $OutDir 'quit-cards') $QuitCardWidth $QuitCardQuality $QuitAspect $QuitFocus
+
+# The Study page's backgrounds, whatever `study-<n>` files there are. A removed source takes
+# its output with it, so the picker never offers a picture that is gone.
+$Studies = [ordered]@{}
+Get-ChildItem $SourceDir -File | Where-Object { $_.BaseName -match '^study-(\w+)$' -and $Extensions -contains $_.Extension.ToLower() } |
+    Sort-Object { [int]($_.BaseName -replace '\D', '0') } | ForEach-Object { $Studies[$_.BaseName -replace '^study-', ''] = @($_.BaseName) }
+foreach ($dir in 'study', 'study-thumbs') {
+    Get-ChildItem (Join-Path $OutDir $dir) -File -ErrorAction SilentlyContinue |
+        Where-Object { -not $Studies.Contains($_.BaseName) } | Remove-Item
+}
+$null = Build-Set 'study' $Studies (Join-Path $OutDir 'study') $StudyWidth $StudyQuality 1.0 $StudyFocus -TallOnly
+$null = Build-Set 'study-thumbs' $Studies (Join-Path $OutDir 'study-thumbs') $StudyThumbWidth $StudyQuality $StudyThumbAspect $StudyFocus
 
 $total = (Get-ChildItem $OutDir -Recurse -File | Measure-Object -Property Length -Sum).Sum
 Write-Host ""

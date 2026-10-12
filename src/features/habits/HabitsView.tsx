@@ -1,9 +1,11 @@
-import { memo } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { categoryThumb } from '../../assets/backgrounds';
+import { AutoHeight } from '../../components/ui/AutoHeight';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import type { View } from '../../app/nav';
-import { dkey, today as todayFn } from '../../domain/dates';
+import { WEEK, dkey, today as todayFn } from '../../domain/dates';
 import { habitValue, streak } from '../../domain/habits';
 import { doneByLink, focusFactor, linkOf, type HabitLink } from '../../domain/links';
 import type { DayRating, Habit } from '../../domain/types';
@@ -11,13 +13,15 @@ import { dueOn, isWeekly, weeklyStreak } from '../../domain/weekly';
 import { cardVariants, smooth } from '../../lib/motion';
 import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
+import { ArchivedPanel } from './ArchivedPanel';
 import { HabitCard, type HabitCardSize } from './HabitCard';
 import { useHabitLogs, useLinkSources } from './useHabitLogs';
 
 /** The page each link opens. The journal is a sheet, not a page, so it is handled apart. */
-const LINK_VIEW: Record<Exclude<HabitLink, 'journal'>, View> = {
+const LINK_VIEW: Record<Exclude<HabitLink, 'journal'>, 'study' | 'gym'> = {
   focus: 'study',
   gym: 'gym',
+  steps: 'gym',
 };
 
 /**
@@ -68,15 +72,21 @@ function HabitsViewInner({
   const justDone = useAppStore((s) => s.justDone);
   const setValue = useAppStore((s) => s.setValue);
   const setFocusOn = useAppStore((s) => s.setFocusOn);
+  const setSteps = useAppStore((s) => s.setSteps);
   const toggleComplete = useAppStore((s) => s.toggleComplete);
 
   const t = todayFn();
   const key = dkey(t);
   const scheduled = habits.filter((h) => dueOn(logs, h, t));
+  const resting = habits.filter((h) => !h.archived && !dueOn(logs, h, t));
+  const archived = habits.filter((h) => h.archived).length;
   const wall = wallFor(scheduled.length);
+  const tx = useI18n();
+  const [showArchived, setShowArchived] = useState(false);
+  const closeArchived = useCallback(() => setShowArchived(false), []);
 
   return (
-    <>
+    <div>
       {scheduled.length ? (
         <motion.div layout className={`grid ${wall.grid} gap-5`} transition={smooth}>
           {/* `popLayout` takes a leaving card out of flow immediately, so its neighbours
@@ -89,7 +99,7 @@ function HabitsViewInner({
               const openLink =
                 link === 'journal'
                   ? () => onCloseDay(key, null)
-                  : link && sections[LINK_VIEW[link] as 'study' | 'gym']
+                  : link && sections[LINK_VIEW[link]]
                     ? () => onNavigate(LINK_VIEW[link])
                     : undefined;
               return (
@@ -114,11 +124,14 @@ function HabitsViewInner({
                     linkDone={doneByLink(habit, src, key)}
                     onOpenLink={openLink}
                     onSetValue={(next) =>
-                      // A study habit counted in time is the day's focus time: setting it
-                      // here sets it on the Study page too.
+                      // A study habit counted in time is the day's focus time, and a walk
+                      // counted in steps is the day's steps: setting either here sets it on
+                      // its page too.
                       factor
                         ? setFocusOn(key, next / factor, habit.id)
-                        : setValue(habit.id, key, next)
+                        : link === 'steps'
+                          ? setSteps(next, key, habit.id)
+                          : setValue(habit.id, key, next)
                     }
                     onToggle={
                       link === 'journal' && habit.type === 'check' && openLink
@@ -135,7 +148,93 @@ function HabitsViewInner({
       ) : (
         <Empty hasHabits={habits.some((h) => !h.archived)} onAdd={onAdd} />
       )}
-    </>
+      <NotToday habits={resting} onEdit={onEdit} />
+      {/* The habits taken off the wall, kept with their history: the wall's own setting,
+          so it is here rather than in Settings. Only while there are any. */}
+      {archived ? (
+        <button
+          type="button"
+          onClick={() => setShowArchived(true)}
+          className="pressable mt-6 -ml-2.5 inline-flex items-center gap-1.5 h-8 rounded px-2.5 font-ui text-meta text-ink-3 hover:text-ink hover:bg-action-soft"
+        >
+          <Icon name="inventory_2" className="text-[15px]" />
+          {tx.tn('wall.archived', archived)}
+        </button>
+      ) : null}
+      <AnimatePresence>
+        {showArchived ? <ArchivedPanel key="archived" onClose={closeArchived} /> : null}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/**
+ * The habits that are not on the wall today: on other days, or weekly and done for the
+ * week. There is no habits screen, so without this a habit whose day was unticked had no
+ * way back until that day came — it was there, just out of reach. Each one opens its edit
+ * sheet. Quiet on purpose: a small photo in grey, the name, and when it is on.
+ */
+function NotToday({ habits, onEdit }: { habits: Habit[]; onEdit: (habit: Habit) => void }) {
+  const tx = useI18n();
+  const when = (h: Habit) =>
+    isWeekly(h)
+      ? tx.t('wall.weekDone')
+      : WEEK.filter((d) => h.days.includes(d))
+          .map((d) => tx.day(d, 'abbr'))
+          .join(', ');
+
+  return (
+    <AutoHeight>
+      {habits.length ? (
+        <section aria-labelledby="not-today" className="pt-8">
+          <h2 id="not-today" className="font-ui text-label uppercase text-ink-3">
+            {tx.t('wall.notToday')}
+          </h2>
+          <ul className="mt-3 flex flex-wrap gap-2.5">
+            <AnimatePresence mode="popLayout" initial={false}>
+              {habits.map((h) => {
+                const thumb = categoryThumb(h.category);
+                return (
+                  <motion.li
+                    key={h.id}
+                    layout
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={smooth}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onEdit(h)}
+                      title={tx.t('wall.edit')}
+                      className="pressable flex items-center gap-3 h-12 pl-1.5 pr-4 rounded-md bg-surface text-left shadow-raise hover:bg-surface-hover"
+                    >
+                      <span className="w-9 h-9 shrink-0 rounded-sm overflow-hidden bg-surface-sunken">
+                        {thumb ? (
+                          <img
+                            src={thumb}
+                            alt=""
+                            width={36}
+                            height={36}
+                            className="w-full h-full object-cover grayscale opacity-80"
+                          />
+                        ) : null}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-body-sm text-ink truncate max-w-[26ch]">
+                          {h.name}
+                        </span>
+                        <span className="block text-meta text-ink-3">{when(h)}</span>
+                      </span>
+                    </button>
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </ul>
+        </section>
+      ) : null}
+    </AutoHeight>
   );
 }
 

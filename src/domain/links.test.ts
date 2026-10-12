@@ -56,6 +56,7 @@ const src = (over: Partial<LinkSources> = {}): LinkSources => ({
   workouts: [],
   workoutDraft: null,
   days: {},
+  steps: {},
   ...over,
 });
 
@@ -139,13 +140,18 @@ describe('linkedValue', () => {
     expect(linkedValue(count, editing, D)).toBe(2);
   });
 
-  it('reads the journal: done once closed, or its word count', () => {
+  it('reads the journal: done once something is written, or its word count', () => {
     const days = { [D]: { rating: 4 as const, text: 'one two three four', closedAt: 1 } };
     expect(linkedValue(habit({ category: 'journal', type: 'check' }), src({ days }), D)).toBe(1);
     expect(
       linkedValue(habit({ category: 'journal', unit: 'words', target: 200 }), src({ days }), D),
     ).toBe(4);
     expect(linkedValue(habit({ category: 'journal', type: 'check' }), src(), D)).toBe(0);
+    // A day closed on its rating alone has nothing written.
+    const rated = { [D]: { rating: 4 as const, text: '  ', closedAt: 1 } };
+    expect(
+      linkedValue(habit({ category: 'journal', type: 'check' }), src({ days: rated }), D),
+    ).toBe(0);
   });
 
   it('counts a rewritten entry afresh, not from the count kept for the old one', () => {
@@ -156,6 +162,16 @@ describe('linkedValue', () => {
     // Saving again replaces the entry with a new object, as `closeDay` does.
     const again = { [D]: { ...first[D], text: 'one two three' } };
     expect(linkedValue(words, src({ days: again }), D)).toBe(3);
+  });
+
+  it("reads the day's steps for a habit counted in steps, whatever its photo", () => {
+    const walk = habit({ category: 'steps', unit: 'steps', target: 10000 });
+    expect(linkOf(walk)).toBe('steps');
+    expect(linkOf(habit({ category: 'run', unit: 'Steps' }))).toBe('steps');
+    expect(linkedValue(walk, src({ steps: { [D]: 8432 } }), D)).toBe(8432);
+    expect(linkedValue(walk, src(), D)).toBe(0);
+    // A walk to tick off, not a count, stays manual.
+    expect(linkOf(habit({ category: 'steps', type: 'check', unit: '' }))).toBeNull();
   });
 
   it('is zero for a manual habit', () => {
@@ -183,6 +199,14 @@ describe('effectiveLogs', () => {
     const out = effectiveLogs(stored, [study], src({ focus: { [D]: 30 } }));
     expect(out[D]).toEqual({ other: 3, s: 30 });
     expect(stored[D]).toEqual({ other: 3 });
+  });
+
+  it('fills a walk from the steps, the larger of it and the card', () => {
+    const walk = habit({ id: 'w', category: 'steps', unit: 'steps', target: 10000 });
+    const s = src({ steps: { [D]: 10400 } });
+    expect(effectiveLogs({}, [walk], s)[D].w).toBe(10400);
+    expect(effectiveLogs({ [D]: { w: 12000 } }, [walk], s)[D].w).toBe(12000);
+    expect(doneByLink(walk, s, D)).toBe(true);
   });
 
   it('returns the same logs when nothing is linked', () => {

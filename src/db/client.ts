@@ -1,17 +1,30 @@
 import Database from '@tauri-apps/plugin-sql';
 import { dkey, today } from '../domain/dates';
+import { isBlankRecord } from '../domain/record';
 import type { AppState } from '../domain/types';
 import {
   backupDatabase,
+  dropStage,
   exportDatabase,
-  restartApp,
-  restoreDatabase,
+  keepBeforeRestore,
+  stageCopy,
+  stageFile,
   type CopyInfo,
 } from '../lib/platform';
 import { t } from '../i18n';
 import { toast } from '../lib/toast';
 import { useAppStore } from '../store/useAppStore';
-import { PRIMARY_KEY, TABLES, diffRows, stateToRows, type Op, type Row, type Tables } from './rows';
+import {
+  PRIMARY_KEY,
+  TABLES,
+  diffRows,
+  isEmpty,
+  rowsToState,
+  stateToRows,
+  type Op,
+  type Row,
+  type Tables,
+} from './rows';
 
 /**
  * The database, as the app uses it: open, read everything once, then write what changes.
@@ -188,11 +201,17 @@ const BACKUP_KEY = 'aura.lastBackupDay';
  * Once a day: the write-ahead log is folded into the file and the file copied to
  * `backups/aura-<weekday>.db`. Seven rotating copies, no settings. Says whether a copy was
  * made (or had already been made today).
+ *
+ * Not while the record is blank (`isBlankRecord`): the first start of a fresh install
+ * used to copy the empty record before the setup, and that copy, listed as the day's, was
+ * restored by mistake. Today is not marked done then, so the hourly check copies the
+ * record once something is in it.
  */
 export async function dailyBackup(force = false): Promise<boolean> {
   const day = dkey(today());
   try {
     if (!force && localStorage.getItem(BACKUP_KEY) === day) return true;
+    if (!force && isBlankRecord(useAppStore.getState().data)) return false;
     const d = await openDb();
     await d.execute('PRAGMA wal_checkpoint(TRUNCATE)');
     if (!(await backupDatabase())) return false;
@@ -211,9 +230,10 @@ export async function dailyBackup(force = false): Promise<boolean> {
 // ── Copies you keep yourself ────────────────────────────────────────────
 
 /**
- * A copy of the record in `Documents\Aura`, named for today. It stays when the app is
- * uninstalled — even with its data — and can be restored here or on another computer.
- * Returns where it was written, or null.
+ * A copy of the record in `Documents\Aura`, named for today (`aura-<day>.db`, then
+ * `aura-<day>-2.db` and on: a second copy on one day never replaces the first). It stays
+ * when the app is uninstalled, even with its data, and can be restored here or on another
+ * computer. Returns where it was written, or null.
  */
 export async function exportRecord(): Promise<string | null> {
   try {
@@ -227,30 +247,89 @@ export async function exportRecord(): Promise<string | null> {
   }
 }
 
+/** Where a copy is laid out to be read (`stage_copy`, `stage_file` in `lib.rs`). */
+const STAGE_URL = 'sqlite:restore.db';
+
 /**
- * Replaces the record with a copy and starts the app again on it. What is replaced is kept
- * as `backups/aura-before-restore.db`. Pending writes go first; then the database is
- * closed, so nothing is written to the file while it is swapped. If the swap fails, the
- * database is opened again and the record carries on as it was.
+ * A copy to go back to: one of the kept ones, or the contents of a file the person picked.
+ * Told apart by `file`, not `bytes`: a listed `CopyInfo` carries `bytes` (its size).
  */
-export async function restoreRecord(copy: Pick<CopyInfo, 'folder' | 'name'>): Promise<boolean> {
+export type RestoreSource = Pick<CopyInfo, 'folder' | 'name'> | { file: Uint8Array };
+
+/**
+ * How a restore went. Only `restored` changed anything. `kept`: what it replaced was kept
+ * as the before-restore copy, so it can be undone (a blank record is not kept). `missing`:
+ * the copy is gone from its folder; `notACopy`: the file is not an Aura record; `empty`:
+ * the copy holds nothing a person put there.
+ */
+export type Restored =
+  { status: 'restored'; kept: boolean } | { status: 'missing' | 'notACopy' | 'empty' | 'failed' };
+
+/**
+ * The laid-out copy, read whole, or null when it is not an Aura record. A table it does not
+ * have (a copy from before that table existed) reads as empty, as boot reads an old file.
+ * It is closed by name: `close()` without one closes every pool, the record's included.
+ */
+async function readStaged(): Promise<AppState | null> {
+  const copy = await Database.load(STAGE_URL);
+  try {
+    const tables: Partial<Tables> = {};
+    for (const t of TABLES) {
+      try {
+        tables[t] = await copy.select<Row[]>(`SELECT * FROM ${t}`);
+      } catch {
+        // Not in this copy.
+      }
+    }
+    return isEmpty(tables) ? null : rowsToState(tables);
+  } finally {
+    await copy.close(STAGE_URL);
+  }
+}
+
+/**
+ * Goes back to a copy. The copy is read first, and only an Aura record with something in
+ * it goes any further: a blank one would only open the setup as if everything were gone.
+ * Then the record as it is now is kept as `backups/aura-before-restore.db` (nothing changes
+ * if that fails), unless it is itself blank: keeping it would overwrite the copy that holds
+ * the last real record. The copy becomes the store's state, written to the open record like
+ * any other change. No restart, and no file swapped under the running app.
+ */
+export async function restoreRecord(source: RestoreSource): Promise<Restored> {
+  let state: AppState | null = null;
   try {
     await flush();
-    const d = await openDb();
-    await d.execute('PRAGMA wal_checkpoint(TRUNCATE)');
-    await d.close();
-    db = null;
+    try {
+      if ('file' in source) await stageFile(source.file);
+      else await stageCopy(source);
+    } catch (e) {
+      // Listed when the list was opened, deleted or moved since.
+      if (e === 'no such copy') return { status: 'missing' };
+      if (e === 'not a copy') return { status: 'notACopy' };
+      throw e;
+    }
+    // A database that cannot be read is no more use than one that is not Aura's.
+    state = await readStaged().catch(() => null);
   } catch (e) {
-    console.error('Aura: could not close the record for a restore', e);
-    return false;
+    console.error('Aura: could not read that copy', e);
+    return { status: 'failed' };
+  } finally {
+    await dropStage();
   }
-  try {
-    await restoreDatabase(copy);
-  } catch (e) {
-    console.error('Aura: restore failed', e);
-    await openDb();
-    return false;
+  if (!state) return { status: 'notACopy' };
+  if (isBlankRecord(state)) return { status: 'empty' };
+  const kept = !isBlankRecord(useAppStore.getState().data);
+  if (kept) {
+    try {
+      const d = await openDb();
+      await d.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+      await keepBeforeRestore();
+    } catch (e) {
+      console.error('Aura: could not keep the record before a restore', e);
+      return { status: 'failed' };
+    }
   }
-  await restartApp();
-  return true;
+  useAppStore.setState({ data: state });
+  await flush();
+  return { status: 'restored', kept };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pkey } from './dates';
-import { cleanCost, quitStats, slip } from './quit';
+import { cleanCost, isQuitKind, quitStats, slip } from './quit';
 import type { Quit, QuitReset } from './types';
 
 const smoking: Quit = {
@@ -9,8 +9,17 @@ const smoking: Quit = {
   since: '2026-09-01',
   dailyCost: 20,
   created: '2026-07-01',
+  kind: 'smoking',
 };
 const today = pkey('2026-09-29');
+
+describe('quit kinds', () => {
+  it('only kinds pass', () => {
+    expect(isQuitKind('porn')).toBe(true);
+    expect(isQuitKind('chocolate')).toBe(false);
+    expect(isQuitKind(null)).toBe(false);
+  });
+});
 
 describe('quitStats', () => {
   it('counts the days of the current run', () => {

@@ -6,8 +6,9 @@ const KEY = 'aura.theme';
 /**
  * Light, dark, or whatever the system is set to.
  *
- * Dark is the Gym page's night theme — the same warm neutrals inverted — spread to every
- * page; the Gym page is night-dark in either mode. A device preference, in `localStorage`
+ * Dark is the night theme — the same warm neutrals inverted — on every page, the Gym
+ * included (it used to be night-dark in either mode). A device preference, in
+ * `localStorage`: it describes this machine, not what you have done.
  */
 export type ThemeMode = 'light' | 'dark' | 'system';
 

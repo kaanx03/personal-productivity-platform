@@ -103,7 +103,7 @@ export function useTimerEngine(): void {
     }
     const run = () => {
       const now = Date.now();
-      const title = `${clock(Math.max(0, endsAt - now))} · ${PHASE_LABEL[phase]} — Aura`;
+      const title = `${clock(Math.max(0, endsAt - now))} · ${PHASE_LABEL[phase]} · Aura`;
       // Checked four times a second so a phase ends on time; the title only changes once.
       if (document.title !== title) document.title = title;
       tick(now);

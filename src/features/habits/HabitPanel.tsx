@@ -6,7 +6,8 @@ import { Icon } from '../../components/ui/Icon';
 import { Panel } from '../../components/ui/Panel';
 import { Stepper } from '../../components/ui/Stepper';
 import { WEEK, addDays, dkey, today as todayFn } from '../../domain/dates';
-import { isDone, isScheduled } from '../../domain/habits';
+import { TARGET_MAX, isDone, isScheduled } from '../../domain/habits';
+import { decimalsForStep } from '../../domain/format';
 import { isTimeUnit } from '../../domain/duration';
 import {
   CATEGORIES,
@@ -287,6 +288,8 @@ export function HabitPanel({
                       value={target}
                       step={targetIncrement(target, unit)}
                       min={step}
+                      max={TARGET_MAX}
+                      decimals={decimalsForStep(step)}
                       onChange={setTarget}
                       format={timeUnit ? duration : undefined}
                       editUnit={timeUnit ? t('common.min') : undefined}

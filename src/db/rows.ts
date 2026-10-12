@@ -32,6 +32,7 @@ export const TABLES = [
   'cycle_log',
   'quits',
   'quit_resets',
+  'steps',
   'meta',
 ] as const;
 
@@ -54,6 +55,7 @@ export const PRIMARY_KEY: Record<Table, string[]> = {
   cycle_log: ['date'],
   quits: ['id'],
   quit_resets: ['id'],
+  steps: ['date'],
   meta: ['key'],
 };
 
@@ -151,8 +153,23 @@ const SLICES: Slice[] = [
     table: 'meals',
     pick: (s) => s.meals,
     keyed: true,
+    // Every column on every row, absent ones as NULL: a run of upserts is one statement only
+    // while its rows share their columns.
     rowsFor: (date, list: AppState['meals'][string]) =>
-      (list ?? []).map((m, sort) => ({ id: m.id, date, label: m.label, kcal: m.kcal, sort })),
+      (list ?? []).map((m, sort) => ({
+        id: m.id,
+        date,
+        label: m.label,
+        kcal: m.kcal,
+        protein: m.protein ?? null,
+        fat: m.fat ?? null,
+        carbs: m.carbs ?? null,
+        grams: m.grams ?? null,
+        portion: m.portion ?? null,
+        food: m.food ?? null,
+        slot: m.slot ?? null,
+        sort,
+      })),
   },
   {
     table: 'burns',
@@ -222,6 +239,7 @@ const SLICES: Slice[] = [
         since: q.since,
         daily_cost: q.dailyCost,
         created: q.created,
+        kind: q.kind,
         sort,
       })),
   },
@@ -230,6 +248,12 @@ const SLICES: Slice[] = [
     pick: (s) => s.quitResets,
     rows: (rs: AppState['quitResets']) =>
       rs.map((r) => ({ id: r.id, quit_id: r.quitId, started: r.started, ended: r.ended })),
+  },
+  {
+    table: 'steps',
+    pick: (s) => s.steps,
+    keyed: true,
+    rowsFor: (date, count: number) => (typeof count === 'number' ? [{ date, count }] : []),
   },
 ];
 
@@ -334,6 +358,13 @@ const bySort = (a: Row, b: Row) => Number(a.sort ?? 0) - Number(b.sort ?? 0);
 const str = (v: Value): string => (v === null ? '' : String(v));
 const n = (v: Value): number => Number(v ?? 0);
 
+/** The named columns a row has a value in, read by `read`: NULL ones are left out. */
+function optional<T>(r: Row, cols: string[], read: (v: Value) => T): Record<string, T> {
+  return Object.fromEntries(
+    cols.filter((c) => r[c] !== null && r[c] !== undefined).map((c) => [c, read(r[c])]),
+  );
+}
+
 function groupByDate<T>(rows: Row[], make: (r: Row) => T): Record<string, T[]> {
   const out: Record<string, T[]> = {};
   for (const r of [...rows].sort(bySort)) (out[str(r.date)] ??= []).push(make(r));
@@ -380,6 +411,8 @@ export function rowsToState(t: Partial<Tables>): AppState {
       id: str(r.id),
       label: str(r.label),
       kcal: n(r.kcal),
+      ...optional(r, ['protein', 'fat', 'carbs', 'grams'], n),
+      ...optional(r, ['portion', 'food', 'slot'], str),
     })),
     weights: Object.fromEntries(rows('weights').map((r) => [str(r.date), n(r.kg)])),
     burned: groupByDate(rows('burns'), (r) => ({
@@ -445,6 +478,7 @@ export function rowsToState(t: Partial<Tables>): AppState {
       since: str(q.since),
       dailyCost: q.daily_cost === null || q.daily_cost === undefined ? null : n(q.daily_cost),
       created: str(q.created),
+      kind: q.kind ?? null,
     })),
     quitResets: rows('quit_resets').map((r) => ({
       id: str(r.id),
@@ -452,6 +486,7 @@ export function rowsToState(t: Partial<Tables>): AppState {
       started: str(r.started),
       ended: str(r.ended),
     })),
+    steps: Object.fromEntries(rows('steps').map((r) => [str(r.date), n(r.count)])),
   };
   return normalizeState(raw);
 }

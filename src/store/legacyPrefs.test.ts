@@ -10,6 +10,10 @@ describe('mergeLegacyPrefs', () => {
   });
 
   it('never overwrites what the record already holds', () => {
+    const own = {
+      ...emptyState(),
+      goals: { eat: 1800, burn: 300 },
+    };
     const s = mergeLegacyPrefs(own, () => true, legacy);
     expect(s).toBe(own);
   });

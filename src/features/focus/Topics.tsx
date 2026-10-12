@@ -1,11 +1,11 @@
-import { forwardRef, useState } from 'react';
+import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Button, ConfirmButton } from '../../components/ui/Button';
 import { TextInput } from '../../components/ui/Field';
+import { Fold } from '../../components/ui/Fold';
 import { Icon } from '../../components/ui/Icon';
-import { dkey, today as todayFn } from '../../domain/dates';
 import { bandOf, scaleColor } from '../../domain/scale';
-import { cleanName, nextStatus, subjectRatio, subjectsOf, topicsOn } from '../../domain/study';
+import { cleanName, nextStatus, subjectRatio, subjectsOf } from '../../domain/study';
 import type { Topic } from '../../domain/types';
 import { smooth, snappy } from '../../lib/motion';
 import { useI18n } from '../../i18n';
@@ -15,9 +15,9 @@ import { useAppStore } from '../../store/useAppStore';
 /**
  * What is being studied: subjects, and the topics under each.
  *
- * The list is the day's. A topic finished today stays until midnight and then drops off;
- * what is still open carries over (`topicsOn`). The page remounts when the date changes,
- * so no timer is needed — and nothing is deleted, the minutes are in the week already.
+ * The list is the person's, not the day's: a topic stays, done or not, until it is removed
+ * (the owner, October 2026). Finished ones used to drop off at midnight, and a list that
+ * cleared itself was a list that could not be trusted to hold anything.
  *
  * A topic moves through three states by pressing its label — to study, studying, done.
  * The one Studying is the one the focus timer credits, as well as the day, so a subject
@@ -34,7 +34,7 @@ export function Topics() {
   const removeTopic = useAppStore((s) => s.removeTopic);
   const tx = useI18n();
 
-  const shown = topicsOn(topics, dkey(todayFn()));
+  const shown = topics;
   const subjects = subjectsOf(shown);
   // On a fresh list, the subject last studied is still the likeliest one.
   const [subject, setSubject] = useState(
@@ -86,81 +86,95 @@ export function Topics() {
           {tx.t('topics.add')}
         </Button>
       </form>
-      {subjects.length > 1 ? (
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
-          {subjects.map((s) => {
-            const on = s.name.toLowerCase() === subject.trim().toLowerCase();
-            return (
-              <button
-                key={s.name}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setSubject(s.name)}
-                className={`pressable h-7 px-2.5 rounded font-ui text-button-sm ${
-                  on
-                    ? 'bg-action text-on-action'
-                    : 'bg-surface-sunken text-ink-3 hover:bg-action-soft hover:text-ink'
-                }`}
-              >
-                {s.name}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
+      {/* Nothing here appears or goes in one frame (the owner: a topic added or removed
+          used to land or vanish at once). The subject chips, a subject, a topic, and the
+          empty line each open from nothing and fold back to nothing (`Fold`), so what is
+          below moves with them, and the card grows and shrinks as they do. The spacing is
+          padding inside each fold, never a margin between them, which would stay behind
+          when a fold reached nought. */}
+      <AnimatePresence initial={false}>
+        {subjects.length > 1 ? (
+          <Fold key="chips" className="pt-2.5">
+            <div className="flex flex-wrap gap-1.5">
+              {subjects.map((s) => {
+                const on = s.name.toLowerCase() === subject.trim().toLowerCase();
+                return (
+                  <button
+                    key={s.name}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setSubject(s.name)}
+                    className={`pressable h-7 px-2.5 rounded font-ui text-button-sm ${
+                      on
+                        ? 'bg-action text-on-action'
+                        : 'bg-surface-sunken text-ink-3 hover:bg-action-soft hover:text-ink'
+                    }`}
+                  >
+                    {s.name}
+                  </button>
+                );
+              })}
+            </div>
+          </Fold>
+        ) : null}
+      </AnimatePresence>
 
-      {subjects.length ? (
-        <div className="mt-6 space-y-6">
-          {subjects.map((s) => {
-            const ratio = subjectRatio(s);
-            return (
-              <div key={s.name}>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <h3 className="font-sans text-title-sm text-ink">{s.name}</h3>
-                  <span className="text-meta text-ink-3">
-                    {tx.t('topics.subjectLine', {
-                      done: s.done,
-                      total: s.topics.length,
-                      band: tx.t(`scale.${bandOf(ratio)}`).toLowerCase(),
-                      time: tx.duration(Math.round(s.minutes)),
-                    })}
-                  </span>
-                  <div className="flex-1 min-w-[120px] h-[5px] rounded-sm bg-surface-sunken overflow-hidden">
-                    <motion.div
-                      className="h-full rounded-sm"
-                      initial={false}
-                      animate={{ width: `${ratio * 100}%`, backgroundColor: scaleColor(ratio) }}
-                      transition={smooth}
-                    />
-                  </div>
-                </div>
-                <ul className="mt-2">
-                  <AnimatePresence initial={false} mode="popLayout">
-                    {s.topics.map((t) => (
-                      <TopicRow
-                        key={t.id}
-                        topic={t}
-                        active={activeTopic === t.id}
-                        onStatus={() => {
-                          const next = nextStatus(t.status);
-                          setTopicStatus(t.id, next);
-                          if (next === 'doing')
-                            toast.done(tx.t('topics.focusGoes', { name: t.name }));
-                        }}
-                        onRemove={() => removeTopic(t.id)}
-                      />
-                    ))}
-                  </AnimatePresence>
-                </ul>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <p className="mt-6 text-body-sm text-ink-4">
-          {topics.length ? tx.t('topics.emptyDone') : tx.t('topics.empty')}
-        </p>
-      )}
+      <AnimatePresence initial={false}>
+        {subjects.length ? (
+          <Fold key="list">
+            <AnimatePresence initial={false}>
+              {subjects.map((s) => {
+                const ratio = subjectRatio(s);
+                return (
+                  <Fold key={s.name} className="pt-6">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <h3 className="font-sans text-title-sm text-ink">{s.name}</h3>
+                      <span className="text-meta text-ink-3">
+                        {tx.t('topics.subjectLine', {
+                          done: s.done,
+                          total: s.topics.length,
+                          band: tx.t(`scale.${bandOf(ratio)}`).toLowerCase(),
+                          time: tx.duration(Math.round(s.minutes)),
+                        })}
+                      </span>
+                      <div className="flex-1 min-w-[120px] h-[5px] rounded-sm bg-surface-sunken overflow-hidden">
+                        <motion.div
+                          className="h-full rounded-sm"
+                          initial={false}
+                          animate={{ width: `${ratio * 100}%`, backgroundColor: scaleColor(ratio) }}
+                          transition={smooth}
+                        />
+                      </div>
+                    </div>
+                    <ul className="mt-2">
+                      <AnimatePresence initial={false}>
+                        {s.topics.map((t) => (
+                          <TopicRow
+                            key={t.id}
+                            topic={t}
+                            active={activeTopic === t.id}
+                            onStatus={() => {
+                              const next = nextStatus(t.status);
+                              setTopicStatus(t.id, next);
+                              if (next === 'doing')
+                                toast.done(tx.t('topics.focusGoes', { name: t.name }));
+                            }}
+                            onRemove={() => removeTopic(t.id)}
+                          />
+                        ))}
+                      </AnimatePresence>
+                    </ul>
+                  </Fold>
+                );
+              })}
+            </AnimatePresence>
+          </Fold>
+        ) : (
+          <Fold key="empty" className="pt-6">
+            <p className="text-body-sm text-ink-4">{tx.t('topics.empty')}</p>
+          </Fold>
+        )}
+      </AnimatePresence>
     </section>
   );
 }
@@ -173,22 +187,19 @@ type TopicRowProps = {
   onRemove: () => void;
 };
 
-/** Forwards its ref: `AnimatePresence mode="popLayout"` measures the row it pops. */
-const TopicRow = forwardRef<HTMLLIElement, TopicRowProps>(function TopicRow(
-  { topic, active, onStatus, onRemove },
-  ref,
-) {
+/**
+ * A topic. It opens in and folds out (`Fold`), and slides when its place in the list moves.
+ * The row's padding and rule are on the inner box, so a folding row takes its rule with it.
+ */
+function TopicRow({ topic, active, onStatus, onRemove }: TopicRowProps) {
   const tx = useI18n();
   const done = topic.status === 'done';
   return (
-    <motion.li
-      ref={ref}
-      layout
-      initial={{ opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, x: 12 }}
-      transition={smooth}
-      className={`group flex items-center gap-3 py-2 border-b border-hairline last:border-0 ${
+    <Fold
+      as="li"
+      position
+      outerClassName="group/row"
+      className={`group flex items-center gap-3 py-2 border-b border-hairline group-last/row:border-0 ${
         active ? '-mx-3 px-3 rounded bg-surface-sunken border-transparent' : ''
       }`}
     >
@@ -226,6 +237,6 @@ const TopicRow = forwardRef<HTMLLIElement, TopicRowProps>(function TopicRow(
         onConfirm={onRemove}
         className="shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100"
       />
-    </motion.li>
+    </Fold>
   );
-});
+}

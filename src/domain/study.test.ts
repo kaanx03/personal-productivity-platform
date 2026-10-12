@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanName, nextStatus, studiedTopic, subjectRatio, subjectsOf, topicsOn } from './study';
+import { cleanName, nextStatus, studiedTopic, subjectRatio, subjectsOf } from './study';
 import type { Topic } from './types';
 
 const topic = (id: string, subject: string, status: Topic['status'], minutes = 0): Topic => ({
@@ -38,25 +38,6 @@ describe('study', () => {
 
   it('files a topic with no subject under General', () => {
     expect(subjectsOf([topic('a', '  ', 'todo')])[0].name).toBe('General');
-  });
-});
-
-describe('topicsOn', () => {
-  const on = (t: Topic, doneOn?: string): Topic => ({ ...t, doneOn });
-  const list = [
-    topic('open', 'Java', 'todo'),
-    topic('going', 'Java', 'doing'),
-    on(topic('today', 'Java', 'done'), '2026-09-28'),
-    on(topic('yesterday', 'Java', 'done'), '2026-09-27'),
-    topic('old', 'Java', 'done'),
-  ];
-
-  it('keeps what is open and what was finished today', () => {
-    expect(topicsOn(list, '2026-09-28').map((t) => t.id)).toEqual(['open', 'going', 'today']);
-  });
-
-  it('clears finished topics at midnight and carries the rest over', () => {
-    expect(topicsOn(list, '2026-09-29').map((t) => t.id)).toEqual(['open', 'going']);
   });
 });
 

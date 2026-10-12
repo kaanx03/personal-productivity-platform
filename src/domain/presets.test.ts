@@ -17,7 +17,8 @@ describe('the presets', () => {
     expect(linkOf(PRESETS.study)).toBe('focus');
     expect(linkOf(PRESETS.train)).toBe('gym');
     expect(linkOf(PRESETS.journal)).toBe('journal');
-    expect(linkOf(PRESETS.walk)).toBeNull();
+    expect(linkOf(PRESETS.walk)).toBe('steps');
+    expect(linkOf(PRESETS.water)).toBeNull();
   });
 });
 

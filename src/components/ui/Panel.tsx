@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { IconButton } from './Button';
 import { useI18n } from '../../i18n';
@@ -16,6 +17,11 @@ type PanelProps = {
   dismissible?: boolean;
   /** Wider sheet, for writing. */
   wide?: boolean;
+  /**
+   * Once the sheet has arrived. For content too heavy to build while it travels: the
+   * slide is driven on the main thread, so a long first render is a stall in it.
+   */
+  onOpened?: () => void;
 };
 
 /**
@@ -37,10 +43,12 @@ export function Panel({
   footer,
   dismissible = true,
   wide = false,
+  onOpened,
 }: PanelProps) {
   const { t } = useI18n();
   const panelRef = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
+  const opened = useRef(false);
 
   useEffect(() => {
     returnTo.current = document.activeElement as HTMLElement | null;
@@ -85,7 +93,11 @@ export function Panel({
     return () => document.removeEventListener('keydown', onKeyDown, true);
   });
 
-  return (
+  // Rendered on <body>, wherever it is opened from. A `fixed` box inside an ancestor with a
+  // transform is placed against that ancestor, not the window: the exercise sheet, opened
+  // while the workout card was still sliding in, filled only the card, scrim and all, and
+  // jumped to the full window when the card came to rest, with the tabs above still live.
+  return createPortal(
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={title}>
       {/* No `backdrop-filter` here. Blurring the whole viewport means the compositor
           re-snapshots and re-blurs a screen full of photographs on every frame of the
@@ -123,6 +135,11 @@ export function Panel({
         animate={{ opacity: 1, x: 0 }}
         exit={{ opacity: 0, x: 40, transition: { duration: 0.18 } }}
         transition={glide}
+        onAnimationComplete={() => {
+          if (opened.current) return;
+          opened.current = true;
+          onOpened?.();
+        }}
       >
         <header className="flex items-center justify-between gap-4 px-6 pt-5 pb-4 shrink-0">
           <h2 className="font-display text-title-md text-ink">{title}</h2>
@@ -139,6 +156,7 @@ export function Panel({
           </div>
         ) : null}
       </motion.div>
-    </div>
+    </div>,
+    document.body,
   );
 }

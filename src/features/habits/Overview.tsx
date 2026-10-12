@@ -18,14 +18,15 @@ import {
   workoutsOn,
 } from '../../domain/gym';
 import {
-  burnedOn,
   kcalGoal,
-  kcalOn,
   latestWeight,
+  mealsOn,
+  totalsOf,
   weightChange,
   weightSeries,
 } from '../../domain/nutrition';
 import { scaleColor } from '../../domain/scale';
+import { stepsAverage, stepsGoal, stepsOn, stepsWeek } from '../../domain/steps';
 import { dueOn } from '../../domain/weekly';
 import { smooth, stagger } from '../../lib/motion';
 import { useI18n } from '../../i18n';
@@ -43,14 +44,18 @@ import { useHabitLogs } from './useHabitLogs';
  */
 function OverviewInner({ onNavigate }: { onNavigate: (view: View) => void }) {
   const sections = useAppStore((s) => s.data.sections);
-  // One card per page in use; calories and weight live on Gym, so they go with it.
+  // One card per page in use; steps live on Gym, so they go with it.
   const cards = [
     sections.study &&
       ((i: number) => <StudyReport key="study" index={i} onOpen={() => onNavigate('study')} />),
     sections.gym &&
       ((i: number) => <GymReport key="gym" index={i} onOpen={() => onNavigate('gym')} />),
     sections.gym &&
-      ((i: number) => <BodyReport key="body" index={i} onOpen={() => onNavigate('gym')} />),
+      ((i: number) => <StepsReport key="steps" index={i} onOpen={() => onNavigate('gym')} />),
+    sections.calories &&
+      ((i: number) => (
+        <CaloriesReport key="calories" index={i} onOpen={() => onNavigate('calories')} />
+      )),
     sections.mood &&
       ((i: number) => <MoodReport key="mood" index={i} onOpen={() => onNavigate('mood')} />),
     sections.cycle &&
@@ -347,15 +352,53 @@ function GymReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   );
 }
 
-function BodyReport({ index, onOpen }: { index: number; onOpen: () => void }) {
+/** Steps today against the walk's goal, if a habit gives one, and the week behind them. */
+function StepsReport({ index, onOpen }: { index: number; onOpen: () => void }) {
+  const steps = useAppStore((s) => s.data.steps);
+  const habits = useAppStore((s) => s.data.habits);
+  const t = todayFn();
+  const count = stepsOn(steps, dkey(t));
+  const goal = stepsGoal(habits);
+  const week = stepsWeek(steps, t);
+  const average = stepsAverage(week);
+  const top = Math.max(goal ?? 0, ...week.map((d) => d.count), 1);
+  const tx = useI18n();
+
+  return (
+    <Report index={index} icon="directions_walk" title={tx.t('steps.title')} onOpen={onOpen}>
+      <Figure
+        value={tx.num(count)}
+        unit={goal ? tx.t('steps.ofGoal', { goal: tx.num(goal) }) : tx.t('steps.unit')}
+      />
+      {/* The week, Monday first: a bar per day, ink — a total, not progress on a goal. */}
+      <span className="mt-4 grid grid-cols-7 gap-1.5 w-full">
+        {week.map((d, i) => (
+          <span key={d.key} className="flex flex-col items-center gap-1">
+            <span className="relative block w-full h-8 rounded-sm bg-surface-sunken overflow-hidden">
+              <span
+                className="absolute inset-x-0 bottom-0 bg-ink"
+                style={{ height: `${(d.count / top) * 100}%` }}
+              />
+            </span>
+            <span className={`font-ui text-label ${d.current ? 'text-ink' : 'text-ink-3'}`}>
+              {tx.day(WEEK[i], 'min')}
+            </span>
+          </span>
+        ))}
+      </span>
+      <Foot>{average ? tx.t('steps.average', { n: tx.num(average) }) : tx.t('steps.none')}</Foot>
+    </Report>
+  );
+}
+
+function CaloriesReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   const meals = useAppStore((s) => s.data.meals);
-  const burned = useAppStore((s) => s.data.burned);
   const weights = useAppStore((s) => s.data.weights);
   const eatTarget = useAppStore((s) => s.data.goals.eat);
   const t = todayFn();
   const key = dkey(t);
-  const eaten = kcalOn(meals, key);
-  const out = burnedOn(burned, key);
+  const day = totalsOf(mealsOn(meals, key));
+  const eaten = day.kcal;
   const { filled } = kcalGoal(eaten, eatTarget);
   const series = weightSeries(weights, t, 30);
   const weight = latestWeight(series);
@@ -363,9 +406,15 @@ function BodyReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   const tx = useI18n();
 
   return (
-    <Report index={index} icon="local_dining" title={tx.t('overview.body')} onOpen={onOpen}>
-      {/* What was eaten leads, its bar filling toward the eating goal; the burn is a small
-          line under it. It used to net the two and read "1,000 over 2,400". */}
+    <Report
+      index={index}
+      icon="local_fire_department"
+      title={tx.t('overview.body')}
+      onOpen={onOpen}
+    >
+      {/* What was eaten leads, its bar filling toward the eating goal; the day's grams of
+          protein, carbohydrate and fat are a small line under it. Calories burned are no
+          longer counted (the owner's call, October 2026). */}
       <Figure value={tx.num(eaten)} unit={tx.t('overview.kcalEaten')} />
       <span className="mt-4 block w-full h-[5px] rounded-sm bg-surface-sunken overflow-hidden">
         <motion.span
@@ -376,7 +425,14 @@ function BodyReport({ index, onOpen }: { index: number; onOpen: () => void }) {
         />
       </span>
       <span className="mt-2 block font-ui text-meta text-ink-3">
-        {tx.t('overview.kcalBurned', { n: out })}
+        {/* Grams only when some are known: a day of quick adds read "P 0 g", untrue. */}
+        {day.protein || day.carbs || day.fat
+          ? tx.t('calories.macroShort', {
+              p: tx.num(Math.round(day.protein)),
+              c: tx.num(Math.round(day.carbs)),
+              f: tx.num(Math.round(day.fat)),
+            })
+          : tx.t('calories.goalLine', { n: tx.num(eatTarget) })}
       </span>
       <Foot>
         {weight ? (
@@ -408,7 +464,7 @@ function MoodReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   return (
     <Report index={index} icon="mood" title={tx.t('overview.mood')} onOpen={onOpen}>
       <Figure
-        value={stats.average !== undefined ? tx.num(stats.average) : '—'}
+        value={stats.average !== undefined ? tx.num(stats.average) : '–'}
         unit={stats.average !== undefined ? tx.t('overview.avg7') : tx.t('overview.noneRated')}
       />
       {/* The week, oldest first: each day in its rating's colour, with the number in it so
@@ -466,7 +522,7 @@ function CycleReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   return (
     <Report index={index} icon="water_drop" title={tx.t('nav.cycle')} onOpen={onOpen}>
       <Figure
-        value={now ? tx.num(now.periodDay ?? now.day) : '—'}
+        value={now ? tx.num(now.periodDay ?? now.day) : '–'}
         unit={
           !now
             ? tx.t('overview.cycleNone')

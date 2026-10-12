@@ -8,7 +8,6 @@ import {
   RATINGS,
   journalEntries,
   ratingColor,
-  ratingOn,
   ratingSeries,
   ratingStats,
   wordCount,
@@ -268,11 +267,17 @@ function Entry({
       aria-labelledby={`entry-${dateKey}`}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {/* The word alone, white on its colour with the picker's soft shadow (the owner's
+            call, as in `RatingPicker`): "2 Poor" said it twice, and dark words on some
+            colours and white on others read as two styles. */}
         <span
-          className="inline-flex items-center gap-1.5 h-6 px-2 rounded-sm font-ui text-button-sm"
-          style={{ backgroundColor: ratingColor(rating), color: ratingOn(rating) }}
+          className="inline-flex items-center h-6 px-2 rounded-sm font-ui text-button-sm"
+          style={{
+            backgroundColor: ratingColor(rating),
+            color: '#ffffff',
+            textShadow: '0 1px 2px rgba(0,0,0,0.45)',
+          }}
         >
-          <span className="figure">{rating}</span>
           {tx.t(`rating.${rating}`)}
         </span>
         <h3 id={`entry-${dateKey}`} className="font-sans text-title-sm text-ink">

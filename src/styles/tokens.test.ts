@@ -23,7 +23,7 @@ function block(selector: string): Record<string, RGB> {
 }
 
 const themes = { light: block(':root'), night: block("[data-theme='night']") };
-const TEXT = ['ink', 'ink-2', 'ink-3', 'ink-4'];
+const TEXT = ['ink', 'ink-2', 'ink-3', 'ink-4', 'danger-text'];
 const GROUNDS = ['canvas', 'surface', 'surface-sunken'];
 
 describe('palette contrast', () => {

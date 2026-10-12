@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { forwardRef, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { categoryThumb } from '../../assets/backgrounds';
 import { Button, IconButton } from '../../components/ui/Button';
 import { Field, TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
-import { Select } from '../../components/ui/Select';
 import { Stepper } from '../../components/ui/Stepper';
 import { addDays, today as todayFn } from '../../domain/dates';
 import { isTimeUnit } from '../../domain/duration';
-import { linkOf } from '../../domain/links';
+import { LINK_SECTION, linkOf } from '../../domain/links';
 import {
   AGE_LIMITS,
   WEEKS_LIMITS,
@@ -26,6 +25,7 @@ import {
   type Activity,
   type BodyGoal,
   type Section,
+  type Sections,
   type Sex,
 } from '../../domain/types';
 import { t, useI18n, type I18n } from '../../i18n';
@@ -33,22 +33,38 @@ import { smooth, snappy } from '../../lib/motion';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
 import { NAV } from '../../app/nav';
+import { Intro } from './Intro';
 
-type Step = 'name' | 'body' | 'activity' | 'goal' | 'sections' | 'plan';
 
-/** The first run asks everything; changing details later starts at the body. */
-const STEPS: Record<'first' | 'edit', Step[]> = {
-  first: ['name', 'body', 'activity', 'goal', 'sections', 'plan'],
-  edit: ['body', 'activity', 'goal', 'sections', 'plan'],
-};
+/** A goal about weight, or none — then nothing about the body is asked. */
+type GoalChoice = BodyGoal | 'none';
+const GOAL_CHOICES: readonly GoalChoice[] = [...BODY_GOALS, 'none'];
 
-/** Steps that may be passed over — what the plan is built from is the person's to give. */
-const SKIPPABLE: readonly Step[] = ['body', 'activity', 'goal'];
+/**
+ * The steps, from the answers so far. What will be used comes straight after the name,
+ * because it decides what else is asked (the owner's order, September 2026): a goal only
+ * for Gym or Calories, the body and the activity only for a goal about weight — the
+ * come or go, so the step being answered never moves.
+ */
+function stepsFor(
+  mode: 'first' | 'edit',
+  asksGoal: boolean,
+  weightGoal: boolean,
+): Step[] {
+  return [
+    ...(mode === 'first' ? (['name'] as const) : []),
+    'sections',
+    ...(asksGoal ? (['goal'] as const) : []),
+    ...(weightGoal ? (['body', 'activity'] as const) : []),
+    'plan',
+  ];
+}
 
 /** The sections the setup offers, in header order. The cycle is not offered to a man. */
 const SECTION_CHOICES = [
   'study',
   'gym',
+  'calories',
   'mood',
   'cycle',
   'quit',
@@ -64,13 +80,19 @@ const defaultTarget = (goal: BodyGoal | null, weight: number): number =>
   Math.round(goal === 'gain' ? weight + 3 : goal === 'lose' ? weight - 5 : weight);
 
 /**
- * The first-run setup, and the same questions again from Settings.
+ * The first-run setup, and the same questions again from Settings. The first run opens on
+ * the welcome (`Intro`): what Aura is and what it promises, before anything is asked.
  *
  * A full window rather than a sheet: on the first run there is nothing behind it yet, and
  * the answers decide what the app will be — which pages, which goals, which habits. One
- * question per step, each answered in place; Back never loses an answer. Only the name is
- * required: the body, the activity and the goal can be skipped, and then no plan is made
- * rather than one built on guesses.
+ * question per step, each answered in place; Back never loses an answer. Nothing is asked
+ * that the answers so far make pointless: no goal without Gym or Calories, no body without
+ * of these" is the way past the goal; with Calories a goal is needed, since the page is
+ * planned from it.
+ *
+ * The buttons sit in a bar pinned to the bottom of the window, each at one width: they
+ * used to follow the question, so every step moved them up or down, and Skip appearing
+ * and going pushed Continue sideways.
  *
  * Nothing is written until the last step. Finishing records the person, the calorie goals
  * the habits left ticked — skipping any that already exist, so running it again on a full
@@ -86,7 +108,8 @@ export function SetupFlow({
   // Held from the first render: finishing flips the record to "set up", and the steps must
   // not change under the screen while it fades out.
   const [mode] = useState(initialMode);
-  const steps = STEPS[mode];
+  // The first run opens on what Aura is; changing details later goes straight to the questions.
+  const [intro, setIntro] = useState(initialMode === 'first');
   const tx = useI18n();
   const data = useAppStore((s) => s.data);
   const store = useAppStore.getState;
@@ -98,48 +121,56 @@ export function SetupFlow({
   const [dir, setDir] = useState(1);
   const [firstName, setFirstName] = useState(profile.firstName);
   const [lastName, setLastName] = useState(profile.lastName);
+  // Changing details later starts from the goal as it stands — none, when there was none.
+  const [goal, setGoal] = useState<GoalChoice | null>(
+    profile.goal ?? (mode === 'edit' ? 'none' : null),
+  );
   const [sex, setSex] = useState<Sex | null>(profile.sex);
   const [age, setAge] = useState(() =>
     profile.birthYear !== null ? ageFrom(profile.birthYear, today) : 30,
   );
   const [height, setHeight] = useState(profile.heightCm ?? 172);
   const [weight, setWeight] = useState(latest ?? 75);
-  const [bodyGiven, setBodyGiven] = useState(
-    Boolean(profile.sex && profile.birthYear !== null && profile.heightCm !== null),
-  );
   const [activity, setActivity] = useState<Activity | null>(profile.activity);
-  const [goal, setGoal] = useState<BodyGoal | null>(profile.goal);
   const [target, setTarget] = useState<number | null>(profile.targetKg);
   // Null follows the target: the usual pace until a number of weeks is picked by hand.
   const [weeks, setWeeks] = useState<number | null>(profile.targetWeeks);
   const [sections, setSections] = useState(data.sections);
   const [ticks, setTicks] = useState<Partial<Record<PresetId, boolean>>>({});
-  // Set once the cycle has been switched by hand, so the answer to "sex" no longer sets it.
-  const cycleTouched = useRef(false);
 
-  const step = steps[index];
-  const last = index === steps.length - 1;
+  const asksGoal = sections.gym || sections.calories;
+  // The Calories page is planned from the goal, so with it kept "None of these" is not
+  // offered; for the Gym alone it is.
+  const goalChoices: readonly GoalChoice[] = sections.calories ? BODY_GOALS : GOAL_CHOICES;
+  const goalOk = goal !== null && goalChoices.includes(goal);
+  const weightGoal = asksGoal && goalOk && goal !== 'none';
+  const bodyGoal: BodyGoal | null = weightGoal ? goal : null;
+  // Without a goal about weight the body is not asked, and what was given before stands.
+  const knownSex = weightGoal ? sex : profile.sex;
+  const step = steps[Math.min(index, steps.length - 1)];
+  const last = step === 'plan';
+
   const targetKg =
-    goal === 'lose' || goal === 'gain' ? (target ?? defaultTarget(goal, weight)) : null;
+    bodyGoal === 'lose' || bodyGoal === 'gain' ? (target ?? defaultTarget(bodyGoal, weight)) : null;
   const targetWeeks =
-    targetKg !== null && goal && goal !== 'maintain' && bodyGiven
-      ? (weeks ?? usualWeeks(goal, weight, targetKg))
+    targetKg !== null && bodyGoal && bodyGoal !== 'maintain'
+      ? (weeks ?? usualWeeks(bodyGoal, weight, targetKg))
       : null;
   const plan: Plan | null =
-    bodyGiven && sex && activity && goal
+    bodyGoal && sex && activity
       ? buildPlan({
           sex,
           age,
           heightCm: height,
           weightKg: weight,
           activity,
-          goal,
+          goal: bodyGoal,
           targetKg,
           targetWeeks,
         })
       : null;
   const offered = suggestions({
-    goal,
+    goal: bodyGoal,
     sections,
     existing: data.habits,
     names: (id) => [t(`preset.${id}`)],
@@ -149,12 +180,12 @@ export function SetupFlow({
   const canGo =
     step === 'name'
       ? firstName.trim() !== ''
-      : step === 'body'
-        ? sex !== null
-        : step === 'activity'
-          ? activity !== null
-          : step === 'goal'
-            ? goal !== null
+      : step === 'goal'
+        ? goalOk
+        : step === 'body'
+          ? sex !== null
+          : step === 'activity'
+            ? activity !== null
             : true;
 
   function go(delta: 1 | -1) {
@@ -164,22 +195,8 @@ export function SetupFlow({
 
   function next() {
     if (!canGo) return;
-    if (step === 'body') {
-      setBodyGiven(true);
-      // On the first run the cycle comes on for a woman and stays off otherwise.
-      if (mode === 'first' && !cycleTouched.current) {
-        setSections((prev) => ({ ...prev, cycle: sex === 'female' }));
-      }
-    }
     if (last) finish();
     else go(1);
-  }
-
-  function skip() {
-    if (step === 'body') setBodyGiven(false);
-    if (step === 'activity') setActivity(null);
-    if (step === 'goal') setGoal(null);
-    go(1);
   }
 
   function finish() {
@@ -187,19 +204,18 @@ export function SetupFlow({
     s.setProfile({
       firstName,
       lastName,
-      sex: bodyGiven ? sex : null,
-      birthYear: bodyGiven ? birthYearFor(age, today) : null,
-      heightCm: bodyGiven ? height : null,
-      activity,
-      goal,
+      ...(weightGoal
+        ? { sex, birthYear: birthYearFor(age, today), heightCm: height, activity }
+        : {}),
+      goal: bodyGoal,
       targetKg,
       targetWeeks,
       setupDone: true,
     });
     // Today's reading only when it says something new — the stepper starts from the last one.
-    if (bodyGiven && weight !== latest) s.setWeight(weight);
-    if (plan) s.setGoals({ eat: plan.eat, burn: plan.burn });
-    s.setSections(bodyGiven && sex === 'male' ? { ...sections, cycle: false } : sections);
+    if (weightGoal && weight !== latest) s.setWeight(weight);
+    if (plan) s.setGoals({ eat: plan.eat });
+    s.setSections(knownSex === 'male' ? { ...sections, cycle: false } : sections);
     for (const { preset } of chosen) s.addHabit(draftOf(preset, tx.t(`preset.${preset.id}`)));
     if (mode === 'edit') toast.done(tx.t('setup.saved'));
     onDone();
@@ -219,9 +235,9 @@ export function SetupFlow({
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
-  }, [index]);
+  }, [index, intro]);
 
-  return (
+  const questions = (
     <div className="min-h-screen flex flex-col" aria-label={tx.t('setup.aria')}>
       {/* The mark sits over the column, not at the window's edge: the setup is one column. */}
       <header className="h-16 w-full max-w-[640px] mx-auto px-5 md:px-0 box-content flex items-center gap-3">
@@ -237,15 +253,16 @@ export function SetupFlow({
         ) : null}
       </header>
 
-      <main className="flex-1 w-full px-5 md:px-8 pt-8 md:pt-[9vh] pb-16">
+      <main className="flex-1 w-full px-5 md:px-8 pt-8 md:pt-[9vh] pb-12">
         <form
+          id="setup-form"
           className="mx-auto w-full max-w-[640px]"
           onSubmit={(e) => {
             e.preventDefault();
             next();
           }}
         >
-          <Progress index={index} total={steps.length} tx={tx} />
+          <Progress steps={steps} index={Math.min(index, steps.length - 1)} tx={tx} />
 
           <AnimatePresence mode="wait" initial={false} custom={dir}>
             <motion.div
@@ -291,6 +308,87 @@ export function SetupFlow({
                   </div>
                   <p className="mt-3 text-meta text-ink-4">{tx.t('setup.nameHint')}</p>
                 </Question>
+              ) : step === 'goal' ? (
+                <Question
+                  title={tx.t('setup.goalTitle')}
+                  body={tx.t(sections.calories ? 'setup.goalBodyCalories' : 'setup.goalBody')}
+                >
+                  <Choices label={tx.t('setup.goalTitle')}>
+                    {goalChoices.map((g) => (
+                      <Choice
+                        key={g}
+                        on={goal === g}
+                        title={tx.t(`goal.${g}`)}
+                        hint={tx.t(`goal.${g}.hint`)}
+                        onClick={() => setGoal(g)}
+                      />
+                    ))}
+                  </Choices>
+                  {/* Under a goal about weight the weight opens, and — to lose or to build —
+                      where it should go and by when. Everything here comes and goes with a
+                      spring: the block folds open and shut, the target and the weeks fade in
+                      and out where they stand. Nothing appears or vanishes in one frame. */}
+                  <AnimatePresence initial={false}>
+                    {weightGoal ? (
+                      <Reveal key="weights">
+                        <div className="relative pt-6 grid gap-x-8 gap-y-5 sm:grid-cols-3">
+                          <Labelled label={tx.t('setup.weightNow')}>
+                            <Stepper
+                              label={tx.t('setup.weightNow')}
+                              value={weight}
+                              step={0.1}
+                              min={WEIGHT_LIMITS.min}
+                              max={WEIGHT_LIMITS.max}
+                              unit="kg"
+                              onChange={setWeight}
+                            />
+                          </Labelled>
+                          <AnimatePresence initial={false} mode="popLayout">
+                            {targetKg !== null && targetWeeks !== null ? (
+                              <motion.div key="target" {...FIELD_FADE}>
+                                <Labelled
+                                  label={tx.t('setup.target')}
+                                  hint={tx.t('setup.targetHint')}
+                                >
+                                  <Stepper
+                                    label={tx.t('setup.target')}
+                                    value={targetKg}
+                                    step={0.5}
+                                    min={WEIGHT_LIMITS.min}
+                                    max={WEIGHT_LIMITS.max}
+                                    unit="kg"
+                                    onChange={setTarget}
+                                  />
+                                </Labelled>
+                              </motion.div>
+                            ) : null}
+                            {targetKg !== null && targetWeeks !== null ? (
+                              <motion.div key="weeks" {...FIELD_FADE}>
+                                <Labelled
+                                  label={tx.t('setup.targetWeeks')}
+                                  hint={tx.t('setup.byDate', {
+                                    date: dateWithYear(addDays(today, targetWeeks * 7), today, tx),
+                                  })}
+                                >
+                                  <Stepper
+                                    label={tx.t('setup.targetWeeks')}
+                                    value={targetWeeks}
+                                    step={1}
+                                    min={WEEKS_LIMITS.min}
+                                    max={WEEKS_LIMITS.max}
+                                    onChange={setWeeks}
+                                    format={(v) => tx.tn('count.week', v)}
+                                    editUnit={tx.t('setup.weeksUnit')}
+                                  />
+                                </Labelled>
+                              </motion.div>
+                            ) : null}
+                          </AnimatePresence>
+                        </div>
+                      </Reveal>
+                    ) : null}
+                  </AnimatePresence>
+                </Question>
               ) : step === 'body' ? (
                 <Question title={tx.t('setup.aboutTitle')} body={tx.t('setup.aboutBody')}>
                   <Choices label={tx.t('setup.sex')} columns={2}>
@@ -303,7 +401,7 @@ export function SetupFlow({
                       />
                     ))}
                   </Choices>
-                  <div className="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-3">
+                  <div className="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-2 max-w-[440px]">
                     <Labelled label={tx.t('setup.age')}>
                       <Stepper
                         label={tx.t('setup.age')}
@@ -326,17 +424,6 @@ export function SetupFlow({
                         onChange={setHeight}
                       />
                     </Labelled>
-                    <Labelled label={tx.t('setup.weight')}>
-                      <Stepper
-                        label={tx.t('setup.weight')}
-                        value={weight}
-                        step={0.1}
-                        min={WEIGHT_LIMITS.min}
-                        max={WEIGHT_LIMITS.max}
-                        unit="kg"
-                        onChange={(v) => setWeight(Math.round(v * 10) / 10)}
-                      />
-                    </Labelled>
                   </div>
                 </Question>
               ) : step === 'activity' ? (
@@ -353,83 +440,25 @@ export function SetupFlow({
                     ))}
                   </Choices>
                 </Question>
-              ) : step === 'goal' ? (
-                <Question title={tx.t('setup.goalTitle')}>
-                  <Choices label={tx.t('setup.goalTitle')}>
-                    {BODY_GOALS.map((g) => (
-                      <Choice
-                        key={g}
-                        on={goal === g}
-                        title={tx.t(`goal.${g}`)}
-                        hint={tx.t(`goal.${g}.hint`)}
-                        onClick={() => setGoal(g)}
-                      />
-                    ))}
-                  </Choices>
-                  {/* A target only means something against a weight that was given. */}
-                  {targetKg !== null && targetWeeks !== null ? (
-                    <div className="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-2 max-w-[520px]">
-                      <Labelled label={tx.t('setup.target')} hint={tx.t('setup.targetHint')}>
-                        <Stepper
-                          label={tx.t('setup.target')}
-                          value={targetKg}
-                          step={0.5}
-                          min={WEIGHT_LIMITS.min}
-                          max={WEIGHT_LIMITS.max}
-                          unit="kg"
-                          onChange={setTarget}
-                        />
-                      </Labelled>
-                      <Labelled
-                        label={tx.t('setup.targetWeeks')}
-                        hint={tx.t('setup.byDate', {
-                          date: dateWithYear(addDays(today, targetWeeks * 7), today, tx),
-                        })}
-                      >
-                        <Stepper
-                          label={tx.t('setup.targetWeeks')}
-                          value={targetWeeks}
-                          step={1}
-                          min={WEEKS_LIMITS.min}
-                          max={WEEKS_LIMITS.max}
-                          onChange={(v) => setWeeks(Math.round(v))}
-                          format={(v) => tx.tn('count.week', v)}
-                          editUnit={tx.t('setup.weeksUnit')}
-                        />
-                      </Labelled>
-                    </div>
-                  ) : null}
-                </Question>
               ) : step === 'sections' ? (
                 <Question title={tx.t('setup.sectionsTitle')} body={tx.t('setup.sectionsBody')}>
                   <div className="grid gap-2 sm:grid-cols-2">
-                    {SECTION_CHOICES.filter((s) => s !== 'cycle' || sex !== 'male').map((s) => (
-                      <Toggle
-                        key={s}
-                        on={sections[s]}
-                        icon={NAV.find((n) => n.view === s)?.icon}
-                        title={tx.t(`nav.${s}`)}
-                        hint={tx.t(`section.${s}.hint`)}
-                        onClick={() => {
-                          if (s === 'cycle') cycleTouched.current = true;
-                          setSections((prev) => ({ ...prev, [s]: !prev[s] }));
-                        }}
-                      />
-                    ))}
-                  </div>
-                    <div className="mt-6 max-w-[360px]">
-                        <Select
-                          icon="location_on"
-                            value: c.id,
-                            label: c.label,
-                            group: c.country,
-                          }))}
+                    {SECTION_CHOICES.filter((s) => s !== 'cycle' || knownSex !== 'male').map(
+                      (s) => (
+                        <Toggle
+                          key={s}
+                          on={sections[s]}
+                          icon={NAV.find((n) => n.view === s)?.icon}
+                          title={tx.t(`nav.${s}`)}
+                          hint={tx.t(`section.${s}.hint`)}
+                          onClick={() => setSections((prev) => ({ ...prev, [s]: !prev[s] }))}
                         />
-                      </Labelled>
-                    </div>
-                  ) : null}
+                      ),
+                    )}
+                  </div>
                 </Question>
-              ) : (
+                </Question>
+              ) : weightGoal ? (
                 <Question title={tx.t('setup.planTitle')}>
                   <PlanSummary plan={plan} targetKg={targetKg} targetWeeks={targetWeeks} tx={tx} />
                   {offered.length ? (
@@ -438,59 +467,129 @@ export function SetupFlow({
                         {tx.t('setup.habitsTitle')}
                       </h2>
                       <p className="mt-1.5 text-body-sm text-ink-3">{tx.t('setup.habitsBody')}</p>
-                      <ul className="mt-4 divide-y divide-hairline">
-                        {offered.map(({ preset, ticked }) => {
-                          const on = ticks[preset.id] ?? ticked;
-                          return (
-                            <li key={preset.id}>
-                              <HabitRow
-                                preset={preset}
-                                on={on}
-                                tx={tx}
-                                onClick={() => setTicks((t) => ({ ...t, [preset.id]: !on }))}
-                              />
-                            </li>
-                          );
-                        })}
-                      </ul>
+                      <Habits
+                        offered={offered}
+                        ticks={ticks}
+                        setTicks={setTicks}
+                        sections={sections}
+                        tx={tx}
+                      />
                     </section>
+                  ) : null}
+                </Question>
+              ) : (
+                <Question
+                  title={tx.t('setup.habitsTitle')}
+                  body={offered.length ? tx.t('setup.habitsBody') : tx.t('setup.habitsNone')}
+                >
+                  {offered.length ? (
+                    <Habits
+                      offered={offered}
+                      ticks={ticks}
+                      setTicks={setTicks}
+                      sections={sections}
+                      tx={tx}
+                    />
                   ) : null}
                 </Question>
               )}
             </motion.div>
           </AnimatePresence>
-
-          <div className="mt-10 pt-5 border-t border-hairline flex flex-wrap items-center gap-3">
-            {index > 0 ? (
-              <Button variant="ghost" icon="arrow_back" onClick={() => go(-1)}>
-                {tx.t('setup.back')}
-              </Button>
-            ) : null}
-            <span className="flex-1" />
-            {last && chosen.length ? (
-              <p className="text-meta text-ink-3">{tx.tn('setup.adds', chosen.length)}</p>
-            ) : null}
-            {mode === 'first' && SKIPPABLE.includes(step) ? (
-              <Button variant="ghost" onClick={skip}>
-                {tx.t('welcome.skip')}
-              </Button>
-            ) : null}
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={!canGo}
-              icon={last ? 'check' : undefined}
-            >
-              {last
-                ? mode === 'first'
-                  ? tx.t('setup.start')
-                  : tx.t('common.save')
-                : tx.t('setup.continue')}
-            </Button>
-          </div>
         </form>
       </main>
+
+      {/* Pinned to the bottom of the window, both buttons at one width, whatever the step
+          and whatever it asks: they never move. Back keeps its place on the first step,
+          unseen, so Continue does not shift when it appears. */}
+      <footer className="sticky bottom-0 z-10 bg-canvas border-t border-hairline">
+        <div className="mx-auto w-full max-w-[640px] px-5 md:px-0 box-content h-[76px] flex items-center gap-3">
+          <Button
+            variant="ghost"
+            icon="arrow_back"
+            className={`w-[120px] ${index > 0 ? '' : 'invisible'}`}
+            aria-hidden={index > 0 ? undefined : true}
+            tabIndex={index > 0 ? undefined : -1}
+            onClick={() => go(-1)}
+          >
+            {tx.t('setup.back')}
+          </Button>
+          <span className="flex-1" />
+          {last && chosen.length ? (
+            <p className="text-meta text-ink-3 truncate">{tx.tn('setup.adds', chosen.length)}</p>
+          ) : null}
+          <Button
+            type="submit"
+            form="setup-form"
+            variant="primary"
+            className="w-[160px]"
+            disabled={!canGo}
+            icon={last ? 'check' : undefined}
+          >
+            {last
+              ? mode === 'first'
+                ? tx.t('setup.start')
+                : tx.t('common.save')
+              : tx.t('setup.continue')}
+          </Button>
+        </div>
+      </footer>
     </div>
+  );
+
+  // The welcome gives way to the first question with a cross-fade: one screen, then the other.
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      {intro ? (
+        <motion.div key="intro" exit={{ opacity: 0, transition: { duration: 0.15 } }}>
+          <Intro onStart={() => setIntro(false)} />
+        </motion.div>
+      ) : (
+        <motion.div
+          key="questions"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={smooth}
+        >
+          {questions}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/** The suggested habits, each ticked on or off. */
+function Habits({
+  offered,
+  ticks,
+  setTicks,
+  sections,
+  tx,
+}: {
+  offered: { preset: Preset; ticked: boolean }[];
+  ticks: Partial<Record<PresetId, boolean>>;
+  setTicks: (
+    fn: (t: Partial<Record<PresetId, boolean>>) => Partial<Record<PresetId, boolean>>,
+  ) => void;
+  sections: Sections;
+  tx: I18n;
+}) {
+  return (
+    <ul className="mt-4 divide-y divide-hairline">
+      {offered.map(({ preset, ticked }) => {
+        const on = ticks[preset.id] ?? ticked;
+        return (
+          <li key={preset.id}>
+            <HabitRow
+              preset={preset}
+              on={on}
+              sections={sections}
+              tx={tx}
+              onClick={() => setTicks((t) => ({ ...t, [preset.id]: !on }))}
+            />
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -498,28 +597,88 @@ export function SetupFlow({
 const dateWithYear = (d: Date, today: Date, tx: I18n): string =>
   d.getFullYear() === today.getFullYear() ? tx.longDate(d) : `${tx.longDate(d)} ${d.getFullYear()}`;
 
-/** Where in the setup this is — ink, not the ramp: it is a position, not progress on a goal. */
-function Progress({ index, total, tx }: { index: number; total: number; tx: I18n }) {
+/**
+ * Where in the setup this is — ink, not the ramp: it is a position, not progress on a goal.
+ *
+ * The steps follow the answers, so their number changes while one is being answered (a
+ * for: one that comes grows in where it belongs and one that goes shrinks away, the rest
+ * making room; the count under them rolls to its new figure. Nothing is added or taken
+ * away in one frame.
+ */
+function Progress({ steps, index, tx }: { steps: readonly Step[]; index: number; tx: I18n }) {
+  const label = tx.t('setup.step', { n: index + 1, total: steps.length });
   return (
     <div>
-      <p className="font-ui text-label uppercase text-ink-3">
-        {tx.t('setup.step', { n: index + 1, total })}
+      <p className="relative h-4 font-ui text-label uppercase text-ink-3">
+        <AnimatePresence initial={false} mode="popLayout">
+          <motion.span
+            key={label}
+            className="absolute left-0 top-0 whitespace-nowrap"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={snappy}
+          >
+            {label}
+          </motion.span>
+        </AnimatePresence>
       </p>
-      <div className="mt-2.5 flex gap-1.5" aria-hidden="true">
-        {Array.from({ length: total }, (_, i) => (
-          <span key={i} className="h-[3px] flex-1 rounded-full bg-surface-sunken overflow-hidden">
+      <div className="mt-2.5 flex" aria-hidden="true">
+        <AnimatePresence initial={false}>
+          {steps.map((s, i) => (
             <motion.span
-              className="block h-full bg-ink origin-left"
-              initial={false}
-              animate={{ scaleX: i <= index ? 1 : 0 }}
+              key={s}
+              className="h-[3px] basis-0 rounded-full bg-surface-sunken overflow-hidden"
+              initial={{ flexGrow: 0, marginLeft: 0, opacity: 0 }}
+              animate={{ flexGrow: 1, marginLeft: i === 0 ? 0 : 6, opacity: 1 }}
+              exit={{ flexGrow: 0, marginLeft: 0, opacity: 0 }}
               transition={smooth}
-            />
-          </span>
-        ))}
+            >
+              <motion.span
+                className="block h-full bg-ink origin-left"
+                initial={false}
+                animate={{ scaleX: i <= index ? 1 : 0 }}
+                transition={smooth}
+              />
+            </motion.span>
+          ))}
+        </AnimatePresence>
       </div>
     </div>
   );
 }
+
+/** The goal's weight fields: they fade in and out where they stand. */
+const FIELD_FADE = {
+  initial: { opacity: 0, y: -6 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -6 },
+  transition: smooth,
+} as const;
+
+/**
+ * A block that opens and shuts: its height springs from nothing to its content and back,
+ * fading with it, so the page under it moves rather than jumps. It clips its content while
+ * it folds, with a little room kept at the sides so a focus halo on a control at its edge is
+ * not cut off (the hints under the steppers leave room at the foot).
+ */
+const Reveal = forwardRef<HTMLDivElement, { children: ReactNode }>(function Reveal(
+  { children },
+  ref,
+) {
+  return (
+    <motion.div
+      ref={ref}
+      className="overflow-hidden -mx-1 px-1"
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: 'auto', opacity: 1 }}
+      exit={{ height: 0, opacity: 0 }}
+      transition={smooth}
+    >
+      {children}
+    </motion.div>
+  );
+});
 
 function Question({
   title,
@@ -691,11 +850,13 @@ function Tick({ on }: { on: boolean }) {
 function HabitRow({
   preset,
   on,
+  sections,
   tx,
   onClick,
 }: {
   preset: Preset;
   on: boolean;
+  sections: Sections;
   tx: I18n;
   onClick: () => void;
 }) {
@@ -712,8 +873,10 @@ function HabitRow({
     : amount
       ? tx.t('setup.daily', { amount })
       : tx.t('setup.everyDay');
-  const link = linkOf(preset);
-  // The journal has no page of its own: it fills when the day is closed.
+  // A page that is off fills nothing: the habit is then filled by hand.
+  const found = linkOf(preset);
+  const link = found && sections[LINK_SECTION[found]] ? found : null;
+  // The journal has no page of its own: it fills when something is written in it.
   const fills =
     link === 'journal'
       ? tx.t('setup.fillsJournal')
@@ -771,7 +934,7 @@ function PlanSummary({
   if (!plan) {
     return (
       <p className="text-body text-ink-3 max-w-[56ch]">
-        {tx.t('setup.noPlan', { eat: goals.eat, burn: goals.burn })}
+        {tx.t('setup.noPlan', { eat: goals.eat })}
       </p>
     );
   }
@@ -783,21 +946,27 @@ function PlanSummary({
         : tx.t('setup.paceKeep');
   return (
     <div>
+      {/* What to eat, and the grams it splits into. A goal to burn used to sit beside it;
+          the owner had it removed (October 2026). */}
       <div className="grid grid-cols-2 gap-3">
-        {(
-          [
-            ['setup.eat', plan.eat],
-            ['setup.burn', plan.burn],
-          ] as const
-        ).map(([label, value]) => (
-          <div key={label} className="rounded-md bg-surface shadow-card p-5">
-            <p className="font-ui text-label uppercase text-ink-3">{tx.t(label)}</p>
-            <p className="mt-2 flex items-baseline gap-2">
-              <span className="figure text-num-xl text-ink">{tx.num(value)}</span>
-              <span className="font-ui text-meta text-ink-3">{tx.t('setup.perDay')}</span>
-            </p>
-          </div>
-        ))}
+        <div className="rounded-md bg-surface shadow-card p-5">
+          <p className="font-ui text-label uppercase text-ink-3">{tx.t('setup.eat')}</p>
+          <p className="mt-2 flex items-baseline gap-2">
+            <span className="figure text-num-xl text-ink">{tx.num(plan.eat)}</span>
+            <span className="font-ui text-meta text-ink-3">{tx.t('setup.perDay')}</span>
+          </p>
+        </div>
+        <div className="rounded-md bg-surface shadow-card p-5">
+          <p className="font-ui text-label uppercase text-ink-3">{tx.t('setup.macros')}</p>
+          <dl className="mt-2 grid grid-cols-3 gap-2">
+            {(['protein', 'carbs', 'fat'] as const).map((m) => (
+              <div key={m} className="min-w-0">
+                <dt className="font-ui text-meta text-ink-3">{tx.t(`macro.${m}`)}</dt>
+                <dd className="figure text-num-md text-ink">{tx.num(plan.macros[m])} g</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </div>
       <p className="mt-5 text-body text-ink-2">
         {tx.t('setup.uses', { tdee: plan.tdee, bmr: plan.bmr })} {pace}
@@ -813,7 +982,7 @@ function PlanSummary({
             target: targetKg,
             weeks: tx.tn('count.week', targetWeeks),
             asked: plan.asked,
-            real: plan.weeks !== null ? tx.tn('count.week', plan.weeks) : '—',
+            real: plan.weeks !== null ? tx.tn('count.week', plan.weeks) : '–',
           })}
         </p>
       ) : null}

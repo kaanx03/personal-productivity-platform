@@ -25,6 +25,7 @@ import type {
   Program,
   Topic,
   Weekday,
+  StepsMap,
   WeightMap,
   WorkoutDraft,
 } from '../domain/types';
@@ -230,11 +231,56 @@ export function seed(): AppState {
     if (d.getTime() >= t.getTime()) break;
   }
 
+  // A morning and a lunch weighed out, food by food, and a snack added as calories alone.
   const meals: MealMap = {
     [dkey(t)]: [
-      { id: 's1', label: 'Breakfast', kcal: 480 },
-      { id: 's2', label: 'Coffee', kcal: 90 },
-      { id: 's3', label: 'Lunch', kcal: 720 },
+      {
+        id: 's1',
+        label: 'Egg, whole, boiled or poached',
+        kcal: 143,
+        protein: 12.4,
+        fat: 10,
+        carbs: 1,
+        grams: 100,
+        portion: '2 × 1 egg',
+        food: 'usda:2707154',
+        slot: 'breakfast',
+      },
+      {
+        id: 's2',
+        label: 'Bread, whole wheat, toasted',
+        kcal: 160,
+        protein: 8,
+        fat: 2.4,
+        carbs: 27,
+        grams: 56,
+        portion: '2 × 1 slice',
+        slot: 'breakfast',
+      },
+      {
+        id: 's3',
+        label: 'Chicken breast, baked, broiled, or roasted, skin not eaten',
+        kcal: 193,
+        protein: 36.2,
+        fat: 4.2,
+        carbs: 0,
+        grams: 120,
+        portion: '1 breast',
+        food: 'usda:2705956',
+        slot: 'lunch',
+      },
+      {
+        id: 's4',
+        label: 'Rice, white, cooked',
+        kcal: 205,
+        protein: 4.3,
+        fat: 0.4,
+        carbs: 44.5,
+        grams: 158,
+        portion: '1 cup',
+        slot: 'lunch',
+      },
+      { id: 's5', label: '', kcal: 250, slot: 'snack' },
     ],
   };
 
@@ -246,6 +292,13 @@ export function seed(): AppState {
       Math.round((79.6 - (30 - i) * 0.035 + (r() - 0.5) * 0.5) * 10) / 10;
   }
   weights[dkey(t)] = 78.4;
+
+  // Two weeks of steps, a quieter day now and then; today not counted yet.
+  const steps: StepsMap = {};
+  for (let i = 14; i >= 1; i--) {
+    if (r() < 0.15) continue;
+    steps[dkey(addDays(t, -i))] = Math.round((5200 + r() * 7400) / 10) * 10;
+  }
 
   const burned: BurnMap = {
     [dkey(t)]: [{ id: 'b1', label: 'Gym', kcal: 380 }],
@@ -403,8 +456,22 @@ export function seed(): AppState {
   // Two things given up, one on its third try — for the Quit page, off in the sample too.
   const ago = (n: number) => dkey(addDays(t, -n));
   const quits: Quit[] = [
-    { id: 'qt1', name: 'Smoking', since: ago(43), dailyCost: 25, created: ago(120) },
-    { id: 'qt2', name: 'Energy drinks', since: ago(12), dailyCost: 8, created: ago(40) },
+    {
+      id: 'qt1',
+      name: 'Smoking',
+      since: ago(43),
+      dailyCost: 25,
+      created: ago(120),
+      kind: 'smoking',
+    },
+    {
+      id: 'qt2',
+      name: 'Energy drinks',
+      since: ago(12),
+      dailyCost: 8,
+      created: ago(40),
+      kind: 'caffeine',
+    },
   ];
   const quitResets: QuitReset[] = [
     { id: 'qr1', quitId: 'qt1', started: ago(120), ended: ago(95) },
@@ -453,6 +520,7 @@ export function seed(): AppState {
     quits,
     quitResets,
     currency: 'TRY',
+    steps,
   };
 }
 
@@ -482,4 +550,5 @@ export const emptyState = (): AppState => ({
   quits: [],
   quitResets: [],
   currency: 'TRY',
+  steps: {},
 });

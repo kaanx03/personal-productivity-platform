@@ -82,14 +82,31 @@ export async function listCopies(): Promise<CopyInfo[]> {
   }
 }
 
-/** Puts a copy in place of the record — the database must be closed first. */
-export async function restoreDatabase(copy: Pick<CopyInfo, 'folder' | 'name'>): Promise<void> {
-  await invoke('restore_copy', { folder: copy.folder, name: copy.name });
+/**
+ * Lays a kept copy out as `restore.db`, beside the record, for the page to read. The record
+ * itself is not touched. Rejects with `'not a copy'` for a file that is not a database.
+ */
+export async function stageCopy(copy: Pick<CopyInfo, 'folder' | 'name'>): Promise<void> {
+  await invoke('stage_copy', { folder: copy.folder, name: copy.name });
 }
 
-/** Starts the app again, so a restored record is the one it opens. */
-export async function restartApp(): Promise<void> {
-  if (isTauri()) await invoke('restart_app');
+/** The same for a file picked on the page: its bytes go over, never its path. */
+export async function stageFile(bytes: Uint8Array): Promise<void> {
+  await invoke('stage_file', bytes);
+}
+
+/** Removes the laid-out copy once it has been read and closed. */
+export async function dropStage(): Promise<void> {
+  try {
+    await invoke('drop_stage');
+  } catch {
+    // Left behind, it is replaced by the next copy read.
+  }
+}
+
+/** Keeps the record as it is now as `backups/aura-before-restore.db`; checkpoint first. */
+export async function keepBeforeRestore(): Promise<void> {
+  await invoke('keep_before_restore');
 }
 
 // ── The tray ──────────────────────────────────────────────────────────

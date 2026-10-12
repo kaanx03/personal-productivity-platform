@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
 import { Button } from '../../components/ui/Button';
 import { TextArea } from '../../components/ui/Field';
 import { Panel } from '../../components/ui/Panel';
 import { dkey, pkey, today as todayFn, addDays } from '../../domain/dates';
-import { JOURNAL_MIN_WORDS, JOURNAL_TARGET_WORDS, canClose, wordCount } from '../../domain/days';
+import { canClose, wordCount } from '../../domain/days';
 import type { DayRating } from '../../domain/types';
 import { useI18n } from '../../i18n';
-import { smooth } from '../../lib/motion';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
 import { RatingPicker } from './RatingPicker';
@@ -23,17 +21,17 @@ function readDraft(dateKey: string): string | null {
 }
 
 /**
- * Closing a day: the rating, and about two hundred words.
+ * Closing a day: the rating, and the journal if there is something to write.
  *
- * The entry cannot be saved under {JOURNAL_MIN_WORDS} words — the point is to actually
- * write, and a counter that only suggested it would be ignored by the third night. The
- * counter says how many are left, not how many are missing.
+ * The rating is all it takes. There used to be a 150-word minimum, with 200 as the aim and
+ * a bar filling toward it; the owner found it a chore and had it removed, so the count of
+ * words is only a count.
  *
  * What is typed is kept as a draft on this machine while the sheet is open, so closing it
  * by accident, or the app, does not throw away half an entry.
  *
  * `required` is yesterday's entry, asked for on start: the sheet cannot be dismissed
- * until it is written.
+ * until yesterday is rated.
  */
 export function JournalPanel({
   dateKey,
@@ -71,8 +69,7 @@ export function JournalPanel({
   }, [initialRating]);
 
   const words = wordCount(text);
-  const ready = canClose(rating, text);
-  const left = Math.max(0, JOURNAL_MIN_WORDS - words);
+  const ready = canClose(rating);
   const date = pkey(dateKey);
   const isYesterday = dkey(addDays(todayFn(), -1)) === dateKey;
   const isToday = dkey(todayFn()) === dateKey;
@@ -100,11 +97,7 @@ export function JournalPanel({
       footer={
         <>
           <p className="mr-auto self-center text-meta text-ink-3">
-            {ready
-              ? tx.t('journal.ready')
-              : !rating
-                ? tx.t('journal.pick')
-                : tx.tn('journal.left', left)}
+            {ready ? tx.t('journal.ready') : tx.t('journal.pick')}
           </p>
           {required ? null : (
             <Button variant="ghost" onClick={onClose}>
@@ -142,9 +135,7 @@ export function JournalPanel({
             <label htmlFor="journal-text" className="font-ui text-label uppercase text-ink-3">
               {tx.t('mood.journal')}
             </label>
-            <span className="figure text-meta text-ink-3">
-              {tx.t('journal.words', { n: words, target: JOURNAL_TARGET_WORDS })}
-            </span>
+            <span className="figure text-meta text-ink-3">{tx.tn('count.word', words)}</span>
           </div>
           <TextArea
             id="journal-text"
@@ -154,16 +145,6 @@ export function JournalPanel({
             rows={14}
             placeholder={tx.t('journal.placeholder')}
           />
-          {/* Ink, not the ramp: this is effort toward a length, and the ramp's colours are
-              already on this sheet meaning something else. */}
-          <div className="mt-2.5 h-[3px] rounded-full bg-surface-sunken overflow-hidden">
-            <motion.div
-              className="h-full rounded-full bg-ink"
-              initial={false}
-              animate={{ width: `${Math.min(100, (words / JOURNAL_TARGET_WORDS) * 100)}%` }}
-              transition={smooth}
-            />
-          </div>
         </div>
       </div>
     </Panel>

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PROFILE } from './profile';
-import { ageFrom, birthYearFor, bmr, buildPlan, planFor, tdee, usualWeeks, weeksTo } from './plan';
+import {
+  ageFrom,
+  birthYearFor,
+  bmr,
+  buildPlan,
+  macroTargets,
+  planFor,
+  tdee,
+  usualWeeks,
+  weeksTo,
+} from './plan';
 import type { PlanInput } from './plan';
 
 const man: PlanInput = {
@@ -31,7 +41,8 @@ describe('buildPlan', () => {
     const p = buildPlan(man);
     expect(p.tdee).toBe(2759);
     expect(p.eat).toBe(2750);
-    expect(p.burn).toBe(300);
+    // 1.6 g a kilo of protein; fat 28% of 2,750; carbohydrate the rest.
+    expect(p.macros).toEqual({ protein: 128, fat: 86, carbs: 366 });
     expect(p.kgPerWeek).toBe(0);
     expect(p.weeks).toBeNull();
   });
@@ -39,7 +50,8 @@ describe('buildPlan', () => {
   it('plans 500 under when losing, about 0.45 kg a week', () => {
     const p = buildPlan({ ...man, goal: 'lose', targetKg: 75 });
     expect(p.eat).toBe(2250);
-    expect(p.burn).toBe(400);
+    // More protein while losing: 2 g a kilo.
+    expect(p.macros).toEqual({ protein: 160, fat: 70, carbs: 245 });
     expect(p.kgPerWeek).toBeCloseTo(-0.46, 2);
     expect(p.weeks).toBe(11);
   });
@@ -47,7 +59,7 @@ describe('buildPlan', () => {
   it('plans 300 over when building muscle', () => {
     const p = buildPlan({ ...man, goal: 'gain', targetKg: 84 });
     expect(p.eat).toBe(3050);
-    expect(p.burn).toBe(250);
+    expect(p.macros).toEqual({ protein: 144, fat: 95, carbs: 405 });
     // 3,050 against 2,759 a day: 291 over, 0.26 kg a week, 4 kg in 16 weeks.
     expect(p.kgPerWeek).toBeCloseTo(0.26, 2);
     expect(p.weeks).toBe(16);
@@ -123,6 +135,22 @@ describe('weeksTo', () => {
     expect(weeksTo(80, 75, 0)).toBeNull();
     expect(weeksTo(80, 85, -0.45)).toBeNull();
     expect(weeksTo(80, 80, -0.45)).toBeNull();
+  });
+});
+
+describe('macroTargets', () => {
+  it('takes protein from the weight, fat at 28%, carbohydrate the rest', () => {
+    expect(macroTargets(2000, 70, 'maintain')).toEqual({ protein: 112, fat: 62, carbs: 249 });
+  });
+
+  it('without a weight, protein is a quarter of the calories', () => {
+    expect(macroTargets(2000, null, null)).toEqual({ protein: 125, fat: 62, carbs: 236 });
+  });
+
+  it('never takes more than 35% of the calories as protein', () => {
+    // 140 kg at 2 g a kilo is 280 g, 1,120 kcal: capped at 35% of 1,600, 140 g.
+    expect(macroTargets(1600, 140, 'lose').protein).toBe(140);
+    expect(macroTargets(0, 80, 'lose')).toEqual({ protein: 0, fat: 0, carbs: 0 });
   });
 });
 

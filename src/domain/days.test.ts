@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  JOURNAL_MIN_WORDS,
   canClose,
   isEvening,
   isRating,
@@ -35,11 +34,10 @@ describe('wordCount', () => {
 });
 
 describe('canClose', () => {
-  const long = Array.from({ length: JOURNAL_MIN_WORDS }, () => 'word').join(' ');
-  it('needs a rating and enough words', () => {
-    expect(canClose(4, long)).toBe(true);
-    expect(canClose(null, long)).toBe(false);
-    expect(canClose(4, long.split(' ').slice(1).join(' '))).toBe(false);
+  it('needs a rating and nothing else — writing is up to the person', () => {
+    expect(canClose(4)).toBe(true);
+    expect(canClose(1)).toBe(true);
+    expect(canClose(null)).toBe(false);
   });
 });
 

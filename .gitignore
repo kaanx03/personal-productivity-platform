@@ -27,3 +27,9 @@ scripts/icon-source.png
 *.njsproj
 *.sln
 *.sw?
+
+# The place list crawl (pnpm places)
+.places-cache/
+
+# The USDA downloads (pnpm foods)
+.foods-cache/

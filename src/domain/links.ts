@@ -1,7 +1,17 @@
 import { wordCount } from './days';
 import { isTimeUnit } from './duration';
 import { workoutSets } from './gym';
-import type { DayEntry, DayMap, FocusMap, Habit, LogMap, Workout, WorkoutDraft } from './types';
+import type {
+  DayEntry,
+  DayMap,
+  FocusMap,
+  Habit,
+  LogMap,
+  Section,
+  StepsMap,
+  Workout,
+  WorkoutDraft,
+} from './types';
 
 /**
  * Habits that fill themselves from the pages.
@@ -10,13 +20,13 @@ import type { DayEntry, DayMap, FocusMap, Habit, LogMap, Workout, WorkoutDraft }
  * "gym four days a week" and a logged workout, "write every evening" and the day's journal.
  * Kept apart, the same work was entered twice or not at all. A linked habit reads its value
  * from the page's record instead, so the Study timer fills the study habit and a saved
- * workout ticks the gym one.
+ * workout ticks the gym one, and the day's steps fill the walk.
  *
  * The link is inferred from the habit's photo and unit, never asked for: the form stays as
  * it is, and a habit that fits no rule simply stays a manual one.
  */
 
-export type HabitLink = 'focus' | 'gym' | 'journal';
+export type HabitLink = 'focus' | 'gym' | 'journal' | 'steps';
 
 /** What a linked habit reads. All of it is already in `AppState`. */
 export type LinkSources = {
@@ -24,12 +34,22 @@ export type LinkSources = {
   workouts: readonly Workout[];
   workoutDraft: WorkoutDraft | null;
   days: DayMap;
+  steps: StepsMap;
+};
+
+/** The section whose page each link reads — off, the habit is filled by hand. */
+export const LINK_SECTION: Record<HabitLink, Section> = {
+  focus: 'study',
+  gym: 'gym',
+  journal: 'mood',
+  steps: 'gym',
 };
 
 export const LINK_ICON: Record<HabitLink, string> = {
   focus: 'menu_book',
   gym: 'fitness_center',
   journal: 'edit_note',
+  steps: 'directions_walk',
 };
 
 const unitOf = (h: Pick<Habit, 'unit'>): string => h.unit.trim().toLowerCase();
@@ -58,13 +78,16 @@ export function focusFactor(habit: Pick<Habit, 'unit'>): number | null {
  *    Only that photo: deep work is not always study, and the owner wanted it left manual.
  *  - The strength photo reads the Gym page — a "just do it" habit is done on a day with a
  *    workout, a counted one can count `sets` or `workouts`.
- *  - The journal photo reads the day's close — done once it is written, or counted in
- *    `words`.
+ *  - The journal photo reads the day's journal — done once something is written in it (a
+ *    day can be closed on its rating alone), or counted in `words`.
+ *  - A habit counted in `steps` reads the day's steps (the Gym page), whatever its photo:
+ *    a count of steps can only mean steps walked.
  *
  */
 export function linkOf(habit: Pick<Habit, 'type' | 'unit' | 'category'>): HabitLink | null {
   const check = habit.type === 'check';
   const u = unitOf(habit);
+  if (!check && (u === 'steps' || u === 'step')) return 'steps';
   switch (habit.category) {
     case 'studying':
       return check || focusFactor(habit) !== null ? 'focus' : null;
@@ -127,8 +150,10 @@ export function linkedValue(habit: Habit, src: LinkSources, dateKey: string): nu
   if (link === 'journal') {
     const entry = src.days[dateKey];
     if (!entry) return 0;
-    return check ? habit.target : wordsOf(entry);
+    // A day can be closed on its rating alone, so a journal habit asks for something written.
+    return check ? (wordsOf(entry) > 0 ? habit.target : 0) : wordsOf(entry);
   }
+  if (link === 'steps') return src.steps[dateKey] ?? 0;
   return 0;
 }
 
@@ -136,6 +161,7 @@ export function linkedValue(habit: Habit, src: LinkSources, dateKey: string): nu
 function sourceDays(link: HabitLink, src: LinkSources): string[] {
   if (link === 'focus') return Object.keys(src.focus);
   if (link === 'journal') return Object.keys(src.days);
+  if (link === 'steps') return Object.keys(src.steps);
   const keys = new Set(src.workouts.map((w) => w.date));
   if (src.workoutDraft) keys.add(src.workoutDraft.date);
   return [...keys];

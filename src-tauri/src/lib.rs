@@ -29,6 +29,24 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0002_personal.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 3,
+            description: "steps",
+            sql: include_str!("../migrations/0003_steps.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 4,
+            description: "the kind of a quit",
+            sql: include_str!("../migrations/0004_quit_kind.sql"),
+            kind: MigrationKind::Up,
+        },
+        Migration {
+            version: 5,
+            description: "what a meal was",
+            sql: include_str!("../migrations/0005_meal_details.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -143,6 +161,10 @@ fn open_folder(app: AppHandle, window: WebviewWindow, folder: String) -> Result<
 
 /// Copies the record to `Documents\Aura\aura-<day>.db`. The page checkpoints the
 /// write-ahead log first, so the file copied is complete. `day` is `YYYY-MM-DD`.
+///
+/// Never over another copy: a second one on the same day is `aura-<day>-2.db`, and so on.
+/// It used to overwrite, so Start over (which saves a copy first) replaced a copy saved by
+/// hand earlier that day, and a second Start over replaced the record with an empty one.
 #[tauri::command]
 fn export_copy(app: AppHandle, window: WebviewWindow, day: String) -> Result<String, String> {
     main_only(&window)?;
@@ -159,7 +181,12 @@ fn export_copy(app: AppHandle, window: WebviewWindow, day: String) -> Result<Str
     }
     let dir = exports_dir(&app)?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let target = dir.join(format!("aura-{day}.db"));
+    let mut target = dir.join(format!("aura-{day}.db"));
+    let mut n = 2;
+    while target.exists() {
+        target = dir.join(format!("aura-{day}-{n}.db"));
+        n += 1;
+    }
     std::fs::copy(&src, &target).map_err(|e| e.to_string())?;
     Ok(target.to_string_lossy().into_owned())
 }
@@ -199,48 +226,95 @@ fn list_copies(app: AppHandle, window: WebviewWindow) -> Result<Vec<CopyInfo>, S
     Ok(out)
 }
 
-/// Puts a copy in place of the record. The page has closed the database first. What is
-/// replaced is kept as `backups/aura-before-restore.db`, so a restore can itself be undone;
-/// the page then restarts the app, which opens the restored file.
+// ── Going back to a copy ────────────────────────────────────────────────
+//
+// A restore never swaps the database file under the running app. It used to: the page
+// closed the record, the file was replaced and the app restarted on it. Under `pnpm app`
+// the restart ended the dev command, the new window could not reach the page, and the
+// orphaned process held the single-instance lock, so the app would not open again until
+// it was killed. Now the copy is laid out as `restore.db`, the page reads it through the
+// SQL plugin and writes it into the open record like any other change. Nothing restarts,
+// and a copy from an older version reads back through `normalizeState` like any old record.
+
+/// Where a copy is laid out to be read, beside the record: `sqlite:restore.db` to the page.
+const STAGE_FILE: &str = "restore.db";
+
+/// A copy larger than this is not one: the record is a few megabytes after years of use.
+const STAGE_MAX: usize = 256 * 1024 * 1024;
+
+fn stage(app: &AppHandle, bytes: &[u8]) -> Result<(), String> {
+    if bytes.len() > STAGE_MAX || !bytes.starts_with(b"SQLite format 3\0") {
+        return Err("not a copy".into());
+    }
+    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    drop_stage_in(&dir);
+    std::fs::write(dir.join(STAGE_FILE), bytes).map_err(|e| e.to_string())
+}
+
+/// Removes the laid-out copy and its write-ahead files. A log left from the last copy read
+/// would otherwise be applied over the next one.
+fn drop_stage_in(dir: &std::path::Path) {
+    for name in [STAGE_FILE, "restore.db-wal", "restore.db-shm"] {
+        let _ = std::fs::remove_file(dir.join(name));
+    }
+}
+
+/// Lays one of the kept copies (a daily backup or an exported one) out to be read.
 #[tauri::command]
-fn restore_copy(
+fn stage_copy(
     app: AppHandle,
     window: WebviewWindow,
     folder: String,
     name: String,
 ) -> Result<(), String> {
     main_only(&window)?;
-    if !is_copy_name(&name) {
-        return Err("not a copy".into());
-    }
-    let from = folder_of(&app, &folder)?.join(&name);
-    if folder == "data" || !from.is_file() {
+    if folder == "data" || !is_copy_name(&name) {
         return Err("no such copy".into());
     }
-    // Read before anything is overwritten: the copy chosen may be the before-restore file.
+    let from = folder_of(&app, &folder)?.join(&name);
+    if !from.is_file() {
+        return Err("no such copy".into());
+    }
     let bytes = std::fs::read(&from).map_err(|e| e.to_string())?;
-    if !bytes.starts_with(b"SQLite format 3\0") {
-        return Err("not an Aura database".into());
-    }
-    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    let db = dir.join(DB_FILE);
-    let keep = backups_dir(&app)?;
-    std::fs::create_dir_all(&keep).map_err(|e| e.to_string())?;
-    if db.exists() {
-        std::fs::copy(&db, keep.join("aura-before-restore.db")).map_err(|e| e.to_string())?;
-    }
-    for side in ["aura.db-wal", "aura.db-shm"] {
-        let _ = std::fs::remove_file(dir.join(side));
-    }
-    std::fs::write(&db, &bytes).map_err(|e| e.to_string())?;
+    stage(&app, &bytes)
+}
+
+/// Lays out a file the person picked, say a copy brought from another computer. Its bytes
+/// are the request body: no path crosses from the page, so none can be smuggled in.
+#[tauri::command]
+fn stage_file(
+    app: AppHandle,
+    window: WebviewWindow,
+    request: tauri::ipc::Request<'_>,
+) -> Result<(), String> {
+    main_only(&window)?;
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("not a copy".into());
+    };
+    stage(&app, bytes)
+}
+
+/// Once the page has read the laid-out copy and closed it.
+#[tauri::command]
+fn drop_stage(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+    main_only(&window)?;
+    drop_stage_in(&app.path().app_config_dir().map_err(|e| e.to_string())?);
     Ok(())
 }
 
-/// Starts the app again — after a restore, so the restored record is the one opened.
+/// Keeps the record as it is as `backups/aura-before-restore.db`, so a restore can itself
+/// be undone. The page checkpoints the write-ahead log first, so the file is complete.
 #[tauri::command]
-fn restart_app(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
+fn keep_before_restore(app: AppHandle, window: WebviewWindow) -> Result<(), String> {
     main_only(&window)?;
-    app.restart();
+    let db = app.path().app_config_dir().map_err(|e| e.to_string())?.join(DB_FILE);
+    if !db.exists() {
+        return Ok(());
+    }
+    let keep = backups_dir(&app)?;
+    std::fs::create_dir_all(&keep).map_err(|e| e.to_string())?;
+    std::fs::copy(&db, keep.join("aura-before-restore.db")).map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -264,8 +338,10 @@ pub fn run() {
             open_folder,
             export_copy,
             list_copies,
-            restore_copy,
-            restart_app
+            stage_copy,
+            stage_file,
+            drop_stage,
+            keep_before_restore
         ])
         .setup(|app| {
             let open = MenuItem::with_id(app, "open", "Open Aura", true, None::<&str>)?;

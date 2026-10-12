@@ -18,7 +18,10 @@ import {
   removeDraftSet,
   setLabel,
   updateDraftSet,
-  weekVolume,
+  latestBest,
+  newBests,
+  trainedDays,
+  weekPlan,
   withExercises,
   workoutSets,
   workoutVolume,
@@ -242,10 +245,86 @@ describe('set by set', () => {
   });
 });
 
-describe('weekVolume', () => {
-  it('sums the Monday-first week', () => {
-    expect(weekVolume(lifts, new Date(2025, 8, 24))).toBe(4 * 8 * 75);
-    expect(weekVolume(lifts, new Date(2025, 8, 30))).toBe(0);
+describe('weekPlan', () => {
+  // Monday 5 October 2026 to Sunday 11; trained Monday and Tuesday; today is Wednesday.
+  const week = trainingWeek(
+    {
+      '2026-10-05': [line('x', 'squat', 1, 5, 100)],
+      '2026-10-06': [line('y', 'squat', 1, 5, 100)],
+    },
+    new Date(2026, 9, 7),
+  );
+
+  it('counts training on the planned days only', () => {
+    // Planned Monday, Wednesday, Friday: only Monday's training counts.
+    expect(weekPlan(week, new Set([1, 3, 5]), null)).toEqual({ done: 1, total: 3 });
+  });
+
+  it('counts every day against a number a week', () => {
+    expect(weekPlan(week, new Set(), 4)).toEqual({ done: 2, total: 4 });
+  });
+
+  it('has no total without a plan', () => {
+    expect(weekPlan(week, new Set(), 0)).toEqual({ done: 2, total: null });
+    expect(weekPlan(week, new Set(), null)).toEqual({ done: 2, total: null });
+  });
+});
+
+describe('trainedDays', () => {
+  it('counts the days with lifting in a span, both ends included', () => {
+    const l: LiftMap = {
+      '2026-09-30': [line('a', 'squat', 1, 5, 100)],
+      '2026-10-01': [line('b', 'squat', 1, 5, 100)],
+      '2026-10-03': [],
+      '2026-10-05': [line('c', 'squat', 1, 5, 100)],
+    };
+    expect(trainedDays(l, '2026-10-01', '2026-10-05')).toBe(2);
+    expect(trainedDays(l, '2026-09-01', '2026-09-30')).toBe(1);
+    expect(trainedDays(l, '2026-11-01', '2026-11-30')).toBe(0);
+  });
+});
+
+describe('latestBest', () => {
+  it('is the most recent day a lift beat every day before it', () => {
+    const l: LiftMap = {
+      '2026-09-21': [line('a', 'bench-press', 3, 8, 70), line('b', 'squat', 3, 5, 100)],
+      '2026-09-28': [line('c', 'bench-press', 1, 5, 75), line('d', 'squat', 3, 5, 95)],
+      // Squat back to 100 is not more than 100; bench at 72.5 is not a best either.
+      '2026-10-05': [line('e', 'squat', 3, 5, 100), line('f', 'bench-press', 3, 8, 72.5)],
+    };
+    expect(latestBest(l)).toEqual({ exerciseId: 'bench-press', kg: 75, key: '2026-09-28' });
+  });
+
+  it('takes the heavier of two on one day, and is nothing without one', () => {
+    const l: LiftMap = {
+      '2026-09-28': [line('a', 'bench-press', 3, 8, 70), line('b', 'squat', 3, 5, 100)],
+      '2026-10-05': [line('c', 'bench-press', 1, 5, 75), line('d', 'squat', 1, 3, 110)],
+    };
+    expect(latestBest(l)).toEqual({ exerciseId: 'squat', kg: 110, key: '2026-10-05' });
+    expect(latestBest({ '2026-10-05': [line('x', 'squat', 1, 5, 100)] })).toBeUndefined();
+    expect(latestBest({})).toBeUndefined();
+  });
+});
+
+describe('newBests', () => {
+  it('finds the lifts that beat every earlier day, heaviest first', () => {
+    const l: LiftMap = {
+      '2026-09-28': [line('a', 'bench-press', 3, 8, 70), line('b', 'squat', 3, 5, 100)],
+      '2026-10-05': [line('c', 'bench-press', 1, 5, 75), line('d', 'squat', 3, 5, 100)],
+      '2026-10-06': [line('e', 'deadlift', 1, 5, 140), line('f', 'squat', 1, 3, 105)],
+    };
+    expect(newBests(l, '2026-10-05')).toEqual([
+      { exerciseId: 'squat', kg: 105, key: '2026-10-06' },
+      { exerciseId: 'bench-press', kg: 75, key: '2026-10-05' },
+    ]);
+  });
+
+  it('a first session and a bodyweight set are not bests', () => {
+    const l: LiftMap = {
+      '2026-09-28': [line('a', 'pull-up', 3, 8, 0)],
+      '2026-10-05': [line('b', 'pull-up', 3, 10, 0), line('c', 'squat', 3, 5, 100)],
+    };
+    expect(newBests(l, '2026-10-05')).toEqual([]);
   });
 });
 

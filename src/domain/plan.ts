@@ -1,9 +1,11 @@
-import { BURN_LIMITS, EAT_LIMITS, TARGET_WEEKS_LIMITS } from './profile';
+import { EAT_LIMITS, TARGET_WEEKS_LIMITS } from './profile';
 import type { Activity, BodyGoal, Profile, Sex } from './types';
 
 /**
  * The calorie plan the first-run setup offers: what the body uses in a day, and from that,
- * a goal to eat and a goal to burn.
+ * a goal to eat, split into protein, fat and carbohydrate (`macroTargets`). There used to
+ * be a goal to burn as well; the owner had it removed (October 2026): what a day burns
+ * cannot be known well enough to plan against.
  *
  * Mifflin–St Jeor for the resting rate — the equation most dietitians reach for — times
  * the usual activity factors. It is an estimate for a healthy adult, and the setup says so;
@@ -25,8 +27,6 @@ const KCAL_PER_KG = 7700;
 const DEFICIT = 500;
 /** Above daily use when building muscle — enough to grow without mostly adding fat. */
 const SURPLUS = 300;
-/** Movement to aim for on top of daily life, by goal. */
-const BURN_FOR: Record<BodyGoal, number> = { lose: 400, maintain: 300, gain: 250 };
 /**
  * The most a day is asked to change, however soon the target: about 0.9 kg a week down or
  * 0.45 kg a week up. Faster than that is not a plan a body keeps to, so a target date that
@@ -59,7 +59,8 @@ export type Plan = {
   /** Kilocalories a day with the activity counted. */
   tdee: number;
   eat: number;
-  burn: number;
+  /** Grams a day of each, from `eat`, the weight and the goal (`macroTargets`). */
+  macros: Macros;
   /** Expected change a week, signed: negative while losing. 0 when maintaining. */
   kgPerWeek: number;
   /** Weeks to the target weight at that pace, when there is one and it lies that way. */
@@ -132,19 +133,51 @@ export function buildPlan(p: PlanInput): Plan {
   const away = p.goal === 'lose' ? ceil50 : floor50;
   const rounded = asked === null ? round50(aim) : asked > cap ? away(aim) : toward(aim);
   const eat = clamp(p.goal === 'lose' ? Math.max(rounded, ceil50(floor)) : rounded, EAT_LIMITS);
-  const burn = clamp(BURN_FOR[p.goal], BURN_LIMITS);
   const kgPerWeek =
     p.goal === 'maintain' ? 0 : Math.round((((eat - daily) * 7) / KCAL_PER_KG) * 100) / 100;
   return {
     bmr: Math.round(resting),
     tdee: Math.round(daily),
     eat,
-    burn,
+    macros: macroTargets(eat, p.weightKg, p.goal),
     kgPerWeek,
     weeks: weeksTo(p.weightKg, p.targetKg, kgPerWeek),
     asked: asked === null ? null : Math.round(asked),
     limited: asked !== null && (asked > cap || (p.goal === 'lose' && daily - asked < floor)),
   };
+}
+
+/** Grams a day of protein, fat and carbohydrate. */
+export type Macros = { protein: number; fat: number; carbs: number };
+
+/** Protein for each kilogram of body weight, by goal: more to keep muscle while losing. */
+const PROTEIN_PER_KG: Record<BodyGoal, number> = { lose: 2, maintain: 1.6, gain: 1.8 };
+/** Protein when no weight is known, as a share of the day's calories. */
+const PROTEIN_SHARE = 0.25;
+/** Never more of the day's calories than this from protein, however heavy the person. */
+const PROTEIN_MAX_SHARE = 0.35;
+/** Fat's share of the day's calories. */
+const FAT_SHARE = 0.28;
+
+/**
+ * The day's eating goal split into grams: protein by body weight and goal (the usual
+ * sports-nutrition figures, 1.6 to 2 g a kilo), fat at 28% of the calories, carbohydrate
+ * the rest — 4 kcal a gram for protein and carbohydrate, 9 for fat. Without a weight,
+ * protein is a quarter of the calories. Whole grams.
+ */
+export function macroTargets(
+  eatKcal: number,
+  weightKg: number | null | undefined,
+  goal: BodyGoal | null | undefined,
+): Macros {
+  const kcal = Math.max(0, eatKcal);
+  const byWeight = weightKg && weightKg > 0 ? weightKg * PROTEIN_PER_KG[goal ?? 'maintain'] : null;
+  const protein = Math.round(
+    Math.min(byWeight ?? (kcal * PROTEIN_SHARE) / 4, (kcal * PROTEIN_MAX_SHARE) / 4),
+  );
+  const fat = Math.round((kcal * FAT_SHARE) / 9);
+  const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
+  return { protein, fat, carbs };
 }
 
 /** Age in whole years this calendar year — the setup asks the age and keeps the year. */

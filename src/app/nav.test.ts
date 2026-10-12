@@ -8,11 +8,19 @@ describe('navFor', () => {
       'today',
       'study',
       'gym',
+      'calories',
       'mood',
     ]);
   });
 
   it('leaves out a page whose section is off, but never Today', () => {
+    const off = {
+      ...DEFAULT_SECTIONS,
+      study: false,
+      gym: false,
+      calories: false,
+      mood: false,
+    };
     expect(navFor(off).map((n) => n.view)).toEqual(['today']);
     expect(viewOn('today', off)).toBe(true);
   });

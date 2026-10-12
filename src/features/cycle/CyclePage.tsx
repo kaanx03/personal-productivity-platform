@@ -396,7 +396,7 @@ function Stats({ now, tx }: { now: CycleNow | null; tx: I18n }) {
           <div key={label} className="rounded-md bg-surface-sunken/60 px-4 py-3.5">
             <p className="font-ui text-label uppercase text-ink-3">{tx.t(label)}</p>
             <p className="mt-1.5 figure text-num-lg text-ink">
-              {value !== undefined ? tx.tn('count.day', value) : '—'}
+              {value !== undefined ? tx.tn('count.day', value) : '–'}
             </p>
           </div>
         ))}
@@ -424,7 +424,7 @@ function History({ log, tx }: { log: CycleMap; tx: I18n }) {
           what is left. Alone on a narrow window, the box keeps a height of its own. */}
       {cycles.length ? (
         <div className="relative mt-3 flex-1 min-h-[180px]">
-          <ul className="absolute inset-0 -mr-1 pr-1 overflow-y-auto divide-y divide-hairline">
+          <ul className="absolute inset-0 -mr-1 pr-1 overflow-y-auto scroll-inset divide-y divide-hairline">
             {cycles.map(({ period, length }) => (
               <li key={period.start} className="flex items-baseline gap-3 py-2.5">
                 <span className="min-w-0 flex-1 text-body-sm text-ink">

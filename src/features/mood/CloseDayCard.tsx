@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { dkey } from '../../domain/dates';
-import { JOURNAL_TARGET_WORDS, isEvening, ratingColor, wordCount } from '../../domain/days';
+import { isEvening, ratingColor, wordCount } from '../../domain/days';
 import type { DayRating } from '../../domain/types';
 import { useI18n } from '../../i18n';
 import { smooth } from '../../lib/motion';
@@ -73,9 +73,7 @@ function CloseDayCardInner({
               <Icon name="edit_note" className="text-[20px] text-ink-3" />
               {tx.t('close.question')}
             </h2>
-            <p className="text-body-sm text-ink-3 mt-1.5">
-              {tx.t('close.body', { n: JOURNAL_TARGET_WORDS })}
-            </p>
+            <p className="text-body-sm text-ink-3 mt-1.5">{tx.t('close.body')}</p>
           </div>
           <RatingPicker value={null} onChange={(r) => onCloseDay(key, r)} />
         </motion.section>

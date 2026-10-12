@@ -13,22 +13,23 @@ export function useLinkSources(): LinkSources {
   const workouts = useAppStore((s) => s.data.workouts);
   const workoutDraft = useAppStore((s) => s.data.workoutDraft);
   const days = useAppStore((s) => s.data.days);
+  const steps = useAppStore((s) => s.data.steps);
   return useMemo(
-    () => ({ focus, workouts, workoutDraft, days }),
-    [focus, workouts, workoutDraft, days],
+    () => ({ focus, workouts, workoutDraft, days, steps }),
+    [focus, workouts, workoutDraft, days, steps],
   );
 }
 
 /**
  * The last result, shared. Half a dozen places read the effective logs at once — App, the
  * day header, the wall, the overview, insights — and each `useMemo` of its own walked the
- * whole history again for the same change. The inputs are immutable, so the same six
+ * whole history again for the same change. The inputs are immutable, so the same seven
  * references mean the same answer.
  */
 let last: { key: readonly unknown[]; logs: LogMap } | null = null;
 
 function shared(logs: LogMap, habits: readonly Habit[], src: LinkSources): LogMap {
-  const key = [logs, habits, src.focus, src.workouts, src.workoutDraft, src.days];
+  const key = [logs, habits, src.focus, src.workouts, src.workoutDraft, src.days, src.steps];
   if (last && last.key.every((v, i) => v === key[i])) return last.logs;
   const out = effectiveLogs(logs, habits, src);
   last = { key, logs: out };

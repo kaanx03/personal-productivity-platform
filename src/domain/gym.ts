@@ -397,9 +397,79 @@ export function expandSets(entries: LiftEntry[]): SetRow[] {
 export const setLabel = (kg: number, reps: number): string =>
   `${kg > 0 ? kgFigure(kg) : BODYWEIGHT} × ${reps}`;
 
-/** Everything lifted in the Monday-first week `today` is in. */
-export function weekVolume(lifts: LiftMap, today: Date): number {
-  return trainingWeek(lifts, today).reduce((n, d) => n + volumeOf(liftsOn(lifts, d.key)), 0);
+// ── The week, against the plan ─────────────────────────────────────────────
+//
+// The Gym hero used to lead with today's sets and kilos and the week's kilos; the owner
+// found them meaningless. It now says how the week stands against the plan (the gym habit's
+// days or count) and the latest lift that went heavier than ever. A count of weeks in a
+// row on plan came and went: it read 0 for weeks at the start and said little.
+
+/** How the week stands against the plan. `total` is null without one. */
+export type WeekPlan = { done: number; total: number | null };
+
+/**
+ * The week (`trainingWeek`) against the gym plan: set weekdays (`days`, `getDay()`), else a
+ * number a week (`perWeek`), else none. With set days, only training on them counts toward
+ * the plan.
+ */
+export function weekPlan(
+  week: readonly { key: string; trained: boolean }[],
+  days: ReadonlySet<number>,
+  perWeek: number | null,
+): WeekPlan {
+  const trained = week.filter((d) => d.trained).length;
+  if (days.size) {
+    const planned = week.filter((d) => days.has(pkey(d.key).getDay()));
+    return { done: planned.filter((d) => d.trained).length, total: planned.length };
+  }
+  return { done: trained, total: perWeek || null };
+}
+
+/** Days with any lifting from `from` to `to`, both included (`YYYY-MM-DD`). */
+export const trainedDays = (lifts: LiftMap, from: string, to: string): number =>
+  Object.keys(lifts).filter((k) => k >= from && k <= to && lifts[k].length > 0).length;
+
+/** A lift whose heaviest weight since `from` beat every day before it. */
+export type NewBest = { exerciseId: string; kg: number; key: string };
+
+/**
+ * The lifts that went heavier than ever from `from` on, heaviest first. A lift trained for
+ * the first time has nothing to beat, and a bodyweight set (0 kg) is not a weight.
+ */
+export function newBests(lifts: LiftMap, from: string): NewBest[] {
+  const ids = new Set(Object.values(lifts).flatMap((day) => day.map((e) => e.exerciseId)));
+  const out: NewBest[] = [];
+  for (const id of ids) {
+    const sessions = sessionsOf(lifts, id);
+    const before = sessions.filter((s) => s.key < from);
+    const since = sessions.filter((s) => s.key >= from);
+    if (!before.length || !since.length) continue;
+    const old = Math.max(...before.map((s) => s.topKg));
+    const top = since.reduce((a, b) => (b.topKg > a.topKg ? b : a));
+    if (top.topKg > 0 && top.topKg > old) out.push({ exerciseId: id, kg: top.topKg, key: top.key });
+  }
+  return out.sort((a, b) => b.kg - a.kg);
+}
+
+/**
+ * The most recent day a lift went heavier than on every day before it, if one ever did;
+ * the heavier of two on the same day. As `newBests`, a first session has nothing to beat.
+ */
+export function latestBest(lifts: LiftMap): NewBest | undefined {
+  const ids = new Set(Object.values(lifts).flatMap((day) => day.map((e) => e.exerciseId)));
+  let out: NewBest | undefined;
+  for (const id of ids) {
+    let top: number | null = null;
+    for (const s of sessionsOf(lifts, id)) {
+      if (top !== null && s.topKg > top && s.topKg > 0) {
+        if (!out || s.key > out.key || (s.key === out.key && s.topKg > out.kg)) {
+          out = { exerciseId: id, kg: s.topKg, key: s.key };
+        }
+      }
+      top = top === null ? s.topKg : Math.max(top, s.topKg);
+    }
+  }
+  return out;
 }
 
 // ── Workouts ───────────────────────────────────────────────────────────────

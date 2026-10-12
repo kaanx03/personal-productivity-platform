@@ -1,4 +1,4 @@
-import type { HabitCategory } from '../../domain/types';
+import type { HabitCategory, QuitKind } from '../../domain/types';
 import type { TimeOfDay } from '../../domain/dates';
 
 /**
@@ -43,10 +43,73 @@ const strips = import.meta.glob<string>('./strips/*.jpg', {
   import: 'default',
 });
 
+/**
+ * A photograph per thing given up (`images/quit-<kind>.jpg`), at 320px cut to the picker's
+ * 4:3: drawn about 125px wide, so the 128px thumbs were soft on a 1.5x screen.
+ */
+const quits = import.meta.glob<string>('./quits/*.jpg', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+/** The same at 960px, behind a whole card on the Quit page. */
+const quitCards = import.meta.glob<string>('./quit-cards/*.jpg', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+
+/**
+ * Backgrounds for the Study page (`images/study-<n>.jpg`), whatever ones there are, at up to
+ * 1920px, and the same at 360px cut to 4:3 for the picker.
+ */
+const studies = import.meta.glob<string>('./study/*.jpg', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+const studyThumbs = import.meta.glob<string>('./study-thumbs/*.jpg', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+
+/** The Calories page's own hero (`images/calories.jpeg`), cut to a 2.4:1 band at 1920px. */
+const calories = import.meta.glob<string>('./calories/*.jpg', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+
+/** The first-run welcome's photograph, if one has been added (`images/welcome.jpg`). */
+const welcome = import.meta.glob<string>('./welcome/*.jpg', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+
 const byName = (mods: Record<string, string>, dir: string, name: string): string | undefined =>
   mods[`./${dir}/${name}.jpg`];
 
+/**
+ * The welcome's own photograph, else the daytime hero (a cabin on a still lake), with where
+ * to hold it when half the window crops it: the borrowed hero keeps the cabin in frame.
+ */
+export function welcomePhoto(): { src: string; position: string } | undefined {
+  const own = byName(welcome, 'welcome', 'welcome');
+  if (own) return { src: own, position: 'center' };
+  const lake = byName(heroes, 'heroes', 'daytime');
+  return lake ? { src: lake, position: '72% 60%' } : undefined;
+}
+
 export const heroImage = (time: TimeOfDay): string | undefined => byName(heroes, 'heroes', time);
+
+/**
+ * The Calories hero: its own photograph, else the habits' nutrition one. Its own, so a food
+ * habit's card keeps the picture it had.
+ */
+export const caloriesHero = (): string | undefined =>
+  byName(calories, 'calories', 'calories') ?? categoryImage('nutrition');
 
 export const stripImage = (time: TimeOfDay): string | undefined => byName(strips, 'strips', time);
 
@@ -58,3 +121,27 @@ export const categoryImage = (category: HabitCategory | undefined): string | und
 /** The picker's version of `categoryImage`, same fallback, a fraction of the decode. */
 export const categoryThumb = (category: HabitCategory | undefined): string | undefined =>
   byName(thumbs, 'thumbs', category ?? 'default') ?? byName(thumbs, 'thumbs', 'default');
+
+/** A kind's own photograph; the default thumb until one has been made. */
+export const quitPhoto = (kind: QuitKind): string | undefined =>
+  byName(quits, 'quits', kind) ?? byName(thumbs, 'thumbs', 'default');
+
+/** Whether a kind has a photograph of its own (the test holds every kind to it). */
+export const hasQuitPhoto = (kind: QuitKind): boolean =>
+  byName(quits, 'quits', kind) !== undefined && byName(quitCards, 'quit-cards', kind) !== undefined;
+
+/** A kind's photograph at card size, for the back of its card; none until one is made. */
+export const quitCardPhoto = (kind: QuitKind): string | undefined =>
+  byName(quitCards, 'quit-cards', kind);
+
+/** The Study backgrounds there are, by name, in their number's order. */
+export const STUDY_BACKGROUNDS: readonly string[] = Object.keys(studies)
+  .map((path) => path.replace(/^\.\/study\/(.+)\.jpg$/, '$1'))
+  .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+
+/** A Study background by name; undefined for none, or for one that is no longer there. */
+export const studyBackground = (name: string | null): string | undefined =>
+  name === null ? undefined : byName(studies, 'study', name);
+
+export const studyBackgroundThumb = (name: string): string | undefined =>
+  byName(studyThumbs, 'study-thumbs', name);

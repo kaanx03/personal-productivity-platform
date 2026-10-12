@@ -8,6 +8,7 @@ import { GymPage } from '../features/gym/GymPage';
 import { HabitPanel } from '../features/habits/HabitPanel';
 import { TodayPage } from '../features/habits/TodayPage';
 import { useLinkedCompletion } from '../features/habits/useLinkedCompletion';
+import { CaloriesPage } from '../features/calories/CaloriesPage';
 import { CyclePage } from '../features/cycle/CyclePage';
 import { JournalPanel } from '../features/mood/JournalPanel';
 import { MoodPage } from '../features/mood/MoodPage';
@@ -15,6 +16,7 @@ import { SettingsPanel } from '../features/settings/SettingsPanel';
 import { QuitPage } from '../features/quit/QuitPage';
 import { SetupFlow } from '../features/setup/SetupFlow';
 import { StudyPage } from '../features/focus/StudyPage';
+import { StudyBackdrop } from '../features/focus/BackgroundPanel';
 import { useTimerEngine } from '../features/focus/useFocusTimer';
 import { useTray } from './useTray';
 import { useDarkMode } from '../lib/themePref';
@@ -59,35 +61,50 @@ export function App() {
   }, []);
 
   /**
-   * The Gym page is night-dark. The theme lives on <html>, so the header, the page and a
-   * sheet opened from it all switch together; every neutral is a CSS variable.
+   * Dark mode (`themePref`) is the night theme on every page, the Gym included. The theme
+   * lives on <html>, so the header, the page and a sheet opened from it all switch together;
+   * every neutral is a CSS variable. Changing the mode is made with the page on screen, so
+   * it cross-fades the whole window (a view transition) where the webview has them, instead
+   * of repainting in one frame.
    *
-   * It switches once the old page has faded out, not on the click: flipping it at once
-   * repainted the page still leaving in the other theme — a flash of Today in black on the
-   * way to Gym. `themeView` follows `view` from `onExitComplete`, and the canvas eases
-   * between the two while nothing is on it.
-   *
-   * Dark mode (`themePref`) is the same night theme on every page. Changing the mode is
-   * the one switch made with the page on screen, so it cross-fades the whole window
-   * (a view transition) where the webview has them, instead of repainting in one frame.
+   * The Gym page used to be night-dark whatever the mode; the owner wanted it to follow the
+   * mode like the rest, so no page has a theme of its own any more.
    */
-  const [themeView, setThemeView] = useState<View>(view);
-  const viewRef = useRef(view);
-  viewRef.current = view;
-  const settleTheme = useCallback(() => setThemeView(viewRef.current), []);
   const dark = useDarkMode();
   const lastDark = useRef(dark);
   useEffect(() => {
+    const root = document.documentElement;
     const apply = () => {
-      document.documentElement.dataset.theme = themeView === 'gym' || dark ? 'night' : '';
+      root.dataset.theme = dark ? 'night' : '';
     };
     const modeChanged = lastDark.current !== dark;
     lastDark.current = dark;
-    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-    if (modeChanged && themeView !== 'gym' && doc.startViewTransition)
-      doc.startViewTransition(apply);
-    else apply();
-  }, [themeView, dark]);
+    if (!modeChanged) {
+      apply();
+      return;
+    }
+    // Every colour transition on the page is held while the theme changes (`theme-switching`
+    // in index.css). Otherwise each button, card and field eased to its new colour at once,
+    // and the whole page was repainted on every frame of it: the owner found every page
+    // stalling on the switch. Measured on Today: 255 ms of GPU work, 26 ms with them held.
+    // The cross-fade is the view transition's; nothing else needs to move.
+    root.classList.add('theme-switching');
+    const release = () => {
+      // A frame after the last style, so lifting the hold starts no transition of its own.
+      requestAnimationFrame(() => root.classList.remove('theme-switching'));
+    };
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+    };
+    if (doc.startViewTransition) {
+      doc.startViewTransition(apply).finished.then(release, release);
+    } else {
+      apply();
+      // Style resolved now, with transitions still held, before the hold is lifted.
+      getComputedStyle(root).getPropertyValue('color');
+      release();
+    }
+  }, [dark]);
 
   /**
    * Yesterday, if it was left open, has to be closed before anything else.
@@ -130,8 +147,15 @@ export function App() {
    */
   const pageKey = `${view}:${dayKey}`;
   useEffect(() => {
+    // Not over Settings: going back to a copy there can leave yesterday open, and the sheet
+    // taking Settings' place took the restore's Undo with it. It asks once Settings closes.
+    if (sheet?.kind === 'settings') return;
     if (pending && !(sheet?.kind === 'journal' && sheet.dateKey === pending)) {
       setSheet({ kind: 'journal', dateKey: pending, rating: null, required: true });
+    } else if (!pending && sheet?.kind === 'journal' && sheet.required) {
+      // The record changed under it (a restore): the day it asks for is no longer open, or
+      // Mood is off. It cannot be dismissed, so it would otherwise never go.
+      setSheet(null);
     }
     // `dayKey` re-runs this when midnight passes with the app open.
   }, [pending, dayKey, sheet]);
@@ -189,9 +213,14 @@ export function App() {
               onSettings={openSettings}
             />
 
+            {/* The Study page's picture, if one is chosen. Here rather than in the page, so
+                it fades out as the page does instead of vanishing with it, and ahead of
+                `main`, which is positioned so that it paints over it. */}
+            <StudyBackdrop on={view === 'study'} />
+
             {/* `mx-auto` — without it the whole app hugs the left edge of a wide window. */}
-            <main className="flex-1 w-full max-w-[1500px] mx-auto px-5 md:px-8 py-9 md:py-11">
-              <AnimatePresence mode="wait" initial={false} onExitComplete={settleTheme}>
+            <main className="relative flex-1 w-full max-w-[1500px] mx-auto px-5 md:px-8 py-9 md:py-11">
+              <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={pageKey}
                   className="space-y-section"
@@ -208,9 +237,11 @@ export function App() {
                       onNavigate={navigate}
                     />
                   ) : view === 'study' ? (
-                    <StudyPage onSettings={openSettings} />
+                    <StudyPage />
                   ) : view === 'gym' ? (
                     <GymPage />
+                  ) : view === 'calories' ? (
+                    <CaloriesPage />
                   ) : view === 'mood' ? (
                     <MoodPage onWrite={openJournal} />
                   ) : view === 'cycle' ? (

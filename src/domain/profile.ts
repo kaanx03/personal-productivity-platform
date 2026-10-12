@@ -2,13 +2,16 @@ import {
   ACTIVITY_LEVELS,
   BODY_GOALS,
   CURRENCIES,
+  QUIT_KINDS,
   SECTIONS,
   type Currency,
   type CycleEntry,
   type CycleMap,
   type Goals,
+  type Place,
   type Profile,
   type Quit,
+  type QuitKind,
   type QuitReset,
   type Sections,
 } from './types';
@@ -44,10 +47,14 @@ export const DEFAULT_PROFILE: Profile = {
   setupDone: false,
 };
 
-/** Today and the four pages there have always been; the cycle and quitting are chosen. */
+/**
+ * Today and the pages there have always been; the cycle and quitting are chosen. The setup
+ * asks which are kept before anything else.
+ */
 export const DEFAULT_SECTIONS: Sections = {
   study: true,
   gym: true,
+  calories: true,
   mood: true,
   cycle: false,
   quit: false,
@@ -88,12 +95,17 @@ export function normalizeProfile(raw: unknown): Profile {
   };
 }
 
-/** Each section on or off; anything missing or of the wrong type takes its default. */
+/**
+ * Each section on or off; anything missing or of the wrong type takes its default. A record
+ * from before the Calories page kept calories on the Gym page, so its answer is the Gym's.
+ */
 export function normalizeSections(raw: unknown): Sections {
   const r = isRecord(raw) ? raw : {};
-  return Object.fromEntries(
+  const out = Object.fromEntries(
     SECTIONS.map((s) => [s, typeof r[s] === 'boolean' ? r[s] : DEFAULT_SECTIONS[s]]),
   ) as Sections;
+  if (typeof r.calories !== 'boolean' && typeof r.gym === 'boolean') out.calories = r.gym;
+  return out;
 }
 
 const clampGoal = (v: unknown, lim: { min: number; max: number }, fallback: number): number =>
@@ -112,6 +124,12 @@ export function normalizeGoals(raw: unknown): Goals {
 /** One of `CURRENCIES`; anything else is the lira, the default. */
 export const normalizeCurrency = (raw: unknown): Currency => oneOf(raw, CURRENCIES) ?? 'TRY';
 
+/**
+ */
+  if (listed) return placeOfCity(listed);
+  const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 80) : '';
+  const area = typeof raw.area === 'string' ? raw.area.trim().slice(0, 120) : '';
+}
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const isDate = (v: unknown): v is string => typeof v === 'string' && DATE.test(v);
@@ -148,6 +166,7 @@ export function normalizeQuits(raw: unknown): Quit[] {
         since: q.since,
         dailyCost: cost,
         created: isDate(q.created) ? q.created : q.since,
+        kind: (QUIT_KINDS as readonly unknown[]).includes(q.kind) ? (q.kind as QuitKind) : null,
       },
     ];
   });

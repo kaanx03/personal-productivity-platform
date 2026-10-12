@@ -6,6 +6,7 @@ import { TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
 import { Stepper } from '../../components/ui/Stepper';
 import { dkey, pkey, today as todayFn } from '../../domain/dates';
+import { digitsFor, numberDraft, numberFrom } from '../../domain/format';
 import {
   LIFT_LIMITS,
   BODYWEIGHT,
@@ -377,7 +378,7 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
             re-mounting every row after it. */}
           <div
             ref={listRef}
-            className="overflow-y-auto overscroll-contain"
+            className="overflow-y-auto overscroll-contain scroll-inset"
             style={{ height: SET_BOX }}
             aria-label={tx.t('workout.sets', { name: exercise.name })}
           >
@@ -406,6 +407,7 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
                         value={s.kg}
                         display={s.kg > 0 ? kgFigure(s.kg) : BODYWEIGHT}
                         unit="kg"
+                        field={{ decimals: 2, ...LIFT_LIMITS.kg }}
                         onCommit={(v) => updateDraftSet(exercise.id, s.id, { kg: v })}
                       />
                     </span>
@@ -414,6 +416,7 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
                         label={tx.t('block.setReps', { n: i + 1 })}
                         value={s.reps}
                         display={String(s.reps)}
+                        field={{ decimals: 0, ...LIFT_LIMITS.reps }}
                         onCommit={(v) => updateDraftSet(exercise.id, s.id, { reps: v })}
                       />
                     </span>
@@ -443,6 +446,7 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
                 step={2.5}
                 min={LIFT_LIMITS.kg.min}
                 max={LIFT_LIMITS.kg.max}
+                decimals={2}
                 format={(v) => kgFigure(v)}
                 editUnit="kg"
                 onChange={setKg}
@@ -473,19 +477,22 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
 /**
  * A logged figure that can be corrected: click it and type, Enter or clicking away keeps
  * the number, Escape leaves it as it was. At rest it is plain text, not a control — a set
- * that has been done should read as done.
+ * that has been done should read as done. It takes what the stepper takes: digits, a
+ * decimal only where the figure keeps one, and a value held within the field's range.
  */
 function InlineNumber({
   label,
   value,
   display,
   unit,
+  field,
   onCommit,
 }: {
   label: string;
   value: number;
   display: string;
   unit?: string;
+  field: { decimals: number; min: number; max: number };
   onCommit: (value: number) => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -493,8 +500,8 @@ function InlineNumber({
   const tx = useI18n();
 
   function commit() {
-    const parsed = Number(text.replace(',', '.'));
-    if (text.trim() !== '' && Number.isFinite(parsed) && parsed !== value) onCommit(parsed);
+    const next = numberFrom(text, field);
+    if (next !== null && next !== value) onCommit(next);
     setEditing(false);
   }
 
@@ -503,12 +510,15 @@ function InlineNumber({
       <span className="flex items-center gap-1.5">
         <input
           autoFocus
-          type="number"
-          inputMode="decimal"
+          type="text"
+          inputMode={field.decimals > 0 ? 'decimal' : 'numeric'}
+          autoComplete="off"
           value={text}
           aria-label={label}
           onFocus={(e) => e.target.select()}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) =>
+            setText(numberDraft(e.target.value, field.decimals, digitsFor(field.max)))
+          }
           onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {

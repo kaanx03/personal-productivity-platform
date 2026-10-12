@@ -3,3 +3,7 @@ coverage
 pnpm-lock.yaml
 src-tauri/target
 src-tauri/gen
+src/assets/places.json
+src/assets/body.json
+src/assets/foods.json
+src/assets/food-micros.json

@@ -17,6 +17,14 @@ import forms from '@tailwindcss/forms';
 const v = (name: string): string => `rgb(var(--c-${name}) / <alpha-value>)`;
 
 /**
+ * A surface: the same, times `--a-surface` or `--a-sunken` (1 unless set). Paper is opaque
+ * everywhere but inside `.glass` (`index.css`), where the Study page's picture shows through
+ * its cards, and through the wells in them a little less.
+ */
+const surface = (name: string, alpha: 'surface' | 'sunken'): string =>
+  `rgb(var(--c-${name}) / calc(<alpha-value> * var(--a-${alpha}, 1)))`;
+
+/**
  * GT Standard, one typeface. Open Sans is only behind it for the letters its trial cuts
  * draw wrong (accented Latin in a name typed by hand — see `fonts.css`).
  */
@@ -81,10 +89,10 @@ export default {
         // The light values are the ones described above; the night values are the same
         // warm neutrals, inverted.
         canvas: v('canvas'),
-        surface: v('surface'),
-        'surface-sunken': v('surface-sunken'),
-        'surface-sunken-hover': v('surface-sunken-hover'),
-        'surface-hover': v('surface-hover'),
+        surface: surface('surface', 'surface'),
+        'surface-sunken': surface('surface-sunken', 'sunken'),
+        'surface-sunken-hover': surface('surface-sunken-hover', 'sunken'),
+        'surface-hover': surface('surface-hover', 'surface'),
 
         ink: v('ink'),
         'ink-2': v('ink-2'),
@@ -109,6 +117,8 @@ export default {
         'on-white': v('on-white'),
 
         danger: { DEFAULT: '#c0392f', soft: '#fdeeec', ink: '#8a231b' },
+        // Red as words rather than a fill: lighter at night, so it still clears 4.5:1.
+        'danger-text': v('danger-text'),
 
         /**
          * The ramp. One step per fifth of the way to a goal; `scale-0` is "not started".
