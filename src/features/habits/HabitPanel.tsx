@@ -24,6 +24,15 @@ import { useAppStore, type HabitDraft } from '../../store/useAppStore';
 import { useHabitLogs, useLinkSources } from './useHabitLogs';
 
 /**
+ * The pictures in the order the sheet offers them: first the ones that tie a habit to
+ * `CATEGORIES` lists them (the owner's request, October 2026).
+ */
+const PICTURES: readonly HabitCategory[] = [
+  ...TIED,
+  ...CATEGORIES.filter((c) => !TIED.includes(c)),
+];
+
+/**
  * Creating a habit, in the sheet that slides out of the button you pressed.
  *
  * The picture is chosen first and shown full width at the top, because it is what the
@@ -167,7 +176,7 @@ export function HabitPanel({
           {() => (
             // Fifteen pictures: two rows of eight in the sheet, three of five on a phone.
             <div className="grid grid-cols-5 sm:grid-cols-8 gap-1.5">
-              {CATEGORIES.map((c) => {
+              {PICTURES.map((c) => {
                 const img = categoryThumb(c);
                 const selected = category === c;
                 return (

@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { App } from './app/App';
 import { isCloud } from './cloud/config';
 import { boot } from './db/boot';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { CloudGate, NotConnected } from './features/auth/CloudGate';
 import { isTauri } from './lib/platform';
 import { isDarkMode, systemPrefersDark } from './lib/themePref';
@@ -83,7 +84,9 @@ async function start() {
   if (isCloud()) {
     root.render(
       <React.StrictMode>
-        <CloudGate />
+        <ErrorBoundary>
+          <CloudGate />
+        </ErrorBoundary>
       </React.StrictMode>,
     );
     return;
@@ -101,7 +104,9 @@ async function start() {
   showTheme();
   root.render(
     <React.StrictMode>
-      <App />
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
     </React.StrictMode>,
   );
 }

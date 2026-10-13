@@ -66,6 +66,9 @@ export const en = {
   'app.habitAdded': '{name} added.',
   'app.loadFailed': 'Could not open your data. Changes will not be saved, so restart Aura.',
   'app.saveFailed': 'Could not save your changes. Retrying…',
+  'app.crashed': 'Something went wrong on this screen.',
+  'app.crashedBody': 'What was saved is safe. Reload to carry on.',
+  'app.reload': 'Reload',
   'app.linkedDone': '{name} done.',
   'app.linkedDoneFrom': '{name} done, filled from {page}.',
 

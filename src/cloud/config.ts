@@ -17,7 +17,8 @@
  * the address unusable). Written out, not `trim()`: the bundler folds `trim()` on a constant
  * and its folding kept the mark.
  */
-const clean = (v: string | undefined): string => (v ?? '').replace(/^[\s\uFEFF]+|[\s\uFEFF]+$/g, '');
+const clean = (v: string | undefined): string =>
+  (v ?? '').replace(/^[\s\uFEFF]+|[\s\uFEFF]+$/g, '');
 
 const url = clean(import.meta.env.VITE_SUPABASE_URL);
 const key = clean(import.meta.env.VITE_SUPABASE_ANON_KEY);

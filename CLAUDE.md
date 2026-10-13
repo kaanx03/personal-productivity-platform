@@ -414,7 +414,7 @@ instead of tweening nonsense. Figures that jump by a whole session go through
 
 `Button` / `IconButton` (variants for paper, `onDark` for a darkened hero, `onPhoto` and
 `onPhotoSolid` for a picture kept bright; loading and disabled; `type="button"` unless told),
-`ConfirmButton` (two-step destructive action; each state pops in where the other was, and
+`ErrorBoundary` (around the app in `main.tsx`: a screen that throws shows a line and Reload, never a white page), `ConfirmButton` (two-step destructive action; each state pops in where the other was, and
 its `className` places the wrapper — reveal it on `focus-within`), `Panel` (the top-right
 sheet: focus trap, Escape, animated exit via `AnimatePresence`; `dismissible={false}` for
 a sheet that must be finished, `wide` for writing), `Stepper` (hold to repeat, click to
