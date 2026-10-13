@@ -66,6 +66,12 @@ screen. The original plan (`ROADMAP.md`) and prototype (`aura-design.html`) that
 them were deleted in September 2026 and live only in git history. **Quitting itself comes back** (the owner's call, September 2026) as a Quit tab —
 never on Today or in the overview, so it is not in sight.
 
+**The record moves to Supabase** (the owner's call, October 2026; see _Cloud_ below): one
+owner account behind a password and an authenticator code, the same record on the phone
+(the web app, on Vercel) and the computer (this desktop app, otherwise unchanged). What
+follows about "no accounts, no server" describes the app before that, which is still what
+runs when the app is built without its Supabase settings.
+
 **Desktop widgets were removed at the owner's request (September 2026)** — the widget
 windows, their tray submenu, the cross-window events and the widget capability are gone,
 and `main.tsx` clears the leftover `aura.widgets` / `aura.widget.pos.*` keys once. Do not
@@ -94,6 +100,7 @@ bring them back without asking.
 | Notifications   | `tauri-plugin-notification` (approved September 2026)                     |
 | Tray            | Tauri's own `tray-icon` feature — no extra crate                          |
 | Single instance | `tauri-plugin-single-instance` (approved September 2026)                  |
+| Cloud           | Supabase (Postgres + RLS, Auth with TOTP, Realtime, Edge Functions) via `@supabase/supabase-js` (approved October 2026); the CLI through `npx supabase` |
 | Dates           | date-fns (`en-US` locale)                                                 |
 | Font            | GT Standard (local, `src/assets/fonts`); Open Sans only as glyph fallback |
 | Text            | English only — every string in `src/i18n/en.ts`, no library               |
@@ -109,9 +116,12 @@ Target platforms: Windows first, then macOS. Linux secondary.
 
 ```
 src/
-├─ app/                 # App.tsx (view + sheet state, theme), Header (tabs), nav.ts, useTray
+├─ app/                 # App.tsx (view + sheet state, theme), Header (tabs), BottomNav (a phone's pages),
+│                       #   SaveStatus (the cloud in the header), nav.ts, useTray
 ├─ components/ui/       # Button, Field (+TextArea), Select, Stepper, Panel, SettingRow, TrendChart, AnimatedNumber, AutoHeight, Toast, Icon
 ├─ features/
+│  ├─ auth/             # CloudGate (sign-in → code → record → App), SignIn + Forgot, TwoFactor
+│  │                    #   (Enroll, Verify), NewPassword, MoveRecord, AuthShell
 │  ├─ habits/           # TodayPage, DayHeader, HabitsView (the wall), HabitCard, HabitPanel, Overview,
 │  │                    #   ArchivedPanel, useHabitLogs (effective logs), useLinkedCompletion
 │  ├─ focus/            # StudyPage = FocusTimer + FocusWeek + Topics + StudyGoals; timerStore (the
@@ -156,11 +166,17 @@ src/
 │  ├─ presets.ts        # the habits the setup suggests, and which to offer and tick
 │  ├─ picture.ts        # a picture someone adds: fitWithin (the size kept), coverCrop (the thumb)
 │  └─ *.test.ts
+├─ cloud/               # the record in Supabase: config, supabase (the client), auth (sign-in, TOTP,
+│                       #   reset), record (read paged, write by difference), mirror (what the server
+│                       #   holds; echoes; replaceEqualDeep — pure, tested), sync (the writer, Realtime,
+│                       #   save status), open (first read, the desktop's move), copy (a copy as JSON)
 ├─ db/                  # rows.ts (state ⇄ tables, diffRows — pure, tested), client.ts, boot.ts
 ├─ store/               # Zustand store (persisted) + seed data, sample/start over, legacyPrefs
 ├─ i18n/                # en.ts (every string), index.ts (useI18n, i18n, t, tn), i18n.test.ts
 │                       #   openFoodFacts (packaged foods, searched online, spaced out),
-│                       #   ownBackgrounds (Study pictures one adds, kept in IndexedDB),
+│                       #   ownBackgrounds (Study pictures one adds: the account's bucket, or IndexedDB),
+│                       #   deviceStore (one device's small things: storage, or memory with an account),
+│                       #   devicePrefs (old device choices, read once), usePhone (below `md`),
 └─ styles/              # index.css (system), fonts.css (GT Standard faces), tokens.test.ts
 ```
 
@@ -422,7 +438,6 @@ One icon family throughout: Material Symbols Outlined, `wght 350`, sized per use
 
 ## Photography
 
-- Every key in `CATEGORIES` has an image; a missing one falls back to `default`.
 - **The welcome** (`Intro`) has one photograph, optional: `images/welcome.jpg` (or
   `intro`/`cover`) becomes `welcome/` at 1920. It fills the left half of the window at full
   height, so it is cropped to a portrait-ish frame: a subject in the middle third survives.
@@ -796,6 +811,9 @@ list every lift down the left side, so each new exercise made the card a row tal
 Changes are first-to-latest. A single session or a single weigh-in is drawn as a point
 with its value, never an empty box.
 
+- **Today's overview card** says what to say now (or today's), with no figure of what was
+  said.
+
 **Cycle** (`domain/cycle.ts`, `features/cycle`, September 2026). A section like the others,
 off by default: picked in the setup with the others (a man choosing it has it turned off
 when the setup learns his sex), and not offered to a man by Settings — the store keeps it off for a man. Basic and a prediction — **no fertile
@@ -965,6 +983,91 @@ Day-of-week indexing stays JS `getDay()`: `0 = Sunday … 6 = Saturday`; the wee
 displayed Monday-first (`WEEK = [1,2,3,4,5,6,0]`), and `focus.ts` derives its Monday from
 that same rule.
 
+## Cloud
+
+From October 2026 the record can live in Supabase, and the web app (for the phone) and the
+desktop app both read it from there. Built with `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_ANON_KEY` (`.env.development.local` for the local stack, `.env.production.local`
+or Vercel's settings for the real one; `.env.example` lists them), `main.tsx` renders
+`CloudGate` instead of loading the file. Without them the desktop app is exactly what it was;
+a production web build without them only says it is not connected (it must never keep the
+record in a browser).
+
+- **The schema** is `supabase/migrations/20261012120000_aura_record.sql`: the SQLite tables
+  one for one, each with `user_id` first in its primary key, so `rows.ts` serves both. A new
+  column is a new migration in **both** places (`src-tauri/migrations` and `supabase/migrations`).
+- **Who may read or write** is decided in the database, never by a screen: every table has
+  RLS forced and one policy, `user_id = auth.uid()` and `is_owner()`, which is true only at
+  **aal2** (the authenticator code given) for the one account in `private.owner` (a schema
+  the API does not expose; one row at most). Nothing is granted to `anon`. Realtime applies
+  the same policy. `supabase/tests/database/rls.test.sql` (pgTAP, `npx supabase test db`)
+  holds it: anon, aal1, another account, the owner, the private schema, one owner.
+- **Signing in**: a username, not an email. The `sign-in` Edge Function holds the username →
+  email mapping as secrets, so the browser never learns the email; a wrong username and a
+  wrong password get the same answer in the same time (held to 900 ms), and attempts are
+  counted per address and in all (`note_sign_in_attempt`: 10 and 60 in 15 minutes; it fails
+  closed). Then the authenticator: set up on the first sign-in (QR and key), asked every time
+  after. `password-reset` answers the same for any username and mails a link only to the
+  owner; the link asks for the code before a new password. Sign-ups are off
+  (`[auth] enable_signup = false`; `[auth.email] enable_signup` must stay **true**, it is
+  the email provider itself). Passwords: 12+, both cases, a digit.
+- **The real project** is `gkisuqxyjjuevtothxqe` (Frankfurt). Its old JWT keys (anon,
+  service_role) are **switched off** (one went into a chat, October 2026): the app uses the
+  publishable key (`sb_publishable_…`, `.env.production.local`), the owner script the secret
+  one (`sb_secret_…`, `supabase/.env.owner`), and the functions read both from their own
+  secrets, `AURA_PUBLISHABLE_KEY` and `AURA_SECRET_KEY` (`guard.ts` sends a new key as
+  `apikey` alone). The settings that differ from local are `[remotes.production]` in
+  `config.toml`, written with `npx supabase config push`; migrations go with
+  `npx supabase db push`, and `npx supabase test db --linked` runs the RLS tests there.
+- **The owner is made from this computer** with the service key (`node scripts/owner.mjs set --env supabase/.env.owner`, `--generate` for a strong password shown once;
+  `status`, `reset-2fa` for a lost phone; `scripts/owner.mjs`, `--env supabase/.env.owner`).
+  The service key, the owner's email and username are never in the app or in git.
+- **Sync** (`cloud/sync.ts`): the store is still the app's state. Changes are written a
+  quarter-second after they settle, by difference, one write at a time, retried with a sticky
+  notice while they fail; nothing is queued on the device, and closing the page with
+  something unsent asks first. Other devices' changes arrive over Realtime and are laid on
+  the **mirror** (what the server holds); the store is rebuilt from it with this device's
+  unsent changes on top, sharing every unchanged part (`replaceEqualDeep`). Echoes of this
+  device's own writes are recognised (`SentLately`). After a dropped connection, or 30 s
+  hidden, the whole record is read again. **Realtime must be handed the aal2 token**
+  (`listen`): supabase-js does not do it when the code is verified, and with the aal1 one
+  the policy tells it nothing.
+- **The desktop's first sign-in** with an empty account and a record in its SQLite file
+  offers to bring it over (`MoveRecord`): every row sent, read back and counted per table;
+  the file is only read. Settings → Your data can do it later too.
+- **Settings, connected**: Your data shows where the record is and whether every change is
+  saved, saves a copy as JSON, opens one (or, on the desktop, an old `.db` copy), with an
+  Undo held in memory; Account signs out here or everywhere. Start over clears the account,
+  on every device. The SQLite copy flows and daily backups are the unconnected app's.
+- The desktop's CSP allows `*.supabase.co` (to narrow to the project once it exists) and the
+  local stack in `devCsp`.
+
+## Phones
+
+The web app is for the phone first (the brief, October 2026); everything here is **below
+`md` only**, so the desktop window is as it was.
+
+- **The pages are a bar at the foot** (`app/BottomNav`): every page in use, an icon and its
+  name (`text-tab`, 11px), the open one on a pill that slides (`layoutId`), clear of the
+  home bar (`safe-area-inset-bottom`). The header keeps the mark, the save status, the
+  theme, Settings and Today's +; its tabs show from `md`. `main` keeps clear of the bar.
+- **Sheets rise from the foot** (`Panel` with `usePhone`): the screen's width, the top of
+  the page left in view, sliding on `y`; the footer clears the home bar. The scrim and the
+  focus trap are the same.
+- **Typing never zooms**: a body-sized field is 16px on a phone (`index.css`).
+  `interactive-widget=resizes-content` keeps a sheet's Save above Chrome's keyboard.
+- **A finger's reach** (`.tap-pad`, `pointer: coarse` only): a small button answers 6px past
+  its edge, so 32px buttons take a 44px press without being drawn larger (`Button` and
+  `IconButton` at `sm`, the stepper's ±, the food remove). A control shown only on hover
+  (a habit card's ⋯, a food's ×, a topic's Remove) is always shown where there is no hover
+  (`[@media(hover:none)]:opacity-100`). Today's + names itself (its word hides on a phone).
+- **Installable** (`public/manifest.webmanifest`, `pnpm pwa-icons` for the 192/512, maskable
+  and Apple icons; standalone, portrait). No service worker (see _Cloud_). `theme-color`
+  follows the chosen mode (`App`). Checked at 390 and 360 wide, light and dark: nothing
+  scrolls sideways or leaves the screen on any page.
+- **Save status** (`app/SaveStatus`, with an account): a cloud in the header, ticked, syncing,
+  or struck through while a change waits; its words are its name.
+
 ## Commands
 
 ```
@@ -980,6 +1083,10 @@ pnpm package      # the installer → src-tauri/target/release/bundle/nsis/
 pnpm lint         # ESLint
 pnpm format       # Prettier --write
 pnpm test         # Vitest
+node scripts/owner.mjs set --env supabase/.env.owner --generate   # the owner account (also status, reset-2fa)
+npx supabase start            # the local stack in Docker (applies supabase/migrations)
+npx supabase functions serve --env-file supabase/functions/.env   # the sign-in functions, locally
+npx supabase test db          # the RLS tests (pgTAP)
 ```
 
 `pnpm app` is for working on the code: `tauri dev --config src-tauri/tauri.dev.conf.json`

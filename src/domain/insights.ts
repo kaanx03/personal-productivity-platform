@@ -67,7 +67,6 @@ export function insights(input: InsightInput, today: Date, window = 90, limit = 
   if (rated.length < MIN_DAYS * 2) return [];
 
   const trained = new Set(input.workouts.map((w) => w.date));
-  const active = input.habits.filter((h) => !h.archived);
   const factors: Factor[] = [
     { id: 'trained', what: 'you trained', has: (k) => trained.has(k) },
     {

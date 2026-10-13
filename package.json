@@ -16,6 +16,8 @@
     "places": "node scripts/places.mjs",
     "foods": "node scripts/foods.mjs",
     "body": "node scripts/body.mjs",
+    "owner": "node scripts/owner.mjs",
+    "pwa-icons": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/pwa-icons.ps1",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"**/*.{ts,tsx,css,json,md}\"",
@@ -26,6 +28,7 @@
   },
   "dependencies": {
     "@fontsource/open-sans": "^5.2.8",
+    "@supabase/supabase-js": "^2.117.3",
     "@tauri-apps/api": "^2.12.0",
     "@tauri-apps/plugin-notification": "^2.5.0",
     "@tauri-apps/plugin-sql": "^2.5.0",

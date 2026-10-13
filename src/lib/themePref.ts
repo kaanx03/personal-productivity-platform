@@ -1,33 +1,22 @@
 import { useEffect, useState } from 'react';
-import { create } from 'zustand';
+import { readMode } from '../domain/prefs';
+import type { ThemeMode } from '../domain/types';
+import { useAppStore } from '../store/useAppStore';
 
-const KEY = 'aura.theme';
+export { readMode };
+export type { ThemeMode };
 
 /**
  * Light, dark, or whatever the system is set to.
  *
- * Dark is the night theme — the same warm neutrals inverted — on every page, the Gym
- * included (it used to be night-dark in either mode). A device preference, in
- * `localStorage`: it describes this machine, not what you have done.
+ * Dark is the night theme, the same warm neutrals inverted, on every page. The choice is
+ * kept with the record (`prefs.theme`), so it follows the person to every device; until
+ * the record is open (the sign-in screens) the system's preference is followed.
  */
-export type ThemeMode = 'light' | 'dark' | 'system';
-
-const THEME_MODES: readonly ThemeMode[] = ['light', 'dark', 'system'];
-
-export const readMode = (raw: unknown): ThemeMode =>
-  THEME_MODES.includes(raw as ThemeMode) ? (raw as ThemeMode) : 'system';
 
 /** Whether a mode comes out dark, given what the system prefers. */
 export const isDarkMode = (mode: ThemeMode, systemDark: boolean): boolean =>
   mode === 'dark' || (mode === 'system' && systemDark);
-
-export const storedMode = (): ThemeMode => {
-  try {
-    return readMode(typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null);
-  } catch {
-    return 'system';
-  }
-};
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
@@ -36,28 +25,16 @@ export const systemPrefersDark = (): boolean =>
     ? window.matchMedia(DARK_QUERY).matches
     : false;
 
-type Store = { mode: ThemeMode; set: (mode: ThemeMode) => void };
+type View = { mode: ThemeMode; set: (mode: ThemeMode) => void };
 
-export const useThemeMode = create<Store>((set) => ({
-  mode: storedMode(),
-  set: (mode) => {
-    try {
-      localStorage.setItem(KEY, mode);
-    } catch {
-      // Storage blocked: the mode still applies for this session.
-    }
-    set({ mode });
-  },
-}));
+const set = (theme: ThemeMode) => useAppStore.getState().setPrefs({ theme });
 
-// Another tab of the app (in a browser) changed the mode.
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (e) => {
-    if (e.key === KEY) useThemeMode.setState({ mode: readMode(e.newValue) });
-  });
+/** The chosen mode and its setter, as a selector over the record. */
+export function useThemeMode<T>(select: (v: View) => T): T {
+  return useAppStore((s) => select({ mode: s.data.prefs.theme, set }));
 }
 
-/** Whether the app is dark right now — the chosen mode, or the system's while it follows it. */
+/** Whether the app is dark right now: the chosen mode, or the system's while it follows it. */
 export function useDarkMode(): boolean {
   const mode = useThemeMode((s) => s.mode);
   const [systemDark, setSystemDark] = useState(systemPrefersDark);

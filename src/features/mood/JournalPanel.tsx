@@ -6,19 +6,14 @@ import { dkey, pkey, today as todayFn, addDays } from '../../domain/dates';
 import { canClose, wordCount } from '../../domain/days';
 import type { DayRating } from '../../domain/types';
 import { useI18n } from '../../i18n';
+import { deviceStore } from '../../lib/deviceStore';
 import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
 import { RatingPicker } from './RatingPicker';
 
 const draftKey = (dateKey: string) => `aura.journal-draft.${dateKey}`;
 
-function readDraft(dateKey: string): string | null {
-  try {
-    return localStorage.getItem(draftKey(dateKey));
-  } catch {
-    return null;
-  }
-}
+const readDraft = (dateKey: string): string | null => deviceStore.get(draftKey(dateKey));
 
 /**
  * Closing a day: the rating, and the journal if there is something to write.
@@ -27,8 +22,9 @@ function readDraft(dateKey: string): string | null {
  * a bar filling toward it; the owner found it a chore and had it removed, so the count of
  * words is only a count.
  *
- * What is typed is kept as a draft on this machine while the sheet is open, so closing it
- * by accident, or the app, does not throw away half an entry.
+ * What is typed is kept as a draft while the sheet is open (`deviceStore`), so closing it
+ * by accident does not throw away half an entry; without an account it survives closing
+ * the app too. With the record in the account it is held in memory only.
  *
  * `required` is yesterday's entry, asked for on start: the sheet cannot be dismissed
  * until yesterday is rated.
@@ -55,12 +51,8 @@ export function JournalPanel({
   // here untouched and leave it behind — a second plain-text copy of the journal.
   const savedText = existing?.text ?? '';
   useEffect(() => {
-    try {
-      if (text.trim() && text !== savedText) localStorage.setItem(draftKey(dateKey), text);
-      else localStorage.removeItem(draftKey(dateKey));
-    } catch {
-      // Storage unavailable: the draft only lasts as long as the sheet.
-    }
+    if (text.trim() && text !== savedText) deviceStore.set(draftKey(dateKey), text);
+    else deviceStore.remove(draftKey(dateKey));
   }, [dateKey, text, savedText]);
 
   // A rating chosen on Today brings you straight to the writing.
@@ -77,11 +69,7 @@ export function JournalPanel({
   function save() {
     if (!rating || !ready) return;
     closeDay(dateKey, rating, text);
-    try {
-      localStorage.removeItem(draftKey(dateKey));
-    } catch {
-      // Nothing to clean up.
-    }
+    deviceStore.remove(draftKey(dateKey));
     toast.done(isToday ? tx.t('journal.dayClosed') : tx.t('journal.saved'));
     onClose();
   }

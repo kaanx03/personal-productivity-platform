@@ -32,7 +32,17 @@ const tidy = (s: string): string => s.trim().replace(/\s+/g, ' ');
  * Red words use `danger-text`, which is lighter at night: the fill red as text on the night
  * surface is about 3:1.
  */
-export function DangerZone({ desktop, onDone }: { desktop: boolean; onDone: () => void }) {
+export function DangerZone({
+  desktop,
+  cloud = false,
+  onDone,
+}: {
+  /** The desktop app's own file: a copy is saved to Documents\Aura first. */
+  desktop: boolean;
+  /** The record is in the account: removing it removes it on every device. */
+  cloud?: boolean;
+  onDone: () => void;
+}) {
   const tx = useI18n();
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState('');
@@ -91,7 +101,13 @@ export function DangerZone({ desktop, onDone }: { desktop: boolean; onDone: () =
           <div className="min-w-0 flex-1">
             <p className="font-sans text-title-sm text-ink">{tx.t('settings.startOver')}</p>
             <p className="mt-1 text-body-sm text-ink-3">
-              {desktop ? tx.t('settings.startOverBody') : tx.t('settings.startOverBodyWeb')}
+              {tx.t(
+                cloud
+                  ? 'settings.startOverBodyCloud'
+                  : desktop
+                    ? 'settings.startOverBody'
+                    : 'settings.startOverBodyWeb',
+              )}
             </p>
           </div>
           {/* Fades rather than vanishing, and keeps its place so the words never reflow. */}

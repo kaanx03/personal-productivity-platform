@@ -4,7 +4,7 @@ const none = (m: object): boolean => Object.keys(m).length === 0;
 
 /**
  * Whether a record holds nothing a person put there: the setup not done, no name, and
- * record, so they do not count.
+ * nothing entered on any page. The exercise library comes with every record, so it does
  *
  * A copy of such a record is a trap. The first start of a fresh install used to make its
  * daily backup at once, before the setup: a copy with nothing in it, listed as "Daily copy"

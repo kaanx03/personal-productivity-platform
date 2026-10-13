@@ -235,7 +235,7 @@ function RepeatButton({
           latest.current();
         }
       }}
-      className={`pressable grid place-items-center w-9 h-9 shrink-0 rounded select-none touch-none ${className}`}
+      className={`pressable tap-pad grid place-items-center w-9 h-9 shrink-0 rounded select-none touch-none ${className}`}
     >
       <Icon name={icon} className="text-[18px]" />
     </button>

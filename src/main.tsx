@@ -1,9 +1,11 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './app/App';
+import { isCloud } from './cloud/config';
 import { boot } from './db/boot';
+import { CloudGate, NotConnected } from './features/auth/CloudGate';
 import { isTauri } from './lib/platform';
-import { isDarkMode, storedMode, systemPrefersDark } from './lib/themePref';
+import { isDarkMode, systemPrefersDark } from './lib/themePref';
 import { t } from './i18n';
 import { toast } from './lib/toast';
 import { useAppStore } from './store/useAppStore';
@@ -11,13 +13,18 @@ import './styles/index.css';
 
 // Development only: `?sample` loads the demo data set, for screenshots and manual checks.
 // It is not offered in the app itself.
-if (import.meta.env.DEV && new URLSearchParams(location.search).has('sample')) {
+if (import.meta.env.DEV && !isCloud() && new URLSearchParams(location.search).has('sample')) {
   useAppStore.getState().loadSample();
 }
 
 // The theme goes on before the first paint, so a dark window never opens white and then
-// flips. App keeps it in step from here on.
-if (isDarkMode(storedMode(), systemPrefersDark())) document.documentElement.dataset.theme = 'night';
+// flips: the system's until the record is open (the theme is kept in it), then the record's
+// (`showTheme` below; App keeps it in step from there).
+const showTheme = () => {
+  const dark = isDarkMode(useAppStore.getState().data.prefs.theme, systemPrefersDark());
+  document.documentElement.dataset.theme = dark ? 'night' : '';
+};
+if (systemPrefersDark()) document.documentElement.dataset.theme = 'night';
 
 // A window is not a document: reopening the app should show the top of Today, not
 // wherever the last session happened to be scrolled to.
@@ -71,11 +78,28 @@ async function load(): Promise<boolean> {
 }
 
 async function start() {
+  const root = ReactDOM.createRoot(document.getElementById('root')!);
+  // Connected to Supabase: sign-in first, then the record from the account (`src/cloud`).
+  if (isCloud()) {
+    root.render(
+      <React.StrictMode>
+        <CloudGate />
+      </React.StrictMode>,
+    );
+    return;
+  }
+  // A web build is only ever the connected app. Built without its settings it would keep
+  // the record in this browser, which the web app must never do: it says so instead.
+  if (import.meta.env.PROD && !isTauri()) {
+    root.render(<NotConnected />);
+    return;
+  }
   const loaded = await load();
   if (!loaded && isTauri()) {
     toast.stuck(t('app.loadFailed'));
   }
-  ReactDOM.createRoot(document.getElementById('root')!).render(
+  showTheme();
+  root.render(
     <React.StrictMode>
       <App />
     </React.StrictMode>,

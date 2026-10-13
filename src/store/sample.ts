@@ -1,3 +1,4 @@
+import { isCloud } from '../cloud/config';
 import { exportRecord } from '../db/client';
 import { isBlankRecord } from '../domain/record';
 import { isTauri } from '../lib/platform';
@@ -26,7 +27,8 @@ export const hasStash = (): boolean => {
  * `Documents\Aura` first, as Start over does, and nothing is removed if that fails.
  */
 export async function clearSample(): Promise<boolean> {
-  if (isTauri() && !(await exportRecord())) return false;
+  // Connected, the record is the account's: there is no file here to copy.
+  if (isTauri() && !isCloud() && !(await exportRecord())) return false;
   useAppStore.getState().wipe();
   return true;
 }
@@ -73,7 +75,7 @@ export async function startOver(): Promise<boolean> {
   // A blank record has nothing to lose, and a copy of it would only sit in the list as a
   // trap (see `isBlankRecord`).
   const blank = isBlankRecord(useAppStore.getState().data);
-  if (isTauri() && !blank && !(await exportRecord())) return false;
+  if (isTauri() && !isCloud() && !blank && !(await exportRecord())) return false;
   useAppStore.getState().wipe();
   forgetLocalCopies();
   // The name kept before it moved into the record, so it is not brought back on the next start.

@@ -1,0 +1,15 @@
+# What is never sent to Vercel: the desktop shell and its builds, the Supabase project's
+# own files (the owner script's secret key lives in supabase/), the source photographs, the
+# download caches, and every local settings file. Only what `pnpm build` needs goes.
+/src-tauri
+/supabase
+/images
+/scripts
+/.places-cache
+/.foods-cache
+/coverage
+/dist
+*.local
+.env
+.env.*
+!.env.example

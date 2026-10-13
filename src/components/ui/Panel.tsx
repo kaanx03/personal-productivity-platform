@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { IconButton } from './Button';
 import { useI18n } from '../../i18n';
 import { glide, smooth } from '../../lib/motion';
+import { usePhone } from '../../lib/usePhone';
 
 type PanelProps = {
   title: string;
@@ -30,7 +31,8 @@ type PanelProps = {
  * Anchored top right and travelling in from the right edge rather than fading in the
  * middle of the screen. The direction matters: the button that opens it is in the top
  * right, so the panel appears to come *out of* what you pressed, and closing sends it
- * back the same way.
+ * back the same way. On a phone it rises from the foot instead, the screen's width, as a
+ * phone's sheets do: there the thumb is at the bottom, and so are its buttons.
  *
  * Exit is driven by `AnimatePresence` in the parent, so closing is a real animation
  * rather than an unmount — which is the difference between a sheet and a div that
@@ -46,6 +48,7 @@ export function Panel({
   onOpened,
 }: PanelProps) {
   const { t } = useI18n();
+  const phone = usePhone();
   const panelRef = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const opened = useRef(false);
@@ -121,8 +124,14 @@ export function Panel({
       <motion.div
         ref={panelRef}
         tabIndex={-1}
-        className={`absolute right-4 top-4 bottom-4 flex flex-col bg-surface rounded-lg shadow-panel overflow-hidden outline-none ${
-          wide ? 'w-[min(640px,calc(100vw-2rem))]' : 'w-[min(420px,calc(100vw-2rem))]'
+        // On a phone, a sheet risen from the foot, the width of the screen, leaving the top
+        // of the page in view (and the notch clear); from `md` up, the card at the right.
+        className={`absolute flex flex-col bg-surface shadow-panel overflow-hidden outline-none ${
+          phone
+            ? 'inset-x-0 bottom-0 top-[max(2.5rem,calc(env(safe-area-inset-top)+0.75rem))] rounded-t-lg'
+            : `right-4 top-4 bottom-4 rounded-lg ${
+                wide ? 'w-[min(640px,calc(100vw-2rem))]' : 'w-[min(420px,calc(100vw-2rem))]'
+              }`
         }`}
         // Translation and opacity only, and the layer is promoted up front.
         //
@@ -131,9 +140,13 @@ export function Panel({
         // shadow at every step — measured as a 347 ms frame on first open, with React
         // committing in 0.5 ms and no long task anywhere. None of it was JavaScript.
         style={{ willChange: 'transform, opacity' }}
-        initial={{ opacity: 0, x: 40 }}
-        animate={{ opacity: 1, x: 0 }}
-        exit={{ opacity: 0, x: 40, transition: { duration: 0.18 } }}
+        initial={phone ? { opacity: 0, y: 60 } : { opacity: 0, x: 40 }}
+        animate={{ opacity: 1, x: 0, y: 0 }}
+        exit={
+          phone
+            ? { opacity: 0, y: 60, transition: { duration: 0.18 } }
+            : { opacity: 0, x: 40, transition: { duration: 0.18 } }
+        }
         transition={glide}
         onAnimationComplete={() => {
           if (opened.current) return;
@@ -148,10 +161,16 @@ export function Panel({
           ) : null}
         </header>
 
-        <div className="flex-1 overflow-y-auto px-6 pb-6">{children}</div>
+        <div
+          className={`flex-1 overflow-y-auto overscroll-contain px-5 md:px-6 ${
+            footer ? 'pb-6' : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]'
+          }`}
+        >
+          {children}
+        </div>
 
         {footer ? (
-          <div className="shrink-0 px-6 py-4 border-t border-hairline flex justify-end gap-2">
+          <div className="shrink-0 px-5 md:px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-hairline flex justify-end gap-2">
             {footer}
           </div>
         ) : null}

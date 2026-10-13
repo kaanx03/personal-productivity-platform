@@ -8,6 +8,8 @@ import {
   type PomodoroPhase,
   type TimerSession,
 } from '../../domain/pomodoro';
+import { isCloud } from '../../cloud/config';
+import { deviceStore } from '../../lib/deviceStore';
 import { useTimerSettings } from '../../lib/timerPref';
 import { t } from '../../i18n';
 import { toast } from '../../lib/toast';
@@ -20,9 +22,10 @@ const KEY = 'aura.timer.session';
  *
  * It used to live in the Study page's component, so going to Today to tick a habit ended
  * a running session — and the minutes already spent were never credited. Now the session
- * is app state: it runs on whatever page is open, and it is kept in `localStorage`, so
- * even closing the window does not lose it — a focus session that ran out while the app
- * was closed is credited when it opens.
+ * is app state: it runs on whatever page is open. Without an account it is kept in the
+ * browser's storage, so even closing the window does not lose it (a focus session that ran
+ * out while the app was closed is credited when it opens); with one it is held in memory
+ * (`deviceStore`), and closing the page mid-focus asks first.
  *
  * The rules are the ones the timer always had (see `useFocusTimer`): the deadline is the
  * state, not a counter; finishing and skipping credit the whole session, resetting or
@@ -40,7 +43,7 @@ type Store = TimerSession & {
 
 const read = (): TimerSession => {
   try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null;
+    const raw = deviceStore.get(KEY);
     return raw ? readSession(JSON.parse(raw)) : IDLE_SESSION;
   } catch {
     return IDLE_SESSION;
@@ -117,19 +120,26 @@ export const useFocusSession = create<Store>((set, get) => {
   };
 });
 
-// Another tab of the app (in a browser) started or paused the timer: follow it.
 if (typeof window !== 'undefined') {
+  // Another tab of the app (in a browser, without an account) started or paused the timer.
   window.addEventListener('storage', (e) => {
     if (e.key === KEY) useFocusSession.setState(read());
   });
+  // With the record in the account the session is in memory only, so closing the page in
+  // the middle of a focus phase would lose it: the browser asks first.
+  window.addEventListener('beforeunload', (e) => {
+    if (!isCloud()) return;
+    const s = useFocusSession.getState();
+    if (s.phase === 'focus' && s.status !== 'idle') {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
 }
 
-// Kept across restarts. Only the session is written — never the actions.
+// Kept across restarts where the device may keep it (`deviceStore`). Only the session is
+// written, never the actions.
 useFocusSession.subscribe((s) => {
-  try {
-    const { phase, rounds, status, endsAt, pausedMs } = s;
-    localStorage.setItem(KEY, JSON.stringify({ phase, rounds, status, endsAt, pausedMs }));
-  } catch {
-    // Storage full or unavailable: the timer still runs, it just will not survive a restart.
-  }
+  const { phase, rounds, status, endsAt, pausedMs } = s;
+  deviceStore.set(KEY, JSON.stringify({ phase, rounds, status, endsAt, pausedMs }));
 });

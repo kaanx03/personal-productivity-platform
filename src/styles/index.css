@@ -137,12 +137,32 @@
     line-height: 22px;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    /* No grey flash under a finger: every control answers a press itself (`.pressable`,
+       `whileTap`). `manipulation` drops the wait a browser keeps for a double-tap zoom. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  [role='button'] {
+    touch-action: manipulation;
   }
 
   h1,
   h2,
   h3 {
     text-wrap: balance;
+  }
+
+  /* On a phone, a field typed into is at least 16px: under that, Safari zooms the whole page
+     into the field and leaves it zoomed. Only the body-sized fields grow; a figure field is
+     already larger. */
+  @media (max-width: 767.98px) {
+    input:is(.text-body, .text-body-sm, .text-meta),
+    textarea:is(.text-body, .text-body-sm, .text-meta) {
+      font-size: 16px;
+      line-height: 24px;
+    }
   }
 
   /* ── Focus ──
@@ -256,6 +276,21 @@
   .pressable:disabled {
     opacity: 0.38;
     cursor: not-allowed;
+  }
+
+  /* ── A finger's reach ──
+     Under a finger (`pointer: coarse`) a small control answers 6px beyond its edge on every
+     side: a 32px button takes a 44px press, a 21px one 33px, without being drawn any
+     larger. Not on a mouse, where a press beside a button is a press beside it. */
+  @media (pointer: coarse) {
+    .tap-pad {
+      position: relative;
+    }
+    .tap-pad::after {
+      content: '';
+      position: absolute;
+      inset: -6px;
+    }
   }
 
   /* ── Depth at night ──

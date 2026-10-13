@@ -246,7 +246,7 @@ export function DataSection({ dir }: { dir: string }) {
  * line on what happens. Pressing it changes its colour at once; nothing shrinks, like the
  * setup's answer cards.
  */
-function Action({
+export function Action({
   icon,
   title,
   hint,

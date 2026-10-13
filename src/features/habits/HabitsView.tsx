@@ -13,6 +13,7 @@ import { dueOn, isWeekly, weeklyStreak } from '../../domain/weekly';
 import { cardVariants, smooth } from '../../lib/motion';
 import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
+import { usePhone } from '../../lib/usePhone';
 import { ArchivedPanel } from './ArchivedPanel';
 import { HabitCard, type HabitCardSize } from './HabitCard';
 import { useHabitLogs, useLinkSources } from './useHabitLogs';
@@ -80,7 +81,12 @@ function HabitsViewInner({
   const scheduled = habits.filter((h) => dueOn(logs, h, t));
   const resting = habits.filter((h) => !h.archived && !dueOn(logs, h, t));
   const archived = habits.filter((h) => h.archived).length;
-  const wall = wallFor(scheduled.length);
+  // On a phone every card is one width, the screen's, so the wall's shapes give way to one
+  // wide frame and the card's smaller type: a square card there was the whole screen tall.
+  const phone = usePhone();
+  const wall = phone
+    ? { ...wallFor(scheduled.length), size: 'sm' as const, aspect: '16 / 10' }
+    : wallFor(scheduled.length);
   const tx = useI18n();
   const [showArchived, setShowArchived] = useState(false);
   const closeArchived = useCallback(() => setShowArchived(false), []);
@@ -94,6 +100,7 @@ function HabitsViewInner({
           <AnimatePresence mode="popLayout" initial={false}>
             {scheduled.map((habit) => {
               const link = linkOf(habit);
+              const value = habitValue(logs, habit, key);
               const factor = link === 'focus' ? focusFactor(habit) : null;
               // A page whose section is turned off is not offered; the journal is a sheet.
               const openLink =
@@ -116,8 +123,13 @@ function HabitsViewInner({
                     habit={habit}
                     size={wall.size}
                     aspect={wall.aspect}
-                    value={habitValue(logs, habit, key)}
-                    streak={isWeekly(habit) ? weeklyStreak(logs, habit, t) : streak(logs, habit, t)}
+                    value={value}
+                    streak={
+                        ? 0
+                        : isWeekly(habit)
+                          ? weeklyStreak(logs, habit, t)
+                          : streak(logs, habit, t)
+                    }
                     weekly={isWeekly(habit)}
                     celebrating={justDone === habit.id}
                     link={link}
@@ -136,7 +148,8 @@ function HabitsViewInner({
                     onToggle={
                       link === 'journal' && habit.type === 'check' && openLink
                         ? openLink
-                        : () => toggleComplete(habit.id)
+                          ? openCounter
+                          : () => toggleComplete(habit.id)
                     }
                     onEdit={() => onEdit(habit)}
                   />

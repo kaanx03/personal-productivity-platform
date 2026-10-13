@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { STUDY_BACKGROUNDS, studyBackground, studyBackgroundThumb } from '../../assets/backgrounds';
+import { isCloud } from '../../cloud/config';
 import { Button, ConfirmButton } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import { Panel } from '../../components/ui/Panel';
@@ -147,7 +148,9 @@ function BackgroundChoices() {
           e.target.value = '';
         }}
       />
-      <p className="mt-4 text-meta text-ink-4">{tx.t('study.bgOwnNote')}</p>
+      <p className="mt-4 text-meta text-ink-4">
+        {tx.t(isCloud() ? 'study.bgOwnNoteCloud' : 'study.bgOwnNote')}
+      </p>
     </>
   );
 }

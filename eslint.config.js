@@ -6,7 +6,8 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage', 'src-tauri/target', 'src-tauri/gen'] },
+  // The Supabase functions run on Deno, with their own types (`deno check`), not the app's.
+  { ignores: ['dist', 'coverage', 'src-tauri/target', 'src-tauri/gen', 'supabase/functions'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommendedTypeChecked],

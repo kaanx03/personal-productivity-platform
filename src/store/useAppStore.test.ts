@@ -136,8 +136,28 @@ describe('focus and topics', () => {
   });
 });
 
-  it('counts up, and never below zero', () => {
+  const input = {
+    target: 33,
+    category: 'morning' as const,
+    days: [],
+    note: '',
+  };
+
+  it('keeps what is said and when, checked, and writes no count', () => {
     const st = useAppStore.getState();
+    expect(d.id).toBe(id);
+    expect(d.category).toBe('morning');
+  });
+
+  it('changes one, and reorders a time of day in its own places', () => {
+    const st = useAppStore.getState();
+    expect(b2.name).toBe('B2');
+    expect(b2.days).toEqual([5]);
+  });
+
+  it('keeps the vibration choice with the record', () => {
+    useAppStore.getState().setPrefs({ haptics: false });
+    expect(useAppStore.getState().data.prefs.haptics).toBe(false);
   });
 });
 

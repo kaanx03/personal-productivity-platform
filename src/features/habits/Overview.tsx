@@ -25,7 +25,6 @@ import {
   weightChange,
   weightSeries,
 } from '../../domain/nutrition';
-import { scaleColor } from '../../domain/scale';
 import { stepsAverage, stepsGoal, stepsOn, stepsWeek } from '../../domain/steps';
 import { dueOn } from '../../domain/weekly';
 import { smooth, stagger } from '../../lib/motion';
@@ -40,7 +39,7 @@ import { useHabitLogs } from './useHabitLogs';
  * and the whole card opens its page. Nothing here is edited: the pages do the work, Today
  * only says where things stand.
  *
- * toward a count, and the mood squares wear the rating's colours with the number in them;
+ * Colour keeps its one meaning. The mood squares wear the rating's colours with the number
  */
 function OverviewInner({ onNavigate }: { onNavigate: (view: View) => void }) {
   const sections = useAppStore((s) => s.data.sections);
@@ -162,45 +161,34 @@ function Foot({ children }: { children: React.ReactNode }) {
   );
 }
 
-  const key = dkey(todayFn());
-  // Three rows keep the card the height of its neighbours; the rest are counted below.
+/**
+ */
+  const period = periodAt(times, hoursOf(new Date(now)));
+  // Three names keep the card the height of its neighbours; the rest are counted below.
+  const shown = list.slice(0, 3);
   const tx = useI18n();
 
   return (
-    <Report
-      index={index}
-      icon="radio_button_checked"
-      onOpen={onOpen}
-    >
+      {list.length ? (
         <>
           <Figure
-            unit={tx.t('overview.complete')}
+            value={
+              forNow.length && period
+                : tx.t('common.today')
+            }
           />
-          <span className="mt-4 block w-full space-y-2.5">
-            {shown.map((d) => {
-              return (
-                <span key={d.id} className="block">
-                  <span className="flex items-baseline justify-between gap-3">
-                    <span className="text-body-sm text-ink truncate">{d.name}</span>
-                    <span className="shrink-0 figure text-num-sm text-ink-2">
-                      {tx.num(count)} / {tx.num(d.target)}
-                    </span>
-                  </span>
-                  <span className="mt-1 block h-1 rounded-full bg-surface-sunken overflow-hidden">
-                    <motion.span
-                      className="block h-full rounded-full"
-                      style={{ backgroundColor: scaleColor(ratio) }}
-                      initial={{ width: 0 }}
-                      animate={{ width: `${Math.min(1, ratio) * 100}%` }}
-                      transition={smooth}
-                    />
-                  </span>
+          <span className="mt-4 block w-full space-y-2">
+            {shown.map((d) => (
+              <span key={d.id} className="flex items-baseline justify-between gap-3">
+                <span className="text-body-sm text-ink truncate">{d.name}</span>
+                <span className="shrink-0 figure text-num-sm text-ink-3">
                 </span>
-              );
-            })}
+              </span>
+            ))}
           </span>
-          <Foot>
-          </Foot>
+          {list.length > shown.length ? (
+            <Foot>{tx.tn('count.more', list.length - shown.length)}</Foot>
+          ) : null}
         </>
       ) : (
         <>

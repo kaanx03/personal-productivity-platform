@@ -50,6 +50,8 @@ export default {
         'title-sm': ['15px', { lineHeight: '20px', letterSpacing: '-0.005em', fontWeight: '500' }],
 
         body: ['14px', { lineHeight: '22px', fontWeight: '400' }],
+        // A field typed into on a phone: under 16px, Safari zooms the page into it.
+        field: ['16px', { lineHeight: '24px', fontWeight: '400' }],
         'body-sm': ['13px', { lineHeight: '19px', fontWeight: '400' }],
         meta: ['12px', { lineHeight: '16px', fontWeight: '400' }],
 
@@ -63,7 +65,10 @@ export default {
         button: ['13px', { lineHeight: '16px', letterSpacing: '0.004em', fontWeight: '500' }],
         'button-sm': ['12px', { lineHeight: '15px', letterSpacing: '0.01em', fontWeight: '500' }],
         nav: ['14px', { lineHeight: '18px', letterSpacing: '-0.004em', fontWeight: '500' }],
+        // A page's name under its icon in the phone's bar: up to eight across 360px.
+        tab: ['11px', { lineHeight: '13px', letterSpacing: '-0.01em', fontWeight: '500' }],
 
+        'num-3xl': ['88px', { lineHeight: '92px', letterSpacing: '-0.035em', fontWeight: '300' }],
         // The focus timer's countdown, which has to read from across a desk.
         'num-2xl': ['46px', { lineHeight: '50px', letterSpacing: '-0.03em', fontWeight: '300' }],
         'num-xl': ['36px', { lineHeight: '40px', letterSpacing: '-0.028em', fontWeight: '300' }],

@@ -107,7 +107,6 @@ export function HabitCard({
   const timeUnit = isTimeUnit(habit.unit);
   const figure = timeUnit ? duration : num;
   const byPage = done && linkDone && link !== null && onOpenLink !== undefined;
-  // A journal habit is done by writing the journal, so its button opens it.
   const journal = link === 'journal' && habit.type === 'check';
   const z = SIZE[size];
 
@@ -151,7 +150,7 @@ export function HabitCard({
         type="button"
         onClick={onEdit}
         aria-label={t('card.edit', { name: habit.name })}
-        className="on-dark absolute top-3 right-3 z-20 grid place-items-center w-8 h-8 rounded-full bg-white/12 hover:bg-white/30 text-white/90 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-[background-color,opacity] duration-150 ease-out"
+        className="on-dark absolute top-3 right-3 z-20 grid place-items-center w-8 h-8 rounded-full bg-white/12 hover:bg-white/30 text-white/90 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 tap-pad transition-[background-color,opacity] duration-150 ease-out"
         whileTap={{ scale: 0.92 }}
         transition={snappy}
       >
@@ -273,7 +272,16 @@ export function HabitCard({
                 transition={snappy}
               >
                 <Icon
-                  name={byPage ? 'arrow_forward' : done ? 'undo' : journal ? 'edit_note' : 'check'}
+                  name={
+                    byPage
+                      ? 'arrow_forward'
+                      : done
+                        ? 'undo'
+                        : journal
+                          ? 'edit_note'
+                            ? 'play_arrow'
+                            : 'check'
+                  }
                   className="text-[17px]"
                 />
                 {byPage && link
@@ -282,7 +290,7 @@ export function HabitCard({
                     ? t('card.undo')
                     : journal
                       ? t('card.writeJournal')
-                      : t('card.markDone')}
+                        : t('card.markDone')}
               </motion.button>
             ) : (
               <motion.div

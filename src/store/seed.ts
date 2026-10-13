@@ -29,6 +29,7 @@ import type {
   WeightMap,
   WorkoutDraft,
 } from '../domain/types';
+import { DEFAULT_PREFS } from '../domain/prefs';
 import { DEFAULT_GOALS, DEFAULT_PROFILE, DEFAULT_SECTIONS } from '../domain/profile';
 import { linkOf } from '../domain/links';
 
@@ -125,6 +126,13 @@ const HABITS: SeedHabit[] = [
     step: 1,
     days: ALL,
     category: 'meditate',
+  },
+  {
+    type: 'check',
+    target: 1,
+    unit: '',
+    step: 1,
+    days: ALL,
   },
   {
     // Filled by closing the day.
@@ -314,11 +322,19 @@ export function seed(): AppState {
   for (let i = 1; i < 30; i++) {
   }
 
+    id,
+    name,
+    target,
+    created,
+    category: 'daily',
+    days: [],
+    note: '',
+    ...more,
+  });
+      category: 'evening',
+      note: 'Morning and evening, a hundred times.',
+    }),
   ];
-  for (let i = 1; i < 14; i++) {
-    const day: Record<string, number> = {};
-      if (r() < 0.75) day[d.id] = r() < 0.7 ? d.target : Math.round(d.target * r());
-  }
 
   const topics: Topic[] = [
     {
@@ -521,6 +537,7 @@ export function seed(): AppState {
     quitResets,
     currency: 'TRY',
     steps,
+    prefs: DEFAULT_PREFS,
   };
 }
 
@@ -551,4 +568,5 @@ export const emptyState = (): AppState => ({
   quitResets: [],
   currency: 'TRY',
   steps: {},
+  prefs: DEFAULT_PREFS,
 });

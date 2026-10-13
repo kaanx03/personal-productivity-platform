@@ -33,3 +33,11 @@ scripts/icon-source.png
 
 # The USDA downloads (pnpm foods)
 .foods-cache/
+
+# Vercel's link to its project, and every settings file but the three templates: the real
+# ones hold the project's keys (see .env.example).
+.vercel
+.env*
+!.env.example
+!supabase/.env.owner.example
+!supabase/functions/.env.example

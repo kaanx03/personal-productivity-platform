@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { categoryThumb } from '../../assets/backgrounds';
+import { isCloud } from '../../cloud/config';
 import { Button, IconButton } from '../../components/ui/Button';
 import { Field, TextInput } from '../../components/ui/Field';
 import { Icon } from '../../components/ui/Icon';
@@ -390,7 +391,10 @@ export function SetupFlow({
                   </AnimatePresence>
                 </Question>
               ) : step === 'body' ? (
-                <Question title={tx.t('setup.aboutTitle')} body={tx.t('setup.aboutBody')}>
+                <Question
+                  title={tx.t('setup.aboutTitle')}
+                  body={tx.t(isCloud() ? 'setup.aboutBodyCloud' : 'setup.aboutBody')}
+                >
                   <Choices label={tx.t('setup.sex')} columns={2}>
                     {(['female', 'male'] as const).map((s) => (
                       <Choice

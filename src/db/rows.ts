@@ -128,11 +128,16 @@ const SLICES: Slice[] = [
     keyed: true,
   },
   {
-      ds.map((d, sort) => ({ id: d.id, name: d.name, target: d.target, created: d.created, sort })),
-  },
-  {
-    keyed: true,
-    rowsFor: (date, day: Record<string, number>) =>
+      ds.map((d, sort) => ({
+        id: d.id,
+        name: d.name,
+        target: d.target,
+        created: d.created,
+        sort,
+        category: d.category,
+        days: json(d.days),
+        note: d.note,
+      })),
   },
   {
     table: 'topics',
@@ -269,6 +274,7 @@ const META: { key: string; pick: (s: AppState) => unknown }[] = [
   { key: 'sections', pick: (s) => s.sections },
   { key: 'goals', pick: (s) => s.goals },
   { key: 'currency', pick: (s) => s.currency },
+  { key: 'prefs', pick: (s) => s.prefs },
 ];
 
 const metaRows = (s: AppState): Row[] => META.map((m) => ({ key: m.key, value: json(m.pick(s)) }));
@@ -293,10 +299,11 @@ export function stateToRows(s: AppState): Tables {
 
 // ── The change between two states ───────────────────────────────────────
 
-const keyOf = (table: Table, row: Row): string =>
+/** A row's primary key as one string, to find it in a map. */
+export const keyOf = (table: Table, row: Row): string =>
   PRIMARY_KEY[table].map((k) => String(row[k])).join('\u0000');
 
-const pickKey = (table: Table, row: Row): Row =>
+export const pickKey = (table: Table, row: Row): Row =>
   Object.fromEntries(PRIMARY_KEY[table].map((k) => [k, row[k]]));
 
 const same = (a: Row, b: Row): boolean => {
@@ -427,6 +434,9 @@ export function rowsToState(t: Partial<Tables>): AppState {
       name: str(d.name),
       target: n(d.target),
       created: str(d.created),
+      category: d.category ?? undefined,
+      days: parse(d.days ?? null, []),
+      note: d.note ?? '',
     })),
     topics: [...rows('topics')].sort(bySort).map((x) => ({
       id: str(x.id),
@@ -466,6 +476,7 @@ export function rowsToState(t: Partial<Tables>): AppState {
     sections: meta.sections,
     goals: meta.goals,
     currency: meta.currency,
+    prefs: meta.prefs,
     cycle: Object.fromEntries(
       rows('cycle_log').map((r) => [
         str(r.date),
@@ -489,6 +500,12 @@ export function rowsToState(t: Partial<Tables>): AppState {
     steps: Object.fromEntries(rows('steps').map((r) => [str(r.date), n(r.count)])),
   };
   return normalizeState(raw);
+}
+
+/** One single value as the tables hold it, or undefined when there is no such row. */
+export function metaValue(t: Partial<Tables>, key: string): unknown {
+  const row = (t.meta ?? []).find((r) => r.key === key);
+  return row ? parse(row.value, undefined) : undefined;
 }
 
 /** Whether the database has never been written — no `meta.v` row yet. */

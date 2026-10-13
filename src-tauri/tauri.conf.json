@@ -31,7 +31,7 @@
         "style-src": "'self' 'unsafe-inline'",
         "img-src": "'self' data: blob:",
         "font-src": "'self' data:",
-        "connect-src": "ipc: http://ipc.localhost https://world.openfoodfacts.org",
+        "connect-src": "ipc: http://ipc.localhost https://world.openfoodfacts.org https://gkisuqxyjjuevtothxqe.supabase.co wss://gkisuqxyjjuevtothxqe.supabase.co",
         "object-src": "'none'",
         "base-uri": "'self'",
         "frame-src": "'none'"
@@ -42,7 +42,7 @@
         "style-src": "'self' 'unsafe-inline'",
         "img-src": "'self' data: blob:",
         "font-src": "'self' data:",
-        "connect-src": "'self' ipc: http://ipc.localhost ws://localhost:1420 https://world.openfoodfacts.org",
+        "connect-src": "'self' ipc: http://ipc.localhost ws://localhost:1420 https://world.openfoodfacts.org http://127.0.0.1:54321 ws://127.0.0.1:54321 https://gkisuqxyjjuevtothxqe.supabase.co wss://gkisuqxyjjuevtothxqe.supabase.co",
         "object-src": "'none'"
       }
     }

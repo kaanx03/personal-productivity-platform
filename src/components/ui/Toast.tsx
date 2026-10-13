@@ -13,7 +13,8 @@ export function Toast() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed left-1/2 -translate-x-1/2 bottom-7 z-[60] flex flex-col items-center gap-2 pointer-events-none"
+      // On a phone, above the page bar at the foot of the screen (and clear of the home bar).
+      className="fixed left-1/2 -translate-x-1/2 bottom-[calc(76px+env(safe-area-inset-bottom))] md:bottom-7 z-[60] w-max max-w-[calc(100vw-2rem)] flex flex-col items-center gap-2 pointer-events-none"
     >
       <AnimatePresence mode="popLayout" initial={false}>
         {items.map((item) => (

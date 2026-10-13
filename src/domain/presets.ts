@@ -90,10 +90,14 @@ export const PRESETS: Record<PresetId, Preset> = {
     step: 1,
     section: 'mood',
   },
+    type: 'check',
+    unit: '',
+    target: 1,
+    step: 1,
+  },
 };
 
 /** Ticked to begin with: the everyday basics, and the page-linked ones for pages in use. */
-const TICKED: readonly PresetId[] = ['walk', 'water', 'read', 'study', 'train'];
 
 export type Suggestion = { preset: Preset; ticked: boolean };
 

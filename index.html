@@ -2,10 +2,27 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- `interactive-widget`: where the browser can (Chrome on Android), the page shrinks
+         above the keyboard, so a sheet's Save stays in reach while typing. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <!-- The window icon comes from the binary, but `pnpm dev` runs in a browser tab and
          falls back to /favicon.ico — which is where the Tauri logo kept coming back. -->
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <!-- Installed on a phone's home screen (no service worker: nothing is kept offline). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Aura" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- The browser's bar in the page's own paper or ink (`App` keeps it in step). -->
+    <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c0b0a" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="referrer" content="no-referrer" />
     <title>Aura</title>
   </head>
 

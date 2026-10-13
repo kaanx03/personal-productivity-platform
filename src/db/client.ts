@@ -287,18 +287,18 @@ async function readStaged(): Promise<AppState | null> {
   }
 }
 
+/** What reading a copy found: the record in it, or why there is none to go back to. */
+export type CopyRead =
+  { status: 'read'; state: AppState } | { status: 'missing' | 'notACopy' | 'empty' | 'failed' };
+
 /**
- * Goes back to a copy. The copy is read first, and only an Aura record with something in
- * it goes any further: a blank one would only open the setup as if everything were gone.
- * Then the record as it is now is kept as `backups/aura-before-restore.db` (nothing changes
- * if that fails), unless it is itself blank: keeping it would overwrite the copy that holds
- * the last real record. The copy becomes the store's state, written to the open record like
- * any other change. No restart, and no file swapped under the running app.
+ * Reads a copy and changes nothing. Only an Aura record with something in it is returned:
+ * a blank one would only open the setup as if everything were gone. Used by a restore here
+ * and by the connected app, which writes it to the account instead (`features/settings`).
  */
-export async function restoreRecord(source: RestoreSource): Promise<Restored> {
+export async function readCopy(source: RestoreSource): Promise<CopyRead> {
   let state: AppState | null = null;
   try {
-    await flush();
     try {
       if ('file' in source) await stageFile(source.file);
       else await stageCopy(source);
@@ -318,6 +318,21 @@ export async function restoreRecord(source: RestoreSource): Promise<Restored> {
   }
   if (!state) return { status: 'notACopy' };
   if (isBlankRecord(state)) return { status: 'empty' };
+  return { status: 'read', state };
+}
+
+/**
+ * Goes back to a copy. The copy is read first (`readCopy`). Then the record as it is now is
+ * kept as `backups/aura-before-restore.db` (nothing changes if that fails), unless it is
+ * itself blank: keeping it would overwrite the copy that holds the last real record. The
+ * copy becomes the store's state, written to the open record like any other change. No
+ * restart, and no file swapped under the running app.
+ */
+export async function restoreRecord(source: RestoreSource): Promise<Restored> {
+  await flush();
+  const read = await readCopy(source);
+  if (read.status !== 'read') return read;
+  const { state } = read;
   const kept = !isBlankRecord(useAppStore.getState().data);
   if (kept) {
     try {

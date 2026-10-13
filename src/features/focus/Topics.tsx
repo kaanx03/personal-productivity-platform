@@ -235,7 +235,7 @@ function TopicRow({ topic, active, onStatus, onRemove }: TopicRowProps) {
         label={tx.t('topics.remove', { name: topic.name })}
         confirm={tx.t('common.remove')}
         onConfirm={onRemove}
-        className="shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100"
+        className="shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100"
       />
     </Fold>
   );

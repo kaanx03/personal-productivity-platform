@@ -361,7 +361,7 @@ function MealCard({
                     aria-label={tx.t('calories.remove', {
                       name: e.label || tx.t('calories.quickAdd'),
                     })}
-                    className="pressable grid place-items-center w-6 h-6 shrink-0 rounded text-ink-4 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-action-soft hover:text-ink"
+                    className="pressable tap-pad grid place-items-center w-6 h-6 shrink-0 rounded text-ink-4 opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 focus-visible:opacity-100 hover:bg-action-soft hover:text-ink"
                   >
                     <Icon name="close" className="text-[15px]" />
                   </button>

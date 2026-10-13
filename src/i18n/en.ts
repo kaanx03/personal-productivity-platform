@@ -174,8 +174,6 @@ export const en = {
 
   // ── Overview (Today) ──
   'overview.title': 'Overview',
-  'overview.complete': 'complete',
-  'overview.ofN': '{done} of {total}',
   'overview.study': 'Study',
   'overview.focusedToday': 'focused today',
   'overview.thisWeek': 'This week {time}',
@@ -909,6 +907,118 @@ export const en = {
   // ── Welcome ──
   'welcome.title': 'Welcome to Aura',
   'welcome.body': 'Start with your name. A few short questions then set Aura up for you.',
+
+  // ── The welcome, when the record is kept in your account ──
+  'intro.cloudBody':
+    'Habits, study, training and how each day went, organised simply, and the same on every device you sign in on.',
+  'intro.cloudPrivateBody':
+    'One account, yours. It opens only with your password and a code from your phone.',
+  'intro.syncTitle': 'On every device',
+  'intro.syncBody': 'Change something on your phone and it is on your computer too, and back.',
+  'intro.cloudKeepBody': 'Save a copy of everything to a file whenever you like.',
+
+  // ── Signing in ──
+  'auth.signInTitle': 'Sign in',
+  'auth.signInBody': 'Your record is kept in your own account. Only you can open it.',
+  'auth.username': 'Username',
+  'auth.password': 'Password',
+  'auth.showPassword': 'Show password',
+  'auth.hidePassword': 'Hide password',
+  'auth.signIn': 'Sign in',
+  'auth.forgot': 'Forgot your password?',
+  'auth.required': 'Fill in both.',
+  'auth.wrong': 'Those details did not match.',
+  'auth.tooMany': 'Too many attempts. Wait a few minutes and try again.',
+  'auth.unavailable': 'Cannot reach the server. Check the connection and try again.',
+  'auth.forgotTitle': 'Reset your password',
+  'auth.forgotBody':
+    'Type your username. If it is yours, a link to choose a new password goes to your email.',
+  'auth.sendLink': 'Send the link',
+  'auth.linkSent':
+    'If that is your username, the link is on its way. It works once, within the hour.',
+  'auth.backToSignIn': 'Back to sign in',
+  'auth.enrollTitle': 'Set up your authenticator',
+  'auth.enrollBody':
+    'Every sign-in asks for a code from an authenticator app as well as your password. Scan this with the app, then type the code it shows.',
+  'auth.qr': 'QR code to scan with your authenticator app',
+  'auth.secret': 'Or type this key into the app',
+  'auth.copy': 'Copy',
+  'auth.copied': 'Copied.',
+  'auth.code': 'Six-digit code',
+  'auth.verify': 'Verify',
+  'auth.verifyTitle': 'Enter your code',
+  'auth.verifyBody': 'Open your authenticator app and type the six-digit code it shows for Aura.',
+  'auth.badCode': 'That code did not work. Try the one showing now.',
+  'auth.codeLength': 'The code is six digits.',
+  'auth.lostPhone':
+    'Lost the phone with the app? The authenticator can be reset from your computer: see the README.',
+  'auth.newPasswordTitle': 'Choose a new password',
+  'auth.newPasswordBody': 'Every device signed in with the old one keeps going until it signs out.',
+  'auth.newPassword': 'New password',
+  'auth.again': 'Again',
+  'auth.weak': 'At least 12 characters, with lower and upper case letters and a digit.',
+  'auth.mismatch': 'The two do not match.',
+  'auth.savePassword': 'Save password',
+  'auth.passwordSaved': 'Password changed.',
+  'auth.loading': 'Opening your record…',
+  'auth.loadFailed': 'Could not open your record. Check the connection and try again.',
+  'auth.retry': 'Try again',
+  'auth.signOut': 'Sign out',
+  'auth.notConnected':
+    'This copy of Aura is not connected to its server, so it cannot open your record.',
+
+  // ── Bringing this computer's record over ──
+  'move.title': "Bring this computer's record over?",
+  'move.body':
+    'Your account is empty, and this computer has a record from before. Bring it over and every device you sign in on has it. The file on this computer stays as it is.',
+  'move.habits.one': '{n} habit',
+  'move.habits.other': '{n} habits',
+  'move.days.one': '{n} day recorded',
+  'move.days.other': '{n} days recorded',
+  'move.rows.one': '{n} entry in all',
+  'move.rows.other': '{n} entries in all',
+  'move.go': 'Bring it over',
+  'move.fresh': 'Start empty',
+  'move.moving': 'Bringing it over…',
+  'move.failed': 'Could not bring it all over. Try again; nothing on this computer was changed.',
+  'move.mismatch':
+    'Something did not arrive whole ({table}). Try again; nothing on this computer was changed.',
+  'move.done.one': 'Brought over and checked: {n} entry.',
+  'move.done.other': 'Brought over and checked: {n} entries.',
+
+  // ── Your data, kept in your account ──
+  'cloud.offline': 'You are offline. Changes are not saved until the connection is back.',
+  'cloud.kept': 'Kept in your account',
+  'cloud.keptBody': 'Every device you sign in on shows the same record.',
+  'cloud.saved': 'Every change is saved.',
+  'cloud.saving': 'Saving…',
+  'cloud.failed': 'Not saved yet. Trying again.',
+  'cloud.offlineShort': 'Offline. Changes are not saved.',
+  'cloud.save': 'Save a copy',
+  'cloud.saveHint': 'A file with everything you have recorded, to keep wherever you like.',
+  'cloud.savedAs': 'Saved as {name}.',
+  'cloud.open': 'Open a copy from a file',
+  'cloud.openHint':
+    'A copy you saved, here or from the desktop app. It replaces what is in your account.',
+  'cloud.bring': "Bring over this computer's record",
+  'cloud.bringHint':
+    'The record this computer kept before your account. It replaces what is in your account.',
+  'cloud.restored': 'Back to the copy in {name}.',
+  'cloud.brought': "This computer's record is in your account now.",
+  'cloud.notSaved': 'The copy is open but not saved to your account yet. Trying again.',
+  'study.bgOwnNoteCloud':
+    'Pictures you add are made smaller and kept in your account, so every device shows them. They are not in your saved copies.',
+  'settings.youBodyCloud': 'Your first name greets you on Today. It is kept in your account.',
+  'setup.aboutBodyCloud':
+    'Used only to work out your calorie plan. It is kept in your account, closed to everyone else.',
+  'settings.dataBodyCloud':
+    'Everything you record is kept in your own account, closed to everyone else. Nothing of it stays on this device.',
+  'cloud.account': 'Account',
+  'cloud.accountBody':
+    'Signing out removes the session from this device. Your record stays in your account.',
+  'cloud.signOutAll': 'Sign out everywhere',
+  'settings.startOverBodyCloud':
+    'Removes everything you have recorded, on every device, and starts the setup again. This cannot be undone, so save a copy first if you may want it back.',
 } as const;
 
 export type MessageKey = keyof typeof en;

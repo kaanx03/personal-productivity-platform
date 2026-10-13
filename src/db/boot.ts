@@ -3,8 +3,11 @@ import { isTauri } from '../lib/platform';
 import { useProfile } from '../lib/profilePref';
 import { mergeLegacyPrefs, type LegacyPrefs } from '../store/legacyPrefs';
 import { normalizeState, useAppStore } from '../store/useAppStore';
+import { withDevicePrefs } from '../domain/prefs';
+import type { AppState } from '../domain/types';
+import { forgetDevicePrefs, takeDevicePrefs } from '../lib/devicePrefs';
 import { allUpserts, applyOps, dailyBackup, loadTables, openDb, startWriter } from './client';
-import { isEmpty, rowsToState } from './rows';
+import { isEmpty, metaValue, rowsToState } from './rows';
 
 /** Where the record was kept before SQLite, and where that copy is kept afterwards. */
 const LEGACY_KEY = 'aura.data';
@@ -48,7 +51,10 @@ export async function boot(): Promise<void> {
       }
     })();
     const now = useAppStore.getState().data;
-    const merged = mergeLegacyPrefs(now, (k) => k in saved, legacyPrefs());
+    const merged = withOwnChoices(
+      mergeLegacyPrefs(now, (k) => k in saved, legacyPrefs()),
+      (saved as { prefs?: unknown }).prefs,
+    );
     if (merged !== now) useAppStore.setState({ data: merged });
     window.addEventListener('storage', (e) => {
       if (e.key === LEGACY_KEY) void useAppStore.persist.rehydrate();
@@ -72,7 +78,22 @@ export async function boot(): Promise<void> {
   startWriter(state);
   // Set after the writer starts, so what is brought over is written to the file.
   const inRecord = new Set((tables.meta ?? []).map((r) => String(r.key)));
-  const merged = mergeLegacyPrefs(state, (k) => inRecord.has(k), legacyPrefs());
+  const merged = withOwnChoices(
+    mergeLegacyPrefs(state, (k) => inRecord.has(k), legacyPrefs()),
+    metaValue(tables, 'prefs'),
+  );
   if (merged !== state) useAppStore.setState({ data: merged });
   void dailyBackup();
+}
+
+/**
+ * The choices this device kept for itself (the theme, the timer, the Study picture, the
+ * reminders) moved into the record in October 2026: whatever the record does not have yet
+ * is taken from the device, which then forgets them.
+ */
+function withOwnChoices(state: AppState, stored: unknown): AppState {
+  const device = takeDevicePrefs();
+  if (!Object.keys(device).length) return state;
+  forgetDevicePrefs();
+  return { ...state, prefs: withDevicePrefs(stored, device) };
 }

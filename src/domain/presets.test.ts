@@ -35,6 +35,11 @@ describe('suggestions', () => {
     ]);
   });
 
+    const had = suggestions({
+      ...base,
+    });
+  });
+
   it('leaves out what a section turned off would leave unread', () => {
     const s = suggestions({
       ...base,

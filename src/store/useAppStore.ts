@@ -3,6 +3,7 @@ import { createJSONStorage, persist, type PersistStorage } from 'zustand/middlew
 import { withDay, type Flow, type Symptom } from '../domain/cycle';
 import { dkey, today } from '../domain/dates';
 import { isRating } from '../domain/days';
+import { normalizePrefs } from '../domain/prefs';
 import {
   addDraftSet,
   commitDraft,
@@ -40,6 +41,7 @@ import type {
   Muscle,
   Currency,
   Place,
+  Prefs,
   Profile,
   QuitKind,
   QuitReset,
@@ -52,6 +54,7 @@ import type {
 import { MEAL_SLOTS } from '../domain/types';
 import { emptyState, seed } from './seed';
 import { isTauri } from '../lib/platform';
+import { isCloud } from '../cloud/config';
 
 /**
  * Everything the app has recorded, saved to `localStorage` as it changes.
@@ -205,6 +208,7 @@ export function normalizeState(raw: unknown): AppState {
     quits: normalizeQuits(s.quits),
     quitResets: normalizeQuitResets(s.quitResets),
     steps: normalizeSteps(s.steps),
+    prefs: normalizePrefs(s.prefs),
   };
 }
 
@@ -236,7 +240,8 @@ type Store = {
   setFocusOn: (dateKey: string, minutes: number, habitId?: string) => void;
 
 
-  /** Moves today's count by `delta`, never below zero. */
+
+  setPrefs: (patch: Partial<Prefs>) => void;
 
   addTopic: (subject: string, name: string) => void;
   setTopicStatus: (id: string, status: TopicStatus) => void;
@@ -401,41 +406,19 @@ export const useAppStore = create<Store>()(
           }));
         },
 
-          const n = cleanName(name);
-          if (!n) return;
-          patch((d) => ({
-          }));
+          const clean = cleanInput(input);
+          if (!clean) return null;
+          const id = uid();
+          return id;
         },
 
-          patch((d) => ({
-              x.id === id
-                ? {
-                    ...x,
-                    ...(p.name !== undefined && cleanName(p.name)
-                      ? { name: cleanName(p.name) }
-                      : {}),
-                    ...(p.target !== undefined
-                      ? {
-                          target: Math.round(
-                          ),
-                        }
-                      : {}),
-                  }
-                : x,
-            ),
-          })),
-
-
-          const k = todayKey();
-          patch((d) => {
-            const next = Math.max(0, (day[id] ?? 0) + delta);
-          });
+          const clean = cleanInput(input);
+          if (!clean) return;
         },
 
-          const k = todayKey();
-          patch((d) => ({
-          }));
-        },
+
+
+        setPrefs: (p) => patch((d) => ({ prefs: normalizePrefs({ ...d.prefs, ...p }) })),
 
         addTopic: (subject, name) => {
           const n = cleanName(name);
@@ -701,7 +684,8 @@ export const useAppStore = create<Store>()(
       // In the desktop app the record is the SQLite file (`src/db`); `localStorage` is only
       // where a browser session keeps it. The desktop store therefore persists nowhere
       // here — `db/boot.ts` loads it and `db/client.ts` writes it.
-      storage: isTauri() ? NO_STORAGE : createJSONStorage(() => localStorage),
+      // Connected to Supabase, the browser keeps none of it either (`src/cloud`).
+      storage: isTauri() || isCloud() ? NO_STORAGE : createJSONStorage(() => localStorage),
       // Only the record is saved — never `justDone` or anything else that is a moment.
       partialize: (s) => ({ data: s.data }),
       merge: (persisted, current) => ({

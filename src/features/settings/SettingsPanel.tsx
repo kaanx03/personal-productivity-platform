@@ -15,8 +15,12 @@ import { dataDir } from '../../lib/platform';
 import { toast } from '../../lib/toast';
 import { clearSample, hasStash, restoreData } from '../../store/sample';
 import { useAppStore } from '../../store/useAppStore';
+import { isCloud } from '../../cloud/config';
+import { AccountActions, CloudData } from './CloudData';
 import { DangerZone } from './DangerZone';
 import { DataSection } from './DataSection';
+
+const cloudOn = isCloud();
 
 /** The sections Settings can turn off, in header order. */
 const SECTION_CHOICES: { section: Section; label: MessageKey }[] = [
@@ -83,7 +87,10 @@ export function SettingsPanel({
   return (
     <Panel title={tx.t('settings.title')} onClose={onClose}>
       <div className="space-y-0">
-        <Row title={tx.t('settings.you')} body={tx.t('settings.youBody')}>
+        <Row
+          title={tx.t('settings.you')}
+          body={tx.t(cloudOn ? 'settings.youBodyCloud' : 'settings.youBody')}
+        >
           <div className="grid grid-cols-2 gap-3 max-w-[440px]">
             <TextInput
               value={firstDraft}
@@ -157,7 +164,7 @@ export function SettingsPanel({
             body={
               stashed
                 ? tx.t('settings.sampleOn')
-                : dir
+                : dir && !cloudOn
                   ? tx.t('settings.sampleNoStash')
                   : tx.t('settings.sampleNoStashWeb')
             }
@@ -192,14 +199,24 @@ export function SettingsPanel({
         ) : null}
 
         {/* Near the end, at the owner's request: where the record is, and everything about
-            it. Only in the desktop app; a browser has no file to keep. */}
-        {dir ? (
+            it. In your account when connected; else the desktop app's file (a browser in
+            development has no file to keep). */}
+        {cloudOn ? (
+          <>
+            <Row title={tx.t('settings.data')} body={tx.t('settings.dataBodyCloud')}>
+              <CloudData />
+            </Row>
+            <Row title={tx.t('cloud.account')} body={tx.t('cloud.accountBody')}>
+              <AccountActions />
+            </Row>
+          </>
+        ) : dir ? (
           <Row title={tx.t('settings.data')} body={tx.t('settings.dataBody')}>
             <DataSection dir={dir} />
           </Row>
         ) : null}
 
-        <DangerZone desktop={dir !== null} onDone={onClose} />
+        <DangerZone desktop={dir !== null && !cloudOn} cloud={cloudOn} onDone={onClose} />
       </div>
     </Panel>
   );

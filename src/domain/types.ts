@@ -1,3 +1,5 @@
+import type { TimerSettings } from './pomodoro';
+
 /** `check` is done/not done; `count` accumulates toward a numeric target. */
 export type HabitType = 'check' | 'count';
 
@@ -116,6 +118,35 @@ export type BurnMap = Record<string, BurnEntry[]>;
 
 
 
+
+/**
+ */
+  id: string;
+  /** The words, or a name for them. */
+  name: string;
+  target: number;
+  created: string;
+  days: Weekday[];
+  /** Anything to remember while saying it; empty when none. */
+  note: string;
+};
+
+/** Light, dark, or whatever the system is set to. */
+export type ThemeMode = 'light' | 'dark' | 'system';
+
+/**
+ * Choices about the app itself, kept with the record so they follow the person from device
+ * to device (October 2026). They were each device's own, in its browser storage; the first
+ * start on this version brings what a device had over (`withDevicePrefs`).
+ */
+export type Prefs = {
+  haptics: boolean;
+  theme: ThemeMode;
+  /** The focus timer's phases. */
+  timer: TimerSettings;
+  /** The picture behind the Study page, by name, or none. */
+  studyPicture: string | null;
+};
 
 // ── Study ────────────────────────────────────────────────────────────────
 
@@ -350,4 +381,6 @@ export type AppState = {
   currency: Currency;
   /** September 2026, additive: steps walked, one count a day (shown on Gym). */
   steps: StepsMap;
+  /** October 2026, additive: choices kept with the record rather than on one device. */
+  prefs: Prefs;
 };

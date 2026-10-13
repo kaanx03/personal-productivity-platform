@@ -17,6 +17,7 @@ import { QuitPage } from '../features/quit/QuitPage';
 import { SetupFlow } from '../features/setup/SetupFlow';
 import { StudyPage } from '../features/focus/StudyPage';
 import { StudyBackdrop } from '../features/focus/BackgroundPanel';
+import { BottomNav } from './BottomNav';
 import { useTimerEngine } from '../features/focus/useFocusTimer';
 import { useTray } from './useTray';
 import { useDarkMode } from '../lib/themePref';
@@ -76,6 +77,11 @@ export function App() {
     const root = document.documentElement;
     const apply = () => {
       root.dataset.theme = dark ? 'night' : '';
+      // A phone's browser bar (and an installed app's status bar) in the page's own canvas,
+      // whatever the system's mode: the chosen one may differ from it.
+      for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+        m.content = dark ? '#0c0b0a' : '#fbfaf7';
+      }
     };
     const modeChanged = lastDark.current !== dark;
     lastDark.current = dark;
@@ -142,8 +148,6 @@ export function App() {
 
   /**
    * The page remounts when the date rolls over, so every section re-reads "today" at
-   * in its records), and so do the habit wall and the day's figures. The focus timer is
-   * not in any page's state (`timerStore`), so a session that crosses midnight carries on.
    */
   const pageKey = `${view}:${dayKey}`;
   useEffect(() => {
@@ -219,7 +223,8 @@ export function App() {
             <StudyBackdrop on={view === 'study'} />
 
             {/* `mx-auto` — without it the whole app hugs the left edge of a wide window. */}
-            <main className="relative flex-1 w-full max-w-[1500px] mx-auto px-5 md:px-8 py-9 md:py-11">
+            {/* On a phone the page keeps clear of the bar at its foot (`BottomNav`). */}
+            <main className="relative flex-1 w-full max-w-[1500px] mx-auto px-4 md:px-8 pt-6 md:pt-11 pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-11">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={pageKey}
@@ -252,6 +257,8 @@ export function App() {
                 </motion.div>
               </AnimatePresence>
             </main>
+
+            <BottomNav view={view} onNavigate={navigate} />
 
             {/* One AnimatePresence for every sheet, so closing one and opening the next
             crossfades instead of cutting. */}
@@ -308,6 +315,7 @@ export function App() {
                 />
               ) : null}
             </AnimatePresence>
+
           </motion.div>
         )}
       </AnimatePresence>

@@ -16,6 +16,7 @@ import {
 import type { DayRating } from '../../domain/types';
 import { useI18n } from '../../i18n';
 import { smooth, stagger } from '../../lib/motion';
+import { usePhone } from '../../lib/usePhone';
 import { useAppStore } from '../../store/useAppStore';
 import { Insights } from './Insights';
 
@@ -153,7 +154,10 @@ function MoodPageInner({
 function MoodChart({ series }: { series: RatedDay[] }) {
   const [hovered, setHovered] = useState<number | null>(null);
   const shown = hovered !== null ? series[hovered] : null;
-  const labelEvery = series.length > 45 ? 15 : 5;
+  // Fewer dates under a phone's narrow chart; none so near the end that it runs into "Today".
+  const phone = usePhone();
+  const labelEvery = series.length > 45 ? (phone ? 30 : 15) : phone ? 10 : 5;
+  const labelled = (i: number) => i % labelEvery === 0 && series.length - 1 - i >= labelEvery * 0.6;
   const tx = useI18n();
 
   return (
@@ -193,6 +197,8 @@ function MoodChart({ series }: { series: RatedDay[] }) {
               className="relative flex-1 min-w-0 h-full flex items-end"
               onMouseEnter={() => setHovered(i)}
               onMouseLeave={() => setHovered(null)}
+              // A finger has no hover: a tap names the day instead.
+              onClick={() => setHovered(hovered === i ? null : i)}
             >
               {d.rating ? (
                 // Grown with `scaleY` from the baseline — transform only, so a range switch
@@ -222,7 +228,7 @@ function MoodChart({ series }: { series: RatedDay[] }) {
 
       <div className="relative h-4 mt-2" aria-hidden="true">
         {series.map((d, i) =>
-          i % labelEvery === 0 || d.current ? (
+          labelled(i) || d.current ? (
             <span
               key={d.key}
               className={`absolute top-0 font-ui text-meta whitespace-nowrap ${

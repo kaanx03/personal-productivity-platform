@@ -3,6 +3,8 @@ import { Button, IconButton } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icon';
 import { snappy } from '../lib/motion';
 import { navFor, type View } from './nav';
+import { SaveStatus } from './SaveStatus';
+import { isCloud } from '../cloud/config';
 import { FocusChip } from '../features/focus/FocusChip';
 import { useDarkMode, useThemeMode } from '../lib/themePref';
 import { useI18n } from '../i18n';
@@ -33,9 +35,9 @@ export function Header({ view, onNavigate, onAddHabit, onSettings }: HeaderProps
   const sections = useAppStore((s) => s.data.sections);
   const { t } = useI18n();
   return (
-    <header className="sticky top-0 z-40 bg-canvas border-b border-hairline transition-colors duration-3 ease-out">
+    <header className="sticky top-0 z-40 bg-canvas border-b border-hairline transition-colors duration-3 ease-out pt-[env(safe-area-inset-top)]">
       {/* Same container as `main`, so the mark sits directly above the first card. */}
-      <div className="h-16 w-full max-w-[1500px] mx-auto px-5 md:px-8 flex items-center gap-3 md:gap-6">
+      <div className="h-14 md:h-16 w-full max-w-[1500px] mx-auto px-4 md:px-8 flex items-center gap-2 md:gap-6">
         <motion.button
           type="button"
           onClick={() => onNavigate('today')}
@@ -45,17 +47,20 @@ export function Header({ view, onNavigate, onAddHabit, onSettings }: HeaderProps
           transition={snappy}
         >
           <span className="w-2.5 h-2.5 rounded-full bg-ink" />
-          <span className="hidden sm:inline font-display text-[19px] leading-none tracking-[-0.02em] text-ink">
+          <span className="font-display text-[19px] leading-none tracking-[-0.02em] text-ink">
             Aura
           </span>
         </motion.button>
+
+        {/* On a phone the pages are a bar at the foot (`BottomNav`); this space stays. */}
+        <span className="flex-1 md:hidden" aria-hidden="true" />
 
         {/* The tabs scroll sideways when there are more than fit — and a scroller clips on
             both axes, which cut the focus halo to two brackets either side of a tab. The
             padding gives the halo its 4px back; the negative margin keeps the layout. */}
         <nav
           aria-label={t('nav.pages')}
-          className="min-w-0 flex-1 overflow-x-auto no-scrollbar -m-1 p-1"
+          className="hidden md:block min-w-0 flex-1 overflow-x-auto no-scrollbar -m-1 p-1"
         >
           <ul className="flex items-center gap-0.5">
             {navFor(sections).map((item) => {
@@ -92,10 +97,17 @@ export function Header({ view, onNavigate, onAddHabit, onSettings }: HeaderProps
             hidden={view === 'study' || !sections.study}
             onOpen={() => onNavigate('study')}
           />
+          {isCloud() ? <SaveStatus /> : null}
           <ThemeToggle />
           <IconButton icon="tune" label={t('header.settings')} size="md" onClick={onSettings} />
           {view === 'today' ? (
-            <Button variant="primary" icon="add" onClick={onAddHabit}>
+            // Its words go on a phone, so its name is given outright.
+            <Button
+              variant="primary"
+              icon="add"
+              aria-label={t('header.newHabit')}
+              onClick={onAddHabit}
+            >
               <span className="hidden sm:inline">{t('header.newHabit')}</span>
             </Button>
           ) : null}

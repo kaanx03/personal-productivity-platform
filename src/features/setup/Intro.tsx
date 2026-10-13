@@ -1,17 +1,27 @@
 import { motion, type Variants } from 'motion/react';
 import { welcomePhoto } from '../../assets/backgrounds';
+import { isCloud } from '../../cloud/config';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
 import type { MessageKey } from '../../i18n/en';
 import { useI18n } from '../../i18n';
 import { smooth } from '../../lib/motion';
 
-/** What Aura is, in three lines: the promise the rest of the app keeps. */
-const POINTS: { icon: string; title: MessageKey; body: MessageKey }[] = [
-  { icon: 'lock', title: 'intro.privateTitle', body: 'intro.privateBody' },
-  { icon: 'wifi_off', title: 'intro.offlineTitle', body: 'intro.offlineBody' },
-  { icon: 'inventory_2', title: 'intro.keepTitle', body: 'intro.keepBody' },
-];
+/**
+ * What Aura is, in three lines: the promise the rest of the app keeps. Kept in an account,
+ * the promise is a different one (no "never leaves this computer", no "works offline").
+ */
+const POINTS: { icon: string; title: MessageKey; body: MessageKey }[] = isCloud()
+  ? [
+      { icon: 'lock', title: 'intro.privateTitle', body: 'intro.cloudPrivateBody' },
+      { icon: 'devices', title: 'intro.syncTitle', body: 'intro.syncBody' },
+      { icon: 'inventory_2', title: 'intro.keepTitle', body: 'intro.cloudKeepBody' },
+    ]
+  : [
+      { icon: 'lock', title: 'intro.privateTitle', body: 'intro.privateBody' },
+      { icon: 'wifi_off', title: 'intro.offlineTitle', body: 'intro.offlineBody' },
+      { icon: 'inventory_2', title: 'intro.keepTitle', body: 'intro.keepBody' },
+    ];
 
 /** The words arrive one after another, each rising a little; the photograph only fades. */
 const column: Variants = {
@@ -74,7 +84,7 @@ export function Intro({ onStart }: { onStart: () => void }) {
             {tx.t('intro.title')}
           </motion.h1>
           <motion.p variants={rise} className="mt-4 text-body text-ink-3 max-w-[44ch]">
-            {tx.t('intro.body')}
+            {tx.t(isCloud() ? 'intro.cloudBody' : 'intro.body')}
           </motion.p>
 
           <ul className="mt-10 space-y-6">

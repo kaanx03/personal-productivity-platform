@@ -114,7 +114,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 });
 
 const SIZES: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-button-sm',
+  sm: 'h-8 px-3 text-button-sm tap-pad',
   md: 'h-10 px-4 text-button',
   lg: 'h-11 px-5 text-button',
 };
@@ -184,7 +184,7 @@ export const IconButton = forwardRef<
   },
   ref,
 ) {
-  const box = size === 'lg' ? 'h-11 w-11' : size === 'md' ? 'h-10 w-10' : 'h-8 w-8';
+  const box = size === 'lg' ? 'h-11 w-11' : size === 'md' ? 'h-10 w-10' : 'h-8 w-8 tap-pad';
   const glyph = size === 'lg' ? 'text-[20px]' : size === 'md' ? 'text-[18px]' : 'text-[16px]';
 
   return (
