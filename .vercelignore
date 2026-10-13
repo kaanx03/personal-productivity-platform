@@ -13,3 +13,5 @@
 .env
 .env.*
 !.env.example
+/android
+/android-signing

@@ -1,0 +1,4 @@
+# Windows batch files keep their CRLF line ends (cmd misreads labels in LF ones), and the
+# Unix Gradle wrapper keeps LF.
+*.bat text eol=crlf
+gradlew text eol=lf

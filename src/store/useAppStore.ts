@@ -7,6 +7,9 @@ import {
   cleanInput,
   reorderGroup,
   withDone,
+  withoutDone,
+  withWeekCount,
+import { weekStart } from '../domain/focus';
 import { normalizePrefs } from '../domain/prefs';
 import {
   addDraftSet,
@@ -245,6 +248,7 @@ type Store = {
   setFocusOn: (dateKey: string, minutes: number, habitId?: string) => void;
 
 
+  /** Today's tick taken back: its count was undone below the target. */
 
   setPrefs: (patch: Partial<Prefs>) => void;
 
@@ -424,8 +428,14 @@ export const useAppStore = create<Store>()(
 
 
 
-          patch((d) => {
-          }),
+          const d = get().data;
+        },
+
+          const d = get().data;
+        },
+
+          const d = get().data;
+        },
 
         setPrefs: (p) => patch((d) => ({ prefs: normalizePrefs({ ...d.prefs, ...p }) })),
 

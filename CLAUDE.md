@@ -102,6 +102,7 @@ bring them back without asking.
 | Tray            | Tauri's own `tray-icon` feature — no extra crate                          |
 | Single instance | `tauri-plugin-single-instance` (approved September 2026)                  |
 | Cloud           | Supabase (Postgres + RLS, Auth with TOTP, Realtime, Edge Functions) via `@supabase/supabase-js` (approved October 2026); the CLI through `npx supabase` |
+| Android app     | Capacitor 8 (`@capacitor/core`, `android`, `cli`), with `@capacitor/haptics` and `@capacitor/app` (asked for by the owner, October 2026); versions pinned |
 | Dates           | date-fns (`en-US` locale)                                                 |
 | Font            | GT Standard (local, `src/assets/fonts`); Open Sans only as glyph fallback |
 | Text            | English only — every string in `src/i18n/en.ts`, no library               |
@@ -178,6 +179,7 @@ src/
 │                       #   ownBackgrounds (Study pictures one adds: the account's bucket, or IndexedDB),
 │                       #   deviceStore (one device's small things: storage, or memory with an account),
 │                       #   devicePrefs (old device choices, read once), usePhone (below `md`),
+│                       #   haptics (a vibration, the browser's or the phone's), android (every Capacitor call)
 └─ styles/              # index.css (system), fonts.css (GT Standard faces), tokens.test.ts
 ```
 
@@ -953,7 +955,10 @@ number; a new one needs only `pnpm images`). It is a device preference (`lib/stu
 - **It is the page's background, not the timer's.** It was first put in the timer's card
   alone, since the pictures are about 1200 to 1900px and soft across a wide window; the
   owner wanted the page, and the softness does not trouble him. `StudyBackdrop` is a fixed
-  box from under the header to the foot of the window, so the page scrolls over it. `App`
+  box as tall as the large viewport (`h-lvh`), so the page scrolls over it. It was pinned
+  to the foot of the window, and on a phone, where the address bar hides and comes back
+  as the page scrolls, it grew and shrank and the picture slid up and down under the page
+  (the owner, October 2026). `App`
   draws it ahead of `<main>`, which is `relative` so the page paints over it; not in the
   page, which arrives on a transform (a fixed box inside one is placed against it), and not
   on `<body>` at a negative z-index, where body's own canvas colour covered it. It fades in
@@ -1100,6 +1105,34 @@ The web app is for the phone first (the brief, October 2026); everything here is
 - **Save status** (`app/SaveStatus`, with an account): a cloud in the header, ticked, syncing,
   or struck through while a change waits; its words are its name.
 
+## The Android app
+
+The owner's phone (an older Xiaomi, Chrome) would not put the web app on its home screen,
+so it is also an APK (October 2026): **Capacitor**, the web app's own production build
+(`pnpm build`, with the account's settings) carried inside it and shown in Android's
+WebView. It is the phone web app in every way: the same code, the same account, the same
+rules (below `md`, `usePhone`). `pnpm android` (`scripts/android.ps1`) builds it, signs it
+and writes `android/Aura_<version>.apk`; changes to the app reach the phone only with a new
+APK, installed over the old one.
+
+- **Signed with a key of its own**, made by the first `pnpm android` in `android-signing/`
+  (a PKCS12 store and its passwords, never in git or on Vercel). An update must be signed
+  with the same key: keep a copy of that folder. Lost, the next APK is signed afresh and
+  the phone asks for the old one to be removed first (nothing is lost; the record is the
+  account's).
+- **Nothing of it leaves the phone**: `allowBackup` is off and the data extraction rules
+  exclude everything (the session lives in the WebView's storage); the release build's
+  WebView cannot be inspected from a computer; no plain http.
+- **Vibration** is the phone's own (`@capacitor/haptics`, through `lib/haptics.ts`), not
+  Chrome's, which is silent while the phone is.
+- **Its look**: the launcher icons and the launch screen are the mark (`pnpm
+  android-icons`, `scripts/android-icons.ps1`): a white dot on the ink, an adaptive icon
+  on Android 8 and later. Portrait only, as the web app's manifest. The header and the
+  bar at the foot keep clear of the system bars (`env(safe-area-inset-*)`), which
+  Capacitor fills in when the WebView draws edge to edge.
+- `android/` is the Capacitor project (committed; its copy of the build, `assets/public`,
+  is not). ESLint, Prettier and Vercel leave it alone.
+
 ## Commands
 
 ```
@@ -1112,6 +1145,8 @@ pnpm body         # rebuild src/assets/body.json — the body map drawing (Muscl
 pnpm foods        # rebuild src/assets/foods.json and food-micros.json from the USDA's FoodData Central (two CSV sets, cached)
 pnpm build        # typecheck + production bundle
 pnpm package      # the installer → src-tauri/target/release/bundle/nsis/
+pnpm android      # the Android app, signed → android/Aura_<version>.apk (needs the Android SDK and a JDK)
+pnpm android-icons  # redraw the Android launcher icons and launch screens
 pnpm lint         # ESLint
 pnpm format       # Prettier --write
 pnpm test         # Vitest

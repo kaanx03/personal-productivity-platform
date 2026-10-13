@@ -153,7 +153,12 @@ describe('focus and topics', () => {
   it('changes one, and reorders a time of day in its own places', () => {
     const st = useAppStore.getState();
     expect(b2.name).toBe('B2');
-    expect(b2.days).toEqual([5]);
+    expect(b2.days).toEqual([]);
+  });
+
+    const st = useAppStore.getState();
+    expect(Object.values(week.counts)).toEqual([40]);
+    // The same count again writes nothing.
   });
 
   it('keeps the vibration choice with the record', () => {

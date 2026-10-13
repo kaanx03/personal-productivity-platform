@@ -1,7 +1,7 @@
 {
   "name": "aura",
   "private": true,
-  "version": "0.3.3",
+  "version": "0.3.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -18,6 +18,8 @@
     "body": "node scripts/body.mjs",
     "owner": "node scripts/owner.mjs",
     "pwa-icons": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/pwa-icons.ps1",
+    "android": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/android.ps1",
+    "android-icons": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/android-icons.ps1",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"**/*.{ts,tsx,css,json,md}\"",
@@ -27,6 +29,10 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@capacitor/android": "8.5.2",
+    "@capacitor/app": "8.1.1",
+    "@capacitor/core": "8.5.2",
+    "@capacitor/haptics": "8.0.2",
     "@fontsource/open-sans": "^5.2.8",
     "@supabase/supabase-js": "^2.117.3",
     "@tauri-apps/api": "^2.12.0",
@@ -40,6 +46,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.5.2",
     "@eslint/js": "^9",
     "@tailwindcss/forms": "^0.5.10",
     "@tauri-apps/cli": "^2.12.0",

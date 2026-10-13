@@ -28,6 +28,12 @@ const SCRIM =
  * over it. A negative z-index on `<body>` was tried first: `html` and `body` both carry the
  * canvas colour, and body's covered it. Leaving the page, or choosing another picture,
  * fades it.
+ *
+ * Its height is the large viewport's (`lvh`), not the window's: on a phone the browser's
+ * address bar hides and comes back as the page scrolls, a box pinned to the foot of the
+ * window grew and shrank with it, and the picture, re-cropped each time, slid up and down
+ * under the page (the owner, October 2026). Sized to the largest the window gets, it never
+ * changes; the strip below the screen it may cover while the bar is out is not seen.
  */
 export function StudyBackdrop({ on }: { on: boolean }) {
   const picture = useStudyPicture();
@@ -36,7 +42,7 @@ export function StudyBackdrop({ on }: { on: boolean }) {
       {on && picture ? (
         <motion.div
           key={picture}
-          className="fixed inset-0 pointer-events-none"
+          className="fixed inset-x-0 top-0 h-lvh pointer-events-none"
           aria-hidden="true"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

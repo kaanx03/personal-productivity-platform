@@ -164,6 +164,7 @@ function Foot({ children }: { children: React.ReactNode }) {
 /**
  */
   const period = periodAt(times, hoursOf(new Date(now)));
+  const week = thisWeekKey();
   // Three names keep the card the height of its neighbours; the rest are counted below.
   const shown = list.slice(0, 3);
   const tx = useI18n();

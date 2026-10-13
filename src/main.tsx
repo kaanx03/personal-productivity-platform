@@ -5,6 +5,7 @@ import { isCloud } from './cloud/config';
 import { boot } from './db/boot';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { CloudGate, NotConnected } from './features/auth/CloudGate';
+import { listenForBack } from './lib/android';
 import { isTauri } from './lib/platform';
 import { isDarkMode, systemPrefersDark } from './lib/themePref';
 import { t } from './i18n';
@@ -57,6 +58,9 @@ if (import.meta.env.PROD && isTauri()) {
     }
   });
 }
+
+// The Android app's back button closes what is open before it ever leaves the app.
+listenForBack();
 
 /**
  * The record is loaded before the first render — from SQLite in the desktop app, from

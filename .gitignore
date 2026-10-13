@@ -41,3 +41,6 @@ scripts/icon-source.png
 !.env.example
 !supabase/.env.owner.example
 !supabase/functions/.env.example
+
+# The Android app's signing key and its passwords (scripts/android.ps1): never in git.
+/android-signing/

@@ -126,6 +126,9 @@ export type BurnMap = Record<string, BurnEntry[]>;
   name: string;
   target: number;
   created: string;
+  /**
+   * a count for the whole week. Kept so an older record (and its column) still reads.
+   */
   days: Weekday[];
   /** Anything to remember while saying it; empty when none. */
   note: string;
@@ -134,6 +137,11 @@ export type BurnMap = Record<string, BurnEntry[]>;
 /**
  * ticked once its count is met, so it is plain which are said. Only one day is ever held;
  * the next day starts with none, and no earlier day is kept.
+ */
+
+/**
+ * is a number said over the week, on any days, not a daily one on chosen days. `week` is
+ * the Monday it began; only this week is ever held, so no earlier week can be read back.
  */
 
 /** Light, dark, or whatever the system is set to. */

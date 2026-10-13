@@ -7,7 +7,17 @@ import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
   // The Supabase functions run on Deno, with their own types (`deno check`), not the app's.
-  { ignores: ['dist', 'coverage', 'src-tauri/target', 'src-tauri/gen', 'supabase/functions'] },
+  {
+    ignores: [
+      'dist',
+      'coverage',
+      'src-tauri/target',
+      'src-tauri/gen',
+      'supabase/functions',
+      // The Android app's project: its copy of the web build is not source.
+      'android',
+    ],
+  },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommendedTypeChecked],
