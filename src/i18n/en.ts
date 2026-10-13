@@ -950,8 +950,6 @@ export const en = {
   'auth.verifyBody': 'Open your authenticator app and type the six-digit code it shows for Aura.',
   'auth.badCode': 'That code did not work. Try the one showing now.',
   'auth.codeLength': 'The code is six digits.',
-  'auth.lostPhone':
-    'Lost the phone with the app? The authenticator can be reset from your computer: see the README.',
   'auth.newPasswordTitle': 'Choose a new password',
   'auth.newPasswordBody': 'Every device signed in with the old one keeps going until it signs out.',
   'auth.newPassword': 'New password',

@@ -224,7 +224,6 @@ export function Verify({ onDone }: { onDone: () => void }) {
       >
         {tx.t('auth.verify')}
       </Button>
-      <p className="mt-6 text-meta text-ink-3 text-center">{tx.t('auth.lostPhone')}</p>
       <BackToSignIn />
     </form>
   );
