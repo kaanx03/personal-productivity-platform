@@ -21,7 +21,8 @@
 **The wall's shape follows the count** (`wallFor` in `HabitsView`): one habit is a single
 large card centred at up to 880px (16:9), two split the width (3:2), three stand side by
 side (1:1), and from four on it is the old grid (5:4). `HabitCard` takes a `size`
-(`lg`/`md`/`sm`) that steps the padding and type up with the card. The stepper and the
+(`lg`/`md`/`sm`, and `xs` for a phone's two to a row) that steps the padding and type up
+with the card. The stepper and the
 Mark done / Undo button span the card at every size — `lg` once stopped them at 360px,
 and the owner wanted them as long as on the other cards. The stamp sits at 11% from the top
 and 10% from the right, which keeps it clear of the title row and the streak on every card
@@ -639,7 +640,12 @@ its foot while there is more; an empty meal holds the place with a dashed Add fo
 **Steps** (`domain/steps.ts`, `StepsCard` on Gym, September 2026): one count a day, typed
 once off a phone and **set, not added to** (`setSteps`, whole, 0–100,000; zero clears the
 day). A habit counted in `steps` reads it (`links.ts`), so the walk card and the Gym card
-are the same number; its goal is the Gym card's goal (`stepsGoal`). Ink, a total.
+are the same number; its goal is the Gym card's goal (`stepsGoal`). Ink, a total. **Both
+ways, always** (the owner, October 2026: Today showed 7,240 from the walk's own entry and
+Gym showed nothing): the Gym card and the steps report read `useSteps()`, the counts with
+a walk habit's own entry folded in where larger (`effectiveSteps`, the mirror of
+`effectiveLogs`), and `setSteps`, from either card, clears every walk habit's own entry
+for that day, so a lower count typed on Gym is not held up by an old one.
 
 **Name and greeting.** The first name (`profile.firstName`, used as typed, max 40) turns
 Today's eyebrow into "Good morning, Kaan · Monday, 28 September" (`dayPart` in `domain/dates.ts`: morning
@@ -806,7 +812,10 @@ a change of tab.
 muscle (all six always shown; one with nothing trained is disabled and says so), then one
 of its trained lifts from a strip of pills that scrolls sideways (a vertical wheel scrolls
 it too); the chosen lift is charted with the heaviest weight per session, the best ever,
-the Epley estimated 1RM, and every session in a box that scrolls inside itself. It used to
+the change since the first, the session that moved the most in all (**Most volume**, sets ×
+reps × kg), and every session in a box that scrolls inside itself. **No estimated 1RM**:
+Epley's figure stood where Most volume is, and the owner found it meaningless and had it
+removed from the app and the domain (October 2026). It used to
 list every lift down the left side, so each new exercise made the card a row taller.
 Changes are first-to-latest. A single session or a single weigh-in is drawn as a point
 with its value, never an empty box.
@@ -1045,7 +1054,8 @@ record in a browser).
 - **Settings, connected**: no Your data at all (the owner had it taken out, October 2026:
   the record is not on the computer any more, so a section about keeping it there, its copies
   as files included, said nothing he wanted). **Account** signs out here or everywhere
-  (`AccountActions`); Start over clears the account, on every device. The header's cloud
+  (`AccountActions`), the last thing in Settings, under the Danger zone (the owner, on
+  the phone and the desktop alike); Start over clears the account, on every device. The header's cloud
   says whether every change is saved. The SQLite copy flows, daily backups and the move of
   a desktop file's record from Settings are the unconnected app's (the first sign-in still
   offers the move, `MoveRecord`, while the account is empty). The free plan keeps no backups
@@ -1072,6 +1082,17 @@ The web app is for the phone first (the brief, October 2026); everything here is
   `IconButton` at `sm`, the stepper's ±, the food remove). A control shown only on hover
   (a habit card's ⋯, a food's ×, a topic's Remove) is always shown where there is no hover
   (`[@media(hover:none)]:opacity-100`). Today's + names itself (its word hides on a phone).
+- **Less on a phone** (the owner, October 2026; each below `md` only, through `usePhone`):
+  - Today: **no Overview** (the report cards; the bar at the foot reaches every page), and
+    under the wall neither **Not today** nor the "archived habits" link: a habit not due
+    today, or archived, is reached from the desktop.
+  - Study: the week's three figures at `num-md` on one line, "Per day" for "Daily
+    average" (it broke over two lines and the boxes stood taller than their figures).
+  - Gym: the hero is the week and the body map; New bests, Latest best, This month and the
+    body weight are the wider window's. The map shows **the week, with no switch and nothing
+    over it** (its label and the Less/More shades were taken off; the week is said to a
+    screen reader), and the week's strip spans the hero, so the two share their edges (a
+    strip at the left over a map and its label centred read as two layouts). Progress shows Best ever and Since first only, and no list of sessions.
 - **Installable** (`public/manifest.webmanifest`, `pnpm pwa-icons` for the 192/512, maskable
   and Apple icons; standalone, portrait). No service worker (see _Cloud_). `theme-color`
   follows the chosen mode (`App`). Checked at 390 and 360 wide, light and dark: nothing

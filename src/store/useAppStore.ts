@@ -3,6 +3,10 @@ import { createJSONStorage, persist, type PersistStorage } from 'zustand/middlew
 import { withDay, type Flow, type Symptom } from '../domain/cycle';
 import { dkey, today } from '../domain/dates';
 import { isRating } from '../domain/days';
+import {
+  cleanInput,
+  reorderGroup,
+  withDone,
 import { normalizePrefs } from '../domain/prefs';
 import {
   addDraftSet,
@@ -16,6 +20,7 @@ import {
   workoutsFromLifts,
 } from '../domain/gym';
 import { habitValue, isDone, normalizeValue } from '../domain/habits';
+import { linkOf } from '../domain/links';
 import { cleanName, studiedTopic } from '../domain/study';
 import { cleanCost, isQuitKind, slip } from '../domain/quit';
 import { cleanSteps, normalizeSteps } from '../domain/steps';
@@ -259,10 +264,11 @@ type Store = {
   setWeight: (kg: number, dateKey?: string) => void;
   /**
    * A day's steps, set outright — the count is the phone's, typed once. Whole, never below
-   * zero; zero clears the day. From a steps habit's card, that habit's own manual entry for
-   * the day is cleared too, as `setFocusOn` does, or it would hold the value up.
+   * zero; zero clears the day. Every steps habit's own manual entry for the day is cleared
+   * too, from its card or from the Gym page alike: either view takes the larger of the two
+   * (`effectiveLogs`, `effectiveSteps`), so an old entry would hold the count up on both.
    */
-  setSteps: (count: number, dateKey?: string, habitId?: string) => void;
+  setSteps: (count: number, dateKey?: string) => void;
 
   /** Returns the new exercise's id, or an existing one with the same name. */
   addExercise: (name: string, muscle: Muscle) => string;
@@ -418,6 +424,9 @@ export const useAppStore = create<Store>()(
 
 
 
+          patch((d) => {
+          }),
+
         setPrefs: (p) => patch((d) => ({ prefs: normalizePrefs({ ...d.prefs, ...p }) })),
 
         addTopic: (subject, name) => {
@@ -481,17 +490,20 @@ export const useAppStore = create<Store>()(
           patch((d) => ({ weights: { ...d.weights, [k]: Math.round(kg * 10) / 10 } }));
         },
 
-        setSteps: (count, dateKey, habitId) => {
+        setSteps: (count, dateKey) => {
           if (!Number.isFinite(count)) return;
           const k = dateKey ?? todayKey();
           const n = cleanSteps(count);
           patch((d) => {
             const rest = { ...d.steps };
             delete rest[k];
-            const logs =
-              habitId && d.logs[k]?.[habitId]
-                ? { ...d.logs, [k]: { ...d.logs[k], [habitId]: 0 } }
-                : d.logs;
+            const held = d.habits.filter((h) => linkOf(h) === 'steps' && d.logs[k]?.[h.id]);
+            const logs = held.length
+              ? {
+                  ...d.logs,
+                  [k]: { ...d.logs[k], ...Object.fromEntries(held.map((h) => [h.id, 0])) },
+                }
+              : d.logs;
             return { steps: n > 0 ? { ...d.steps, [k]: n } : rest, logs };
           });
         },

@@ -28,7 +28,6 @@ import {
   workoutsFromLifts,
   workoutsOn,
   byExercise,
-  e1rm,
   entryLabel,
   entryVolume,
   kgLabel,
@@ -111,19 +110,6 @@ describe('normalizeLift', () => {
   });
 });
 
-describe('e1rm', () => {
-  it('uses Epley', () => {
-    expect(e1rm(100, 5)).toBe(116.7);
-    expect(e1rm(80, 8)).toBe(101.3);
-  });
-
-  it('takes a single as it is, and gives nothing for bodyweight or no reps', () => {
-    expect(e1rm(140, 1)).toBe(140);
-    expect(e1rm(0, 10)).toBe(0);
-    expect(e1rm(60, 0)).toBe(0);
-  });
-});
-
 describe('volume and sets', () => {
   it('multiplies sets, reps and weight', () => {
     expect(entryVolume(line('x', 'squat', 3, 5, 100))).toBe(1500);
@@ -152,8 +138,6 @@ describe('sessionsOf', () => {
     expect(bench[1].topKg).toBe(80);
     expect(bench[1].sets).toBe(4);
     expect(bench[1].volume).toBe(240 + 1740);
-    // The single at 80 is the best estimate that day, not the heavier-volume back-offs.
-    expect(bench[1].bestE1rm).toBe(Math.max(e1rm(80, 3), e1rm(72.5, 8)));
   });
 
   it('is empty for an exercise never done', () => {
@@ -169,11 +153,29 @@ describe('progressOf', () => {
     expect(p.best).toEqual({ kg: 80, key: '2025-09-08' });
   });
 
+  it('finds the session that moved the most in all, the earlier one when tied', () => {
+    // 4×8×70 = 2240, then 240 + 1740 = 1980, then 4×8×75 = 2400.
+    expect(progressOf(sessionsOf(lifts, 'bench-press')).mostVolume).toEqual({
+      kg: 2400,
+      key: '2025-09-22',
+    });
+    const tied = progressOf(
+      sessionsOf(
+        {
+          '2025-09-01': [line('a', 'squat', 3, 5, 100)],
+          '2025-09-08': [line('b', 'squat', 5, 3, 100)],
+        },
+        'squat',
+      ),
+    );
+    expect(tied.mostVolume).toEqual({ kg: 1500, key: '2025-09-01' });
+  });
+
   it('says nothing about change with a single session', () => {
     const p = progressOf(sessionsOf({ '2025-09-01': [line('a', 'squat', 3, 5, 100)] }, 'squat'));
     expect(p.change).toBeUndefined();
-    expect(p.e1rmChange).toBeUndefined();
     expect(p.best?.kg).toBe(100);
+    expect(p.mostVolume).toEqual({ kg: 1500, key: '2025-09-01' });
   });
 
   it('handles no sessions at all', () => {

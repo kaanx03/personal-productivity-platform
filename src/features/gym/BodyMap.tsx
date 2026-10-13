@@ -15,6 +15,7 @@ import {
 import { SCALE } from '../../domain/scale';
 import type { Exercise, LiftMap } from '../../domain/types';
 import { useI18n } from '../../i18n';
+import { usePhone } from '../../lib/usePhone';
 
 type View = { vb: string; parts: Record<string, string[]> };
 type Drawing = { male: { front: View; back: View }; female: { front: View; back: View } };
@@ -52,7 +53,10 @@ export function BodyMap({
   female: boolean;
 }) {
   const tx = useI18n();
-  const [period, setPeriod] = useState<MusclePeriod>('week');
+  const [picked, setPeriod] = useState<MusclePeriod>('week');
+  // A phone shows the week, with nothing to choose (the owner, October 2026).
+  const phone = usePhone();
+  const period: MusclePeriod = phone ? 'week' : picked;
   const [shapes, setShapes] = useState<Drawing | null>(null);
 
   useEffect(() => {
@@ -89,6 +93,22 @@ export function BodyMap({
     }),
   ) as Record<BodyMuscle, string>;
   const body = shapes ? (female ? shapes.female : shapes.male) : null;
+  const legend = (
+    <div
+      className="flex items-center gap-2 font-ui text-label uppercase text-white/60"
+      aria-hidden="true"
+    >
+      {tx.t('bodyMap.less')}
+      {([1, 2, 3] as const).map((l) => (
+        <span
+          key={l}
+          className="w-4 h-2.5 rounded-sm"
+          style={{ backgroundColor: GREEN, opacity: SHADE[l] }}
+        />
+      ))}
+      {tx.t('bodyMap.more')}
+    </div>
+  );
 
   return (
     // One width whatever it says: the hero's right column is sized by this, and when the
@@ -98,30 +118,38 @@ export function BodyMap({
       className="flex flex-col items-center gap-4 w-full lg:w-[340px]"
       aria-label={tx.t('bodyMap.aria')}
     >
-      <div
-        role="group"
-        aria-label={tx.t('bodyMap.period')}
-        className="flex items-center gap-0.5 rounded-full bg-white/10 p-1"
-      >
-        {MUSCLE_PERIODS.map((p) => (
-          <button
-            key={p}
-            type="button"
-            aria-pressed={p === period}
-            onClick={() => setPeriod(p)}
-            className={`h-7 px-3 rounded-full font-ui text-meta transition-colors duration-2 ease-out ${
-              p === period
-                ? 'bg-white text-on-white'
-                : 'text-white/70 hover:text-white hover:bg-white/10'
-            }`}
-          >
-            {tx.t(`bodyMap.${p}`)}
-          </button>
-        ))}
-      </div>
+      {phone ? (
+        // On a phone the map stands alone under the week, with no label or shades over it
+        // (the owner, October 2026); a screen reader still hears which week it is.
+        <p className="sr-only">{tx.t('bodyMap.thisWeek')}</p>
+      ) : (
+        <div
+          role="group"
+          aria-label={tx.t('bodyMap.period')}
+          className="flex items-center gap-0.5 rounded-full bg-white/10 p-1"
+        >
+          {MUSCLE_PERIODS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={p === period}
+              onClick={() => setPeriod(p)}
+              className={`h-7 px-3 rounded-full font-ui text-meta transition-colors duration-2 ease-out ${
+                p === period
+                  ? 'bg-white text-on-white'
+                  : 'text-white/70 hover:text-white hover:bg-white/10'
+              }`}
+            >
+              {tx.t(`bodyMap.${p}`)}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {/* Both figures keep their height while the drawing loads, so nothing below moves. */}
-      <div className="flex items-end justify-center gap-6 h-[296px]">
+      {/* Both figures keep their height while the drawing loads, so nothing below moves. On
+          a narrow phone they are drawn smaller (68% of the screen's width at most): at 360px
+          the pair at full height was wider than the hero and was cut at its right edge. */}
+      <div className="flex items-end justify-center gap-6 h-[calc(min(272px,68vw)_+_24px)]">
         {body ? (
           <>
             <Figure
@@ -135,20 +163,7 @@ export function BodyMap({
         ) : null}
       </div>
 
-      <div
-        className="flex items-center gap-2 font-ui text-label uppercase text-white/60"
-        aria-hidden="true"
-      >
-        {tx.t('bodyMap.less')}
-        {([1, 2, 3] as const).map((l) => (
-          <span
-            key={l}
-            className="w-4 h-2.5 rounded-sm"
-            style={{ backgroundColor: GREEN, opacity: SHADE[l] }}
-          />
-        ))}
-        {tx.t('bodyMap.more')}
-      </div>
+      {phone ? null : legend}
       {/* The shades in words, for a screen reader; each muscle also names its sets on hover. */}
       <p className="sr-only">
         {ranked.length
@@ -206,7 +221,7 @@ function FigureInner({
           the page with no map at all costs. The owner felt it as the whole page stalling. */}
       <svg
         viewBox={view.vb}
-        className="h-[272px] w-auto"
+        className="h-[min(272px,68vw)] w-auto"
         style={{ willChange: 'transform', contain: 'paint' }}
         role="img"
         aria-label={title}

@@ -16,6 +16,7 @@ import {
 import { MUSCLES, type Exercise, type LiftMap, type Muscle } from '../../domain/types';
 import { useI18n } from '../../i18n';
 import { smooth } from '../../lib/motion';
+import { usePhone } from '../../lib/usePhone';
 
 type Trained = { exercise: Exercise; sessions: Session[]; progress: LiftProgress };
 
@@ -24,8 +25,10 @@ type Trained = { exercise: Exercise; sessions: Session[]; progress: LiftProgress
  *
  * Pick a muscle, then one of the lifts you have trained for it, and the card charts it:
  * the heaviest weight moved in each session (the number a lifter remembers), the best
- * ever, and the estimated one-rep max for comparing a set of eight with a set of three.
- * Read from saved workouts only. Changes are signed, never coloured.
+ * ever, the change since the first, and the session that moved the most in all. (An
+ * estimated one-rep max stood in that last place; the owner had it removed.) On a phone,
+ * the best and the change alone, and no list of sessions. Read from saved workouts only.
+ * Changes are signed, never coloured.
  *
  * The card is one height whatever the history holds. It used to list every lift down its
  * left side, so each new exercise made the card — and the page — a row taller. The six
@@ -195,6 +198,7 @@ function Detail({ item }: { item: Trained }) {
   const { exercise, sessions, progress: p } = item;
   const recent = [...sessions].reverse();
   const tx = useI18n();
+  const phone = usePhone();
 
   return (
     <div className="mt-5 pt-5 border-t border-hairline">
@@ -206,11 +210,13 @@ function Detail({ item }: { item: Trained }) {
       <div className="mt-4 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-5 lg:gap-7">
         <div className="min-w-0">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Stat
-              label={tx.t('progress.heaviest')}
-              value={kgLabel(p.latest!.topKg)}
-              note={tx.shortDate(p.latest!.date.getTime())}
-            />
+            {phone ? null : (
+              <Stat
+                label={tx.t('progress.heaviest')}
+                value={kgLabel(p.latest!.topKg)}
+                note={tx.shortDate(p.latest!.date.getTime())}
+              />
+            )}
             <Stat
               label={tx.t('progress.best')}
               value={kgLabel(p.best!.kg)}
@@ -225,15 +231,13 @@ function Detail({ item }: { item: Trained }) {
                   : tx.t('progress.afterOne')
               }
             />
-            <Stat
-              label={tx.t('progress.e1rm')}
-              value={p.latest!.bestE1rm ? kgLabel(p.latest!.bestE1rm) : '–'}
-              note={
-                p.e1rmChange !== undefined
-                  ? tx.t('progress.changeSinceFirst', { change: signedKg(p.e1rmChange) })
-                  : '–'
-              }
-            />
+            {phone ? null : (
+              <Stat
+                label={tx.t('progress.mostVolume')}
+                value={`${tx.num(p.mostVolume!.kg)} kg`}
+                note={tx.shortDate(pkey(p.mostVolume!.key).getTime())}
+              />
+            )}
           </div>
 
           <div className="mt-5">
@@ -247,8 +251,8 @@ function Detail({ item }: { item: Trained }) {
           </div>
         </div>
 
-        {/* Every session, newest first, in a box of its own height. */}
-        <div className="min-w-0 flex flex-col">
+        {/* Every session, newest first, in a box of its own height. Not on a phone. */}
+        <div className={`min-w-0 flex-col ${phone ? 'hidden' : 'flex'}`}>
           <p className="font-ui text-label uppercase text-ink-3">{tx.t('progress.sessions')}</p>
           <ul className="mt-1 h-[240px] lg:h-auto lg:flex-1 lg:min-h-0 lg:basis-0 overflow-y-auto scroll-inset pr-1">
             {recent.map((s) => (

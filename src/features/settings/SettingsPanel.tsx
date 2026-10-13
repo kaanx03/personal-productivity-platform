@@ -198,22 +198,25 @@ export function SettingsPanel({
           </Row>
         ) : null}
 
-        {/* Near the end, at the owner's request: where the record is, and everything about
-            it. Connected, the record is the account's and nothing is kept on the device, so
-            only signing out is here (the owner had Your data taken out, October 2026);
-            otherwise the desktop app's file and its copies (a browser in development has no
-            file to keep). */}
-        {cloudOn ? (
-          <Row title={tx.t('cloud.account')} body={tx.t('cloud.accountBody')}>
-            <AccountActions />
-          </Row>
-        ) : dir ? (
+        {/* Near the end, at the owner's request: the desktop app's file and its copies (a
+            browser in development has no file to keep). Connected, the record is the
+            account's and nothing is kept on the device, so there is none of this (the owner
+            had Your data taken out, October 2026). */}
+        {!cloudOn && dir ? (
           <Row title={tx.t('settings.data')} body={tx.t('settings.dataBody')}>
             <DataSection dir={dir} />
           </Row>
         ) : null}
 
         <DangerZone desktop={dir !== null && !cloudOn} cloud={cloudOn} onDone={onClose} />
+
+        {/* Signing out is the very last thing, under the Danger zone (the owner, October
+            2026, on the phone and the desktop alike). */}
+        {cloudOn ? (
+          <Row title={tx.t('cloud.account')} body={tx.t('cloud.accountBody')}>
+            <AccountActions />
+          </Row>
+        ) : null}
       </div>
     </Panel>
   );

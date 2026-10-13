@@ -134,7 +134,11 @@ export function FocusWeek() {
       <div className="mt-5 grid grid-cols-3 gap-3">
         <Figure label={tx.t('common.today')} minutes={todayMinutes} />
         <Figure label={tx.t('week.title')} minutes={focusTotal(days)} />
-        <Figure label={tx.t('week.dailyAvg')} minutes={focusAverage(days)} />
+        <Figure
+          label={tx.t('week.dailyAvg')}
+          short={tx.t('week.dailyAvgShort')}
+          minutes={focusAverage(days)}
+        />
       </div>
 
       {/* A chart is a picture of a table; the table is what a screen reader gets. */}
@@ -366,12 +370,26 @@ export function FocusWeek() {
  * `2h 15m` reads as a glitch rather than as something you earned. `AnimatedNumber` skips
  * the count for changes of a minute or two, so only a real jump is worth watching.
  */
-function Figure({ label, minutes }: { label: string; minutes: number }) {
+/**
+ * One figure of the week. On a phone a third of the card is narrow: "2h 30m" at the large
+ * size broke over two lines and "Daily average" with it, and the three boxes stood taller
+ * than the figures needed. There they take the smaller size, a shorter label, and one line.
+ */
+function Figure({ label, short, minutes }: { label: string; short?: string; minutes: number }) {
   const { duration } = useI18n();
   return (
     <div className="rounded bg-surface-sunken px-3 py-3">
-      <p className="font-ui text-label uppercase text-ink-3">{label}</p>
-      <p className="figure text-num-lg text-ink mt-1.5">
+      <p className="font-ui text-label uppercase text-ink-3 truncate">
+        {short ? (
+          <>
+            <span className="md:hidden">{short}</span>
+            <span className="hidden md:inline">{label}</span>
+          </>
+        ) : (
+          label
+        )}
+      </p>
+      <p className="figure text-num-md md:text-num-lg text-ink mt-1.5 whitespace-nowrap">
         <AnimatedNumber value={minutes} step={1} format={duration} />
       </p>
     </div>

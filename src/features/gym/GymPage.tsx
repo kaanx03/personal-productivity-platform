@@ -19,6 +19,7 @@ import { latestWeight, weightSeries } from '../../domain/nutrition';
 import type { Workout } from '../../domain/types';
 import { useI18n } from '../../i18n';
 import { smooth } from '../../lib/motion';
+import { usePhone } from '../../lib/usePhone';
 import { useAppStore } from '../../store/useAppStore';
 import { BodyMap } from './BodyMap';
 import { Progress } from './Progress';
@@ -69,6 +70,7 @@ function GymPageInner() {
   const sex = useAppStore((s) => s.data.profile.sex);
 
   const tx = useI18n();
+  const phone = usePhone();
   const t = todayFn();
   const key = dkey(t);
 
@@ -172,7 +174,7 @@ function GymPageInner() {
 
         {/* The week on the left, the muscles the training worked on the right (one fixed
             width, so logging a set never moves it); under it on a narrower window. */}
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 lg:items-center">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 lg:items-center">
           <div className="min-w-0">
             <p className="font-ui text-label uppercase text-white/70">
               {tx.t('gym.eyebrow', { date: tx.longDate(t) })}
@@ -181,8 +183,9 @@ function GymPageInner() {
 
             <div className="mt-7 flex flex-wrap gap-x-10 gap-y-6">
               {/* The week against the plan. The line under the strip ("3 more days to go")
-                  was removed at the owner's request. */}
-              <div className="min-w-0">
+                  was removed at the owner's request. On a phone the strip spans the hero, as
+                  the body map under it does, so the two share both edges. */}
+              <div className={phone ? 'w-full' : 'min-w-0'}>
                 <p className="font-ui text-label uppercase text-white/70">
                   {plan.total === null || !planHabit
                     ? tx.tn('gym.trainedDays', plan.done)
@@ -192,7 +195,7 @@ function GymPageInner() {
                         total: plan.total,
                       })}
                 </p>
-                <div className="mt-2 flex gap-1.5">
+                <div className={phone ? 'mt-2.5 grid grid-cols-7 gap-2' : 'mt-2 flex gap-1.5'}>
                   {week.map((d, i) => {
                     const onPlan = planned.size > 0 && planned.has(pkey(d.key).getDay());
                     const names = dayTitles[d.key]?.join(' + ');
@@ -200,7 +203,7 @@ function GymPageInner() {
                       <span key={d.key} className="flex flex-col items-center gap-1">
                         <span
                           title={names ?? (onPlan ? tx.t('gym.planned') : undefined)}
-                          className={`w-6 h-6 rounded-sm ${
+                          className={`${phone ? 'w-full h-8 rounded' : 'w-6 h-6 rounded-sm'} ${
                             d.trained
                               ? 'bg-white'
                               : onPlan
@@ -225,40 +228,52 @@ function GymPageInner() {
                 </div>
               </div>
 
-              {/* How many lifts went heavier than ever this week, the open workout included,
+              {/* On a phone the hero is the week and the body map alone (the owner, October
+                  2026); the figures below are the wider window's. */}
+              {phone ? null : (
+                <>
+                  {/* How many lifts went heavier than ever this week, the open workout included,
                   and which. */}
-              <HeroStat
-                label={tx.t('gym.bests')}
-                note={
-                  bests.length
-                    ? bests
-                        .slice(0, 2)
-                        .map((b) => `${nameOf(b.exerciseId)} ${kgLabel(b.kg)}`)
-                        .concat(bests.length > 2 ? [tx.t('gym.more', { n: bests.length - 2 })] : [])
-                        .join(' · ')
-                    : tx.t('gym.bestsNone')
-                }
-              >
-                <AnimatedNumber value={bests.length} step={1} format={(v) => tx.num(v)} />
-              </HeroStat>
+                  <HeroStat
+                    label={tx.t('gym.bests')}
+                    note={
+                      bests.length
+                        ? bests
+                            .slice(0, 2)
+                            .map((b) => `${nameOf(b.exerciseId)} ${kgLabel(b.kg)}`)
+                            .concat(
+                              bests.length > 2 ? [tx.t('gym.more', { n: bests.length - 2 })] : [],
+                            )
+                            .join(' · ')
+                        : tx.t('gym.bestsNone')
+                    }
+                  >
+                    <AnimatedNumber value={bests.length} step={1} format={(v) => tx.num(v)} />
+                  </HeroStat>
 
-              {/* The latest time a lift went heavier than ever: the weight, the lift, when.
+                  {/* The latest time a lift went heavier than ever: the weight, the lift, when.
                   Not shown until there is one; "– None yet" was removed at the owner's word. */}
-              {best ? (
-                <HeroStat
-                  label={tx.t('gym.latestBest')}
-                  note={`${nameOf(best.exerciseId)} · ${whenWord(best.key)}`}
-                >
-                  {kgLabel(best.kg)}
-                </HeroStat>
-              ) : null}
+                  {best ? (
+                    <HeroStat
+                      label={tx.t('gym.latestBest')}
+                      note={`${nameOf(best.exerciseId)} · ${whenWord(best.key)}`}
+                    >
+                      {kgLabel(best.kg)}
+                    </HeroStat>
+                  ) : null}
 
-              {/* Days trained this month, against last month. */}
-              <HeroStat label={tx.t('gym.thisMonth')} note={tx.tn('gym.lastMonth', lastMonth)}>
-                <AnimatedNumber value={thisMonth} step={1} format={(v) => tx.tn('count.day', v)} />
-              </HeroStat>
+                  {/* Days trained this month, against last month. */}
+                  <HeroStat label={tx.t('gym.thisMonth')} note={tx.tn('gym.lastMonth', lastMonth)}>
+                    <AnimatedNumber
+                      value={thisMonth}
+                      step={1}
+                      format={(v) => tx.tn('count.day', v)}
+                    />
+                  </HeroStat>
+                </>
+              )}
             </div>
-            {weight ? (
+            {weight && !phone ? (
               <p className="mt-5 font-ui text-meta text-white/70">
                 {tx.t('gym.bodyWeight')}{' '}
                 <span className="text-white">{tx.fixed(weight.kg, 1)} kg</span>

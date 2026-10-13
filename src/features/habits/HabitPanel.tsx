@@ -25,8 +25,11 @@ import { useHabitLogs, useLinkSources } from './useHabitLogs';
 
 /**
  * The pictures in the order the sheet offers them: first the ones that tie a habit to
- * `CATEGORIES` lists them (the owner's request, October 2026).
+ * then the rest as `CATEGORIES` lists them (the owner's request, October 2026).
  */
+
+/** What the walking picture sets: a count in steps, which is what links a habit to them. */
+const STEPS_PRESET = UNIT_PRESETS.find((p) => p.unit === 'steps')!;
 const PICTURES: readonly HabitCategory[] = [
   ...TIED,
   ...CATEGORIES.filter((c) => !TIED.includes(c)),
@@ -186,7 +189,15 @@ export function HabitPanel({
                     aria-pressed={selected}
                     aria-label={t(`category.${c}`)}
                     title={t(`category.${c}`)}
-                    onClick={() => setCategory(c)}
+                    onClick={() => {
+                      setCategory(c);
+                      // The walking picture is the steps habit (the owner, October 2026):
+                      // picking it counts in steps at once, which links it to the Gym's.
+                      if (c === 'steps') {
+                        setType('count');
+                        applyUnitPreset(STEPS_PRESET);
+                      }
+                    }}
                     className="pressable relative aspect-square rounded-sm overflow-hidden bg-surface-sunken"
                     style={{
                       boxShadow: selected

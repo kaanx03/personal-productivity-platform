@@ -30,7 +30,7 @@ import { dueOn } from '../../domain/weekly';
 import { smooth, stagger } from '../../lib/motion';
 import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
-import { useHabitLogs } from './useHabitLogs';
+import { useHabitLogs, useSteps } from './useHabitLogs';
 
 /**
  * The rest of the day, one card per page, under the habits.
@@ -342,7 +342,7 @@ function GymReport({ index, onOpen }: { index: number; onOpen: () => void }) {
 
 /** Steps today against the walk's goal, if a habit gives one, and the week behind them. */
 function StepsReport({ index, onOpen }: { index: number; onOpen: () => void }) {
-  const steps = useAppStore((s) => s.data.steps);
+  const steps = useSteps();
   const habits = useAppStore((s) => s.data.habits);
   const t = todayFn();
   const count = stepsOn(steps, dkey(t));

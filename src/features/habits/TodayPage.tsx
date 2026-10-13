@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import type { View } from '../../app/nav';
 import type { DayRating, Habit } from '../../domain/types';
+import { usePhone } from '../../lib/usePhone';
 import { useAppStore } from '../../store/useAppStore';
 import { CloseDayCard } from '../mood/CloseDayCard';
 import { DayHeader } from './DayHeader';
@@ -26,6 +27,8 @@ function TodayPageInner({
   onNavigate: (view: View) => void;
 }) {
   const moodOn = useAppStore((s) => s.data.sections.mood);
+  // No report cards on a phone (the owner, October 2026): the pages are a press away on
+  const phone = usePhone();
   return (
     <>
       <DayHeader />
@@ -36,7 +39,7 @@ function TodayPageInner({
         onNavigate={onNavigate}
         onCloseDay={onCloseDay}
       />
-      <Overview onNavigate={onNavigate} />
+      {phone ? null : <Overview onNavigate={onNavigate} />}
     </>
   );
 }

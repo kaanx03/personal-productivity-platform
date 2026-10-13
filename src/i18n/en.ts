@@ -149,7 +149,7 @@ export const en = {
   'linkHint.focus': 'Counts your Study timer.',
   'linkHint.gym': 'Done on days you log a workout.',
   'linkHint.journal': "Done when you write in the day's journal.",
-  'linkHint.steps': 'Counts the steps you log on the Gym page.',
+  'linkHint.steps': 'Linked to your steps on the Gym page.',
 
   // ── Photos ──
   'category.run': 'Running',
@@ -259,6 +259,7 @@ export const en = {
   'week.correct': 'Correct focus time',
   'week.cancel': 'Cancel correction',
   'week.dailyAvg': 'Daily average',
+  'week.dailyAvgShort': 'Per day',
   'week.dayToCorrect': 'Day to correct',
   'week.was': 'was {time}',
   'week.focusOn': 'Focus time on {date}',
@@ -321,6 +322,7 @@ export const en = {
   'bodyMap.day': 'Today',
   'bodyMap.week': 'Week',
   'bodyMap.month': 'Month',
+  'bodyMap.thisWeek': 'Worked this week',
   'bodyMap.front': 'Front',
   'bodyMap.back': 'Back',
   'bodyMap.less': 'Less',
@@ -418,8 +420,7 @@ export const en = {
   'progress.sinceFirst': 'Since first',
   'progress.over': 'over {sessions}',
   'progress.afterOne': 'after one session',
-  'progress.e1rm': 'Est. 1 rep max',
-  'progress.changeSinceFirst': '{change} since first',
+  'progress.mostVolume': 'Most volume',
   'progress.noSessions': 'No sessions yet.',
   'progress.sessions': 'Sessions',
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { dkey, today } from '../domain/dates';
 import { EXERCISE_LIBRARY } from '../domain/gym';
+import type { Habit } from '../domain/types';
 import { emptyState } from './seed';
 import { normalizeState, useAppStore } from './useAppStore';
 
@@ -315,12 +316,28 @@ describe('steps', () => {
     expect(useAppStore.getState().data.steps['2026-09-30']).toBe(100_000);
   });
 
-  it("clears the walk's own entry for the day, which would hold the value up", () => {
-    useAppStore.setState({ data: { ...emptyState(), logs: { [k()]: { w: 12000 } } } });
-    useAppStore.getState().setSteps(6000, k(), 'w');
+  it("clears every walk's own entry for the day, from its card or from Gym alike", () => {
+    const walk = {
+      id: 'w',
+      name: 'Walk',
+      type: 'count' as const,
+      target: 10000,
+      unit: 'steps',
+      step: 500,
+      days: [0, 1, 2, 3, 4, 5, 6] as Habit['days'],
+      created: k(),
+      category: 'steps' as const,
+    };
+    const read = { ...walk, id: 'r', name: 'Read', unit: 'pages', category: 'reading' as const };
+    useAppStore.setState({
+      data: { ...emptyState(), habits: [walk, read], logs: { [k()]: { w: 12000, r: 20 } } },
+    });
+    useAppStore.getState().setSteps(6000);
     const d = useAppStore.getState().data;
     expect(d.steps[k()]).toBe(6000);
     expect(d.logs[k()].w).toBe(0);
+    // A habit that is not a walk keeps its entry.
+    expect(d.logs[k()].r).toBe(20);
   });
 });
 

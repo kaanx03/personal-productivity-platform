@@ -1,7 +1,7 @@
 import { addDays, dkey } from './dates';
 import { weekStart } from './focus';
-import { habitsLinkedTo } from './links';
-import type { Habit, StepsMap } from './types';
+import { habitsLinkedTo, linkOf } from './links';
+import type { Habit, LogMap, StepsMap } from './types';
 
 /**
  * Steps walked, one count a day.
@@ -22,6 +22,28 @@ export const cleanSteps = (n: number): number =>
     : STEPS_LIMITS.min;
 
 export const stepsOn = (steps: StepsMap, key: string): number => steps[key] ?? 0;
+
+/**
+ * The steps as the Gym page should see them: the counts kept, with a steps habit's own
+ * entry for a day folded in where it is larger — the other half of `effectiveLogs`, which
+ * shows the habit the larger of the two. A walk habit's count typed before it read the
+ * page, or set on its card before its card wrote the page, was on Today and nowhere on Gym
+ * (the owner: "it says it counts the steps, but Gym should go up with it"). Now both show
+ * one number. A view: the stored counts are not touched. The same object comes back when
+ * nothing is folded in.
+ */
+export function effectiveSteps(steps: StepsMap, logs: LogMap, habits: readonly Habit[]): StepsMap {
+  const walks = habits.filter((h) => linkOf(h) === 'steps');
+  if (!walks.length) return steps;
+  let out: StepsMap | null = null;
+  for (const [key, day] of Object.entries(logs)) {
+    for (const h of walks) {
+      const manual = cleanSteps(day?.[h.id] ?? 0);
+      if (manual > ((out ?? steps)[key] ?? 0)) (out ??= { ...steps })[key] = manual;
+    }
+  }
+  return out ?? steps;
+}
 
 export type StepsDay = {
   key: string;

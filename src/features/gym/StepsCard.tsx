@@ -8,6 +8,7 @@ import { STEPS_LIMITS, stepsAverage, stepsGoal, stepsOn, stepsWeek } from '../..
 import { useI18n } from '../../i18n';
 import { smooth } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
+import { useSteps } from '../habits/useHabitLogs';
 
 /** One press: the grain a step count is usually read off a phone in. */
 const STEP = 500;
@@ -25,7 +26,8 @@ const STEP = 500;
  * goal, the bar and the week measure against it; the habit's card is where it is earned.
  */
 export function StepsCard() {
-  const steps = useAppStore((s) => s.data.steps);
+  // A walk habit's own entry counts here too, so this is always the card's number.
+  const steps = useSteps();
   const habits = useAppStore((s) => s.data.habits);
   const setSteps = useAppStore((s) => s.setSteps);
   const tx = useI18n();

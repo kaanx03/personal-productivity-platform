@@ -13,15 +13,23 @@ import { bouncy, smooth, snappy } from '../../lib/motion';
 
 /**
  * How big the wall draws this card. `lg` is one or two habits filling the width, `md` three
- * side by side, `sm` the grid of four and more. The photograph scales with the card; the
- * type and the padding step up with it, so a lone habit reads as a hero rather than a
- * small card blown up.
+ * side by side, `sm` the grid of four and more, `xs` two to a row on a phone. The
+ * photograph scales with the card; the type and the padding step up with it, so a lone
+ * habit reads as a hero rather than a small card blown up.
  */
-export type HabitCardSize = 'sm' | 'md' | 'lg';
+export type HabitCardSize = 'xs' | 'sm' | 'md' | 'lg';
 
 // The footer — the stepper, Mark done, Undo — spans the card at every size. The large
 // card used to stop it at 360px; the owner wanted it as long as on the other cards.
 const SIZE: Record<HabitCardSize, { pad: string; title: string; figure: string; check: string }> = {
+  // Half a phone's width: the figure and the words a step down, and no percentage beside
+  // them (it pushed the target off the card).
+  xs: {
+    pad: 'p-3.5',
+    title: 'text-title-sm',
+    figure: 'text-num-md',
+    check: 'text-title-sm',
+  },
   sm: {
     pad: 'p-5',
     title: 'text-title-sm',
@@ -109,6 +117,7 @@ export function HabitCard({
   const byPage = done && linkDone && link !== null && onOpenLink !== undefined;
   const journal = link === 'journal' && habit.type === 'check';
   const z = SIZE[size];
+  const xs = size === 'xs';
 
   return (
     <motion.article
@@ -143,7 +152,7 @@ export function HabitCard({
         }}
       />
 
-      <AnimatePresence>{done ? <Stamp key="stamp" /> : null}</AnimatePresence>
+      <AnimatePresence>{done ? <Stamp key="stamp" small={xs} /> : null}</AnimatePresence>
 
       {/* Edit stays out of the way until the card is addressed. */}
       <motion.button
@@ -204,12 +213,12 @@ export function HabitCard({
                     drifting through 10.1, 10.2 on the way. */}
                 <AnimatedNumber value={value} step={habit.step} format={figure} />
               </span>
-              <span className="font-ui text-meta text-white/65">
+              <span className="min-w-0 truncate font-ui text-meta text-white/65">
                 {t('card.of', { target: figure(habit.target) })}
                 {timeUnit ? '' : ` ${habit.unit}`}
               </span>
               <AnimatePresence initial={false}>
-                {done ? null : (
+                {done || xs ? null : (
                   <motion.span
                     className="ml-auto font-ui text-label uppercase text-white/65"
                     initial={{ opacity: 0 }}
@@ -246,7 +255,7 @@ export function HabitCard({
 
         {/* The footer swaps between the stepper and Undo; crossfading keeps the card
             from changing height under the pointer. */}
-        <div className="mt-4 min-h-[40px]">
+        <div className={`${xs ? 'mt-3' : 'mt-4'} min-h-[40px]`}>
           <AnimatePresence mode="wait" initial={false}>
             {done || habit.type === 'check' ? (
               // The key carries `done`, so finishing actually swaps the button rather
@@ -305,7 +314,9 @@ export function HabitCard({
                   label={habit.name}
                   value={value}
                   step={habit.step}
-                  unit={timeUnit ? undefined : habit.unit}
+                  // Half a phone's width has no room for the unit beside the figure; the
+                  // line above already says it.
+                  unit={timeUnit || xs ? undefined : habit.unit}
                   format={timeUnit ? duration : undefined}
                   editUnit={timeUnit ? t('common.min') : undefined}
                   max={habit.target}
@@ -325,12 +336,15 @@ export function HabitCard({
  * a loose spring, and settles a few degrees off square, the way a real one never lands
  * straight.
  */
-function Stamp() {
+function Stamp({ small = false }: { small?: boolean }) {
   const { t, shortDate } = useI18n();
+  // On a half-width card the stamp is two thirds the size, and top left: the edit button
+  // is always shown at the top right where there is no hover.
+  const d = small ? 72 : 108;
   return (
     <motion.div
       className="absolute z-10 pointer-events-none"
-      style={{ top: '11%', right: '10%' }}
+      style={small ? { top: '6%', left: '8%' } : { top: '11%', right: '10%' }}
       aria-hidden="true"
       initial={{ opacity: 0, scale: 1.9, rotate: -18 }}
       animate={{ opacity: 1, scale: 1, rotate: -8 }}
@@ -340,17 +354,25 @@ function Stamp() {
       <div
         className="grid place-items-center rounded-full"
         style={{
-          width: 108,
-          height: 108,
-          border: '2.5px solid rgba(255,255,255,0.92)',
-          boxShadow: 'inset 0 0 0 4px rgba(255,255,255,0.10)',
+          width: d,
+          height: d,
+          border: `${small ? 2 : 2.5}px solid rgba(255,255,255,0.92)`,
+          boxShadow: `inset 0 0 0 ${small ? 3 : 4}px rgba(255,255,255,0.10)`,
         }}
       >
-        <span className="font-ui text-[9px] tracking-[0.22em] uppercase text-white/80">Aura</span>
-        <span className="font-display text-[22px] leading-none tracking-[0.06em] uppercase text-white">
+        <span
+          className={`font-ui ${small ? 'text-[7px]' : 'text-[9px]'} tracking-[0.22em] uppercase text-white/80`}
+        >
+          Aura
+        </span>
+        <span
+          className={`font-display ${small ? 'text-[15px]' : 'text-[22px]'} leading-none tracking-[0.06em] uppercase text-white`}
+        >
           {t('stamp.done')}
         </span>
-        <span className="font-ui text-[9px] tracking-[0.16em] uppercase text-white/80">
+        <span
+          className={`font-ui ${small ? 'text-[7px]' : 'text-[9px]'} tracking-[0.16em] uppercase text-white/80`}
+        >
           {shortDate(Date.now())}
         </span>
       </div>

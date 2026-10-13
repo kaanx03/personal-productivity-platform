@@ -81,12 +81,14 @@ function HabitsViewInner({
   const scheduled = habits.filter((h) => dueOn(logs, h, t));
   const resting = habits.filter((h) => !h.archived && !dueOn(logs, h, t));
   const archived = habits.filter((h) => h.archived).length;
-  // On a phone every card is one width, the screen's, so the wall's shapes give way to one
-  // wide frame and the card's smaller type: a square card there was the whole screen tall.
+  // On a phone the cards go two to a row, upright, at their smallest (the owner, October
+  // 2026: one to a row, a wall of six was two screens tall); a lone habit keeps the width.
   const phone = usePhone();
-  const wall = phone
-    ? { ...wallFor(scheduled.length), size: 'sm' as const, aspect: '16 / 10' }
-    : wallFor(scheduled.length);
+  const wall = !phone
+    ? wallFor(scheduled.length)
+    : scheduled.length === 1
+      ? { grid: 'grid-cols-1', size: 'sm' as const, aspect: '16 / 10' }
+      : { grid: 'grid-cols-2', size: 'xs' as const, aspect: '3 / 4' };
   const tx = useI18n();
   const [showArchived, setShowArchived] = useState(false);
   const closeArchived = useCallback(() => setShowArchived(false), []);
@@ -94,7 +96,11 @@ function HabitsViewInner({
   return (
     <div>
       {scheduled.length ? (
-        <motion.div layout className={`grid ${wall.grid} gap-5`} transition={smooth}>
+        <motion.div
+          layout
+          className={`grid ${wall.grid} ${phone ? 'gap-3' : 'gap-5'}`}
+          transition={smooth}
+        >
           {/* `popLayout` takes a leaving card out of flow immediately, so its neighbours
               start closing the gap while it is still shrinking. */}
           <AnimatePresence mode="popLayout" initial={false}>
@@ -142,7 +148,7 @@ function HabitsViewInner({
                       factor
                         ? setFocusOn(key, next / factor, habit.id)
                         : link === 'steps'
-                          ? setSteps(next, key, habit.id)
+                          ? setSteps(next, key)
                           : setValue(habit.id, key, next)
                     }
                     onToggle={
@@ -161,10 +167,13 @@ function HabitsViewInner({
       ) : (
         <Empty hasHabits={habits.some((h) => !h.archived)} onAdd={onAdd} />
       )}
-      <NotToday habits={resting} onEdit={onEdit} />
+      {/* Not on a phone either (the owner, October 2026): there it took the room under the
+          wall, and the habits it lists are reached from the desktop. */}
+      {phone ? null : <NotToday habits={resting} onEdit={onEdit} />}
       {/* The habits taken off the wall, kept with their history: the wall's own setting,
-          so it is here rather than in Settings. Only while there are any. */}
-      {archived ? (
+          so it is here rather than in Settings. Only while there are any, and not on a
+          phone, where the owner wanted the room. */}
+      {archived && !phone ? (
         <button
           type="button"
           onClick={() => setShowArchived(true)}

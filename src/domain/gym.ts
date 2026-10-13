@@ -224,18 +224,8 @@ export function normalizeLift(sets: number, reps: number, kg: number) {
   };
 }
 
-/**
- * Estimated one-rep max, Epley: `kg × (1 + reps / 30)`.
- *
- * Lets a set of 8 and a set of 3 be compared on one scale. A single is taken as it is —
- * the formula would inflate it by a thirtieth — and anything past 12 reps is a poor
- * predictor, which is why the progress figure leads with the heaviest weight instead.
- */
-export function e1rm(kg: number, reps: number): number {
-  if (!(kg > 0) || !(reps > 0)) return 0;
-  if (reps === 1) return kg;
-  return Math.round(kg * (1 + reps / 30) * 10) / 10;
-}
+// An estimated one-rep max (Epley) sat beside these until October 2026; the owner found it
+// meaningless and had it taken out everywhere. Progress is what was lifted, not a guess.
 
 export const entryVolume = (e: LiftEntry): number => e.sets * e.reps * e.kg;
 
@@ -263,7 +253,6 @@ export type Session = {
   entries: LiftEntry[];
   /** The heaviest weight moved for at least one rep. */
   topKg: number;
-  bestE1rm: number;
   volume: number;
   sets: number;
 };
@@ -281,7 +270,6 @@ export function sessionsOf(lifts: LiftMap, exerciseId: string): Session[] {
           date: pkey(key),
           entries,
           topKg: Math.max(...entries.map((e) => e.kg)),
-          bestE1rm: Math.max(...entries.map((e) => e1rm(e.kg, e.reps))),
           volume: volumeOf(entries),
           sets: setsOf(entries),
         },
@@ -300,8 +288,8 @@ export type Progress = {
    * change" and "nothing to compare with" are different answers.
    */
   change?: number;
-  /** The same, for the estimated one-rep max. */
-  e1rmChange?: number;
+  /** The session that moved the most in all (sets × reps × kg), and when; the first if tied. */
+  mostVolume?: { kg: number; key: string };
 };
 
 export function progressOf(sessions: Session[]): Progress {
@@ -309,7 +297,11 @@ export function progressOf(sessions: Session[]): Progress {
   const first = sessions[0];
   const latest = sessions[sessions.length - 1];
   let best = { kg: first.topKg, key: first.key };
-  for (const s of sessions) if (s.topKg > best.kg) best = { kg: s.topKg, key: s.key };
+  let mostVolume = { kg: first.volume, key: first.key };
+  for (const s of sessions) {
+    if (s.topKg > best.kg) best = { kg: s.topKg, key: s.key };
+    if (s.volume > mostVolume.kg) mostVolume = { kg: s.volume, key: s.key };
+  }
   const two = sessions.length > 1;
   return {
     sessions: sessions.length,
@@ -317,7 +309,7 @@ export function progressOf(sessions: Session[]): Progress {
     latest,
     best,
     change: two ? latest.topKg - first.topKg : undefined,
-    e1rmChange: two ? Math.round((latest.bestE1rm - first.bestE1rm) * 10) / 10 : undefined,
+    mostVolume,
   };
 }
 

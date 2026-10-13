@@ -35,6 +35,7 @@ type ButtonProps = Base & {
   /** Swaps the label for a spinner and blocks input, without changing width. */
   loading?: boolean;
   block?: boolean;
+  still?: boolean;
   children?: ReactNode;
 };
 
@@ -53,6 +54,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     icon,
     loading = false,
     block = false,
+    still = false,
     className = '',
     children,
     disabled,
@@ -73,7 +75,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       disabled={off}
       aria-busy={loading || undefined}
-      whileTap={off ? undefined : { scale: 0.96 }}
+      whileTap={off || still ? undefined : { scale: 0.96 }}
       transition={snappy}
       className={[
         'relative inline-flex items-center justify-center gap-1.5 rounded select-none font-ui whitespace-nowrap',
@@ -170,13 +172,21 @@ function Spinner() {
  */
 export const IconButton = forwardRef<
   HTMLButtonElement,
-  Base & { icon: string; label: string; variant?: ButtonVariant; size?: ButtonSize }
+  Base & {
+    icon: string;
+    label: string;
+    variant?: ButtonVariant;
+    size?: ButtonSize;
+    /** No give under the press (see `Button`). */
+    still?: boolean;
+  }
 >(function IconButton(
   {
     icon,
     label,
     variant = 'ghost',
     size = 'md',
+    still = false,
     className = '',
     disabled,
     type = 'button',
@@ -194,7 +204,7 @@ export const IconButton = forwardRef<
       aria-label={label}
       title={label}
       disabled={disabled}
-      whileTap={disabled ? undefined : { scale: 0.92 }}
+      whileTap={disabled || still ? undefined : { scale: 0.92 }}
       transition={snappy}
       className={`inline-grid place-items-center rounded transition-colors duration-150 ease-out disabled:opacity-40 disabled:cursor-not-allowed ${box} ${VARIANTS[variant]} ${className}`}
       {...rest}
@@ -226,6 +236,7 @@ export function ConfirmButton({
   label,
   plain = false,
   onPhoto = false,
+  still = false,
   className = '',
 }: {
   children?: ReactNode;
@@ -249,6 +260,8 @@ export function ConfirmButton({
    * words on a dark picture are under 3:1. It still arms in the red fill.
    */
   onPhoto?: boolean;
+  /** No give under the press (see `Button`). */
+  still?: boolean;
   className?: string;
 }) {
   const { t } = useI18n();
@@ -274,6 +287,7 @@ export function ConfirmButton({
       size={size}
       variant="danger"
       icon={glyph}
+      still={still}
       type="button"
       onClick={() => {
         setArmed(false);
@@ -289,6 +303,7 @@ export function ConfirmButton({
       label={label}
       size={size}
       variant={onPhoto ? 'onPhoto' : undefined}
+      still={still}
       type="button"
       onClick={() => setArmed(true)}
     />
@@ -298,6 +313,7 @@ export function ConfirmButton({
       variant={onPhoto ? 'onPhoto' : plain ? 'secondary' : 'ghost'}
       icon={glyph}
       className={plain || onPhoto ? '' : 'text-danger'}
+      still={still}
       type="button"
       onClick={() => setArmed(true)}
     >

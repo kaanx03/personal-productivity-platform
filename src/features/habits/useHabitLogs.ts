@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { effectiveLogs, type LinkSources } from '../../domain/links';
-import type { Habit, LogMap } from '../../domain/types';
+import { effectiveSteps } from '../../domain/steps';
+import type { Habit, LogMap, StepsMap } from '../../domain/types';
 import { useAppStore } from '../../store/useAppStore';
 
 /**
@@ -46,4 +47,16 @@ export function useHabitLogs(): LogMap {
   const habits = useAppStore((s) => s.data.habits);
   const src = useLinkSources();
   return useMemo(() => shared(logs, habits, src), [logs, habits, src]);
+}
+
+/**
+ * The day's steps as the Gym page and its report show them: the counts kept, with a walk
+ * habit's own entry folded in where it is larger (`effectiveSteps`), so they always read
+ * the number the walk's card on Today does.
+ */
+export function useSteps(): StepsMap {
+  const steps = useAppStore((s) => s.data.steps);
+  const logs = useAppStore((s) => s.data.logs);
+  const habits = useAppStore((s) => s.data.habits);
+  return useMemo(() => effectiveSteps(steps, logs, habits), [steps, logs, habits]);
 }

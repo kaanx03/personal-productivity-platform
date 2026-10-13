@@ -131,6 +131,11 @@ export type BurnMap = Record<string, BurnEntry[]>;
   note: string;
 };
 
+/**
+ * ticked once its count is met, so it is plain which are said. Only one day is ever held;
+ * the next day starts with none, and no earlier day is kept.
+ */
+
 /** Light, dark, or whatever the system is set to. */
 export type ThemeMode = 'light' | 'dark' | 'system';
 

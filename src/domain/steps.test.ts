@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   STEPS_LIMITS,
   cleanSteps,
+  effectiveSteps,
   normalizeSteps,
   stepsAverage,
   stepsGoal,
@@ -87,5 +88,32 @@ describe('normalizeSteps', () => {
     ).toEqual({ '2026-09-30': 9000 });
     expect(normalizeSteps(null)).toEqual({});
     expect(normalizeSteps([1, 2])).toEqual({});
+  });
+});
+
+describe('effectiveSteps', () => {
+  it("takes a walk habit's own entry where it is larger than the count", () => {
+    const steps = { '2026-10-12': 9000, '2026-10-13': 3000 };
+    const logs = {
+      '2026-10-11': { h1: 4000 },
+      '2026-10-12': { h1: 5000 },
+      '2026-10-13': { h1: 7240 },
+    };
+    expect(effectiveSteps(steps, logs, [habit()])).toEqual({
+      '2026-10-11': 4000,
+      '2026-10-12': 9000,
+      '2026-10-13': 7240,
+    });
+    // A view: what is kept is not changed.
+    expect(steps).toEqual({ '2026-10-12': 9000, '2026-10-13': 3000 });
+  });
+
+  it('hands back the same counts when there is nothing to fold in', () => {
+    const steps = { '2026-10-13': 3000 };
+    expect(effectiveSteps(steps, { '2026-10-13': { h1: 2000 } }, [habit()])).toBe(steps);
+    expect(effectiveSteps(steps, { '2026-10-13': { h2: 9000 } }, [habit()])).toBe(steps);
+    // A habit not counted in steps is not a walk.
+    const pages = habit({ id: 'h2', unit: 'pages', category: 'reading' });
+    expect(effectiveSteps(steps, { '2026-10-13': { h2: 9000 } }, [pages])).toBe(steps);
   });
 });
