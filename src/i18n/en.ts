@@ -984,39 +984,23 @@ export const en = {
   'move.done.one': 'Brought over and checked: {n} entry.',
   'move.done.other': 'Brought over and checked: {n} entries.',
 
-  // ── Your data, kept in your account ──
+  // ── The record in your account ──
   'cloud.offline': 'You are offline. Changes are not saved until the connection is back.',
-  'cloud.kept': 'Kept in your account',
-  'cloud.keptBody': 'Every device you sign in on shows the same record.',
   'cloud.saved': 'Every change is saved.',
   'cloud.saving': 'Saving…',
   'cloud.failed': 'Not saved yet. Trying again.',
   'cloud.offlineShort': 'Offline. Changes are not saved.',
-  'cloud.save': 'Save a copy',
-  'cloud.saveHint': 'A file with everything you have recorded, to keep wherever you like.',
-  'cloud.savedAs': 'Saved as {name}.',
-  'cloud.open': 'Open a copy from a file',
-  'cloud.openHint':
-    'A copy you saved, here or from the desktop app. It replaces what is in your account.',
-  'cloud.bring': "Bring over this computer's record",
-  'cloud.bringHint':
-    'The record this computer kept before your account. It replaces what is in your account.',
-  'cloud.restored': 'Back to the copy in {name}.',
-  'cloud.brought': "This computer's record is in your account now.",
-  'cloud.notSaved': 'The copy is open but not saved to your account yet. Trying again.',
   'study.bgOwnNoteCloud':
-    'Pictures you add are made smaller and kept in your account, so every device shows them. They are not in your saved copies.',
+    'Pictures you add are made smaller and kept in your account, so every device shows them.',
   'settings.youBodyCloud': 'Your first name greets you on Today. It is kept in your account.',
   'setup.aboutBodyCloud':
     'Used only to work out your calorie plan. It is kept in your account, closed to everyone else.',
-  'settings.dataBodyCloud':
-    'Everything you record is kept in your own account, closed to everyone else. Nothing of it stays on this device.',
   'cloud.account': 'Account',
   'cloud.accountBody':
     'Signing out removes the session from this device. Your record stays in your account.',
   'cloud.signOutAll': 'Sign out everywhere',
   'settings.startOverBodyCloud':
-    'Removes everything you have recorded, on every device, and starts the setup again. This cannot be undone, so save a copy first if you may want it back.',
+    'Removes everything you have recorded, on every device, and starts the setup again. This cannot be undone.',
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -16,7 +16,7 @@ import { toast } from '../../lib/toast';
 import { clearSample, hasStash, restoreData } from '../../store/sample';
 import { useAppStore } from '../../store/useAppStore';
 import { isCloud } from '../../cloud/config';
-import { AccountActions, CloudData } from './CloudData';
+import { AccountActions } from './AccountActions';
 import { DangerZone } from './DangerZone';
 import { DataSection } from './DataSection';
 
@@ -199,17 +199,14 @@ export function SettingsPanel({
         ) : null}
 
         {/* Near the end, at the owner's request: where the record is, and everything about
-            it. In your account when connected; else the desktop app's file (a browser in
-            development has no file to keep). */}
+            it. Connected, the record is the account's and nothing is kept on the device, so
+            only signing out is here (the owner had Your data taken out, October 2026);
+            otherwise the desktop app's file and its copies (a browser in development has no
+            file to keep). */}
         {cloudOn ? (
-          <>
-            <Row title={tx.t('settings.data')} body={tx.t('settings.dataBodyCloud')}>
-              <CloudData />
-            </Row>
-            <Row title={tx.t('cloud.account')} body={tx.t('cloud.accountBody')}>
-              <AccountActions />
-            </Row>
-          </>
+          <Row title={tx.t('cloud.account')} body={tx.t('cloud.accountBody')}>
+            <AccountActions />
+          </Row>
         ) : dir ? (
           <Row title={tx.t('settings.data')} body={tx.t('settings.dataBody')}>
             <DataSection dir={dir} />

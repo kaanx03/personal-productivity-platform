@@ -1042,12 +1042,16 @@ record in a browser).
 - **The desktop's first sign-in** with an empty account and a record in its SQLite file
   offers to bring it over (`MoveRecord`): every row sent, read back and counted per table;
   the file is only read. Settings → Your data can do it later too.
-- **Settings, connected**: Your data shows where the record is and whether every change is
-  saved, saves a copy as JSON, opens one (or, on the desktop, an old `.db` copy), with an
-  Undo held in memory; Account signs out here or everywhere. Start over clears the account,
-  on every device. The SQLite copy flows and daily backups are the unconnected app's.
-- The desktop's CSP allows `*.supabase.co` (to narrow to the project once it exists) and the
-  local stack in `devCsp`.
+- **Settings, connected**: no Your data at all (the owner had it taken out, October 2026:
+  the record is not on the computer any more, so a section about keeping it there, its copies
+  as files included, said nothing he wanted). **Account** signs out here or everywhere
+  (`AccountActions`); Start over clears the account, on every device. The header's cloud
+  says whether every change is saved. The SQLite copy flows, daily backups and the move of
+  a desktop file's record from Settings are the unconnected app's (the first sign-in still
+  offers the move, `MoveRecord`, while the account is empty). The free plan keeps no backups
+  of the account: `npx supabase db dump --linked --data-only` from this computer makes one.
+- The desktop's CSP allows only the project (`gkisuqxyjjuevtothxqe.supabase.co`, https and
+  wss) and the local stack in `devCsp`.
 
 ## Phones
 
