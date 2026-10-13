@@ -1011,6 +1011,13 @@ record in a browser).
   owner; the link asks for the code before a new password. Sign-ups are off
   (`[auth] enable_signup = false`; `[auth.email] enable_signup` must stay **true**, it is
   the email provider itself). Passwords: 12+, both cases, a digit.
+- **The web app** is the Vercel project `aura-kaan`, **https://aura-kaan.vercel.app**, built
+  from `main` on every push (Git connected; `vercel.json`: `pnpm build`, the CSP and security
+  headers, long cache for `/assets` only; `.vercelignore` keeps `supabase/`, `src-tauri/`,
+  `images/` and every `.env*` file out of a CLI upload). Its two settings are
+  `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the publishable key) in Vercel's
+  production environment; a value piped in from PowerShell once carried a BOM, so add them
+  with `printf '%s' … | npx vercel env add` from bash (`config.ts` strips one anyway).
 - **The real project** is `gkisuqxyjjuevtothxqe` (Frankfurt). Its old JWT keys (anon,
   service_role) are **switched off** (one went into a chat, October 2026): the app uses the
   publishable key (`sb_publishable_…`, `.env.production.local`), the owner script the secret
