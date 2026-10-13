@@ -1,6 +1,6 @@
 [package]
 name = "aura"
-version = "0.3.2"
+version = "0.3.3"
 description = "Aura — habits, study, training and the day around them"
 authors = ["Aura"]
 edition = "2021"
