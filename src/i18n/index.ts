@@ -1,7 +1,7 @@
 import { enUS } from 'date-fns/locale';
 import { longDate, monthYear, shortDate } from '../domain/dates';
 import { formatDuration } from '../domain/duration';
-import { num } from '../domain/format';
+import { fixedDigits, num } from '../domain/format';
 import { en, type MessageKey } from './en';
 
 /**
@@ -56,8 +56,7 @@ const TEXT: I18n = {
   t,
   tn,
   num,
-  fixed: (v, digits) =>
-    v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }),
+  fixed: fixedDigits,
   duration: formatDuration,
   longDate,
   shortDate,

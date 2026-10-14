@@ -7,6 +7,7 @@ import { SaveStatus } from './SaveStatus';
 import { isCloud } from '../cloud/config';
 import { FocusChip } from '../features/focus/FocusChip';
 import { useDarkMode, useThemeMode } from '../lib/themePref';
+import { usePhone } from '../lib/usePhone';
 import { useI18n } from '../i18n';
 import { useAppStore } from '../store/useAppStore';
 
@@ -34,6 +35,7 @@ type HeaderProps = {
 export function Header({ view, onNavigate, onAddHabit, onSettings }: HeaderProps) {
   const sections = useAppStore((s) => s.data.sections);
   const { t } = useI18n();
+  const phone = usePhone();
   return (
     <header className="sticky top-0 z-40 bg-canvas border-b border-hairline transition-colors duration-3 ease-out pt-[env(safe-area-inset-top)]">
       {/* Same container as `main`, so the mark sits directly above the first card. */}
@@ -57,40 +59,45 @@ export function Header({ view, onNavigate, onAddHabit, onSettings }: HeaderProps
 
         {/* The tabs scroll sideways when there are more than fit — and a scroller clips on
             both axes, which cut the focus halo to two brackets either side of a tab. The
-            padding gives the halo its 4px back; the negative margin keeps the layout. */}
-        <nav
-          aria-label={t('nav.pages')}
-          className="hidden md:block min-w-0 flex-1 overflow-x-auto no-scrollbar -m-1 p-1"
-        >
-          <ul className="flex items-center gap-0.5">
-            {navFor(sections).map((item) => {
-              const active = item.view === view;
-              return (
-                <li key={item.view} className="relative">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(item.view)}
-                    aria-current={active ? 'page' : undefined}
-                    title={t(item.label)}
-                    className={`pressable relative flex items-center gap-2 h-9 px-2.5 lg:px-3 rounded font-sans text-nav ${
-                      active ? 'text-ink' : 'text-ink-3 hover:text-ink'
-                    }`}
-                  >
-                    {active ? (
-                      <motion.span
-                        layoutId="nav-active"
-                        className="absolute inset-0 rounded bg-surface-sunken"
-                        transition={snappy}
-                      />
-                    ) : null}
-                    <Icon name={item.icon} className="relative text-[18px]" />
-                    <span className="relative hidden md:inline">{t(item.label)}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+            padding gives the halo its 4px back; the negative margin keeps the layout.
+            Not drawn at all on a phone: hidden there, they still slid their pill to every
+            page opened, and a shared-layout slide has Motion measure the whole arriving
+            page (a tenth of a second of each change on a slow phone). */}
+        {phone ? null : (
+          <nav
+            aria-label={t('nav.pages')}
+            className="hidden md:block min-w-0 flex-1 overflow-x-auto no-scrollbar -m-1 p-1"
+          >
+            <ul className="flex items-center gap-0.5">
+              {navFor(sections).map((item) => {
+                const active = item.view === view;
+                return (
+                  <li key={item.view} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(item.view)}
+                      aria-current={active ? 'page' : undefined}
+                      title={t(item.label)}
+                      className={`pressable relative flex items-center gap-2 h-9 px-2.5 lg:px-3 rounded font-sans text-nav ${
+                        active ? 'text-ink' : 'text-ink-3 hover:text-ink'
+                      }`}
+                    >
+                      {active ? (
+                        <motion.span
+                          layoutId="nav-active"
+                          className="absolute inset-0 rounded bg-surface-sunken"
+                          transition={snappy}
+                        />
+                      ) : null}
+                      <Icon name={item.icon} className="relative text-[18px]" />
+                      <span className="relative hidden md:inline">{t(item.label)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        )}
 
         <div className="flex items-center gap-2 shrink-0">
           <FocusChip

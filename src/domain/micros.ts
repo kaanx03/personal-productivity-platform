@@ -137,4 +137,9 @@ export function microsFor(micros: Micros, grams: number): MicroAmount[] {
  * ("0.89", "29", "1.3"). `num` keeps one at most, which turned B12's 0.89 µg into 0.9.
  */
 export const microText = (v: number): string =>
-  v.toLocaleString('en-US', { maximumFractionDigits: v >= 100 ? 0 : v >= 1 ? 1 : 2 });
+  MICRO_DIGITS[v >= 100 ? 0 : v >= 1 ? 1 : 2].format(v);
+
+/** Made once, one per precision: a formatter built per figure is slow on a phone. */
+const MICRO_DIGITS = [0, 1, 2].map(
+  (d) => new Intl.NumberFormat('en-US', { maximumFractionDigits: d }),
+);

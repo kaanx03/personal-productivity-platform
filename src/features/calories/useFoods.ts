@@ -8,16 +8,29 @@ import { foodFromRow, indexFoods, type FoodRow, type SearchIndex } from '../../d
  * The page asks for them as soon as it is idle (`preloadFoods`), not when the food sheet
  * opens: reading and indexing them is a few tens of milliseconds, and spent while the sheet
  * slides in it would be a stall in the slide (as the exercise sheet's long first render was).
+ *
+ * The indexing goes a slice at a time, letting a frame through between slices. Done in one
+ * go it was a quarter of a second on a slow phone (measured at a sixth of the speed), and
+ * the page stood still while it ran.
  */
 let loading: Promise<SearchIndex> | null = null;
 let loaded: SearchIndex | null = null;
 
+const SLICE = 500;
+
+async function indexInSlices(rows: readonly FoodRow[]): Promise<SearchIndex> {
+  const out: SearchIndex = [];
+  for (let i = 0; i < rows.length; i += SLICE) {
+    for (const item of indexFoods(rows.slice(i, i + SLICE).map(foodFromRow))) out.push(item);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return out;
+}
+
 export function preloadFoods(): Promise<SearchIndex> {
-  loading ??= import('../../assets/foods.json').then((m) => {
-    const rows = (m.default as unknown as { foods: FoodRow[] }).foods;
-    loaded = indexFoods(rows.map(foodFromRow));
-    return loaded;
-  });
+  loading ??= import('../../assets/foods.json')
+    .then((m) => indexInSlices((m.default as unknown as { foods: FoodRow[] }).foods))
+    .then((index) => (loaded = index));
   return loading;
 }
 

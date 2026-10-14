@@ -17,7 +17,9 @@ export type View = (typeof VIEWS)[number];
  * The pages, in the order the day uses them: what you meant to do, what the clock asks
  * and — last — how the day went. Settings is not a page; it is a control in the header.
  */
-export const NAV: { view: View; label: MessageKey; icon: string }[] = [
+export type NavItem = { view: View; label: MessageKey; icon: string };
+
+export const NAV: NavItem[] = [
   { view: 'today', label: 'nav.today', icon: 'today' },
   { view: 'study', label: 'nav.study', icon: 'menu_book' },
   { view: 'gym', label: 'nav.gym', icon: 'fitness_center' },

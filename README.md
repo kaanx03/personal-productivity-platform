@@ -1,65 +1,94 @@
 # Aura
 
-## Private by design
+## Where it runs
 
-- **No account, no sign-in, no server.** There is nothing to sign up for and nothing to
-  track you with: no analytics, no ads, no telemetry.
-- **Your data never leaves your computer.** Everything you enter is saved in one file on
-  this machine.
-- **Works offline.** Only two requests ever go out, and neither carries anything you have
-  entered:
-  - **Food search:** the words you type when you search for a packaged product, to Open
-    Food Facts. The built-in list of 13,000 foods, with their vitamins and minerals, works
-    without it.
-- **Locked down.** The app is only allowed to reach those two addresses and loads nothing
-  else from the internet.
+| Where               | What you use                               | How it gets a new version                  |
+| ------------------- | ------------------------------------------ | ------------------------------------------ |
+| Android phone       | `Aura_<version>.apk`, an app on the phone  | install the new APK over the old one       |
+| Windows computer    | `Aura_<version>_x64-setup.exe`, a tray app | run the new installer over the old one     |
+| Any browser (phone) | https://aura-kaan.vercel.app               | by itself, a minute after a push to `main` |
 
-## Where your data is
+All three are the same app (one codebase) and show the same record. Change something on
+the phone and the computer shows it a moment later.
 
-| What                   | Where                                                       |
-| ---------------------- | ----------------------------------------------------------- |
-| Everything you enter   | `%APPDATA%\com.aura.desktop\aura.db` (a single SQLite file) |
-| Daily backups          | `%APPDATA%\com.aura.desktop\backups\` (the last 7 days)     |
-| Copies you save        | `Documents\Aura\`                                           |
-| Study pictures you add | Aura's own storage on this computer (not in copies)         |
+## How it works
 
-- **Saved as you go.** There is no Save button; every change is written within a moment.
-- **Backed up every day.** Aura copies the whole file once a day and keeps the last seven
-  days. Each copy holds your full history.
-- **Your data, in Settings:** _Save a copy_ writes a copy to `Documents\Aura` that you can
-  keep or move to another computer. _Go back to a copy_ restores a backup or a saved copy;
-  what you had is kept first, so you can undo. _Open a copy from a file_ restores any copy
-  you pick. _Open the data folder_ shows you the file itself.
-- **Start over** (Settings, Danger zone) saves a copy first, then erases everything.
+**One record, in your account.** Everything you enter lives in your Supabase database
+(Postgres, in Frankfurt). Each device reads it when you sign in and works on a copy held in
+memory; nothing of the record is stored on the device itself. Only the sign-in is kept, so
+you do not have to sign in every time. Aura therefore needs the internet.
 
-## How the days work
+**Saved as you go.** There is no Save button. A change is sent a quarter of a second after
+you stop, and only what changed. The cloud in the header says whether everything is saved:
+ticked, saving, or struck through while a change is waiting (it keeps trying).
 
-- Study topics stay until you remove them.
-- A workout left open keeps its own date and is saved to that day.
-- If you did not rate yesterday, Aura asks when you open it.
+**Live on every device.** Changes made on another device arrive over a live connection
+within a second or two. After a lost connection, or after the app has been in the
+background for half a minute, the whole record is read again.
+
+**Things that fill themselves.** A habit with the Studying picture counts the Study timer, one
+with the Strength picture counts workouts, one with the Journalling picture counts the
+journal, and any habit counted in steps is the same number as the Gym page's steps (the
+Walking picture sets that up). A page and its habit always move together.
+
+**Midnight.** Each page starts the new day. Nothing is deleted: yesterday stays in your
+history. If yesterday was not rated, Aura asks when you open it.
+
+**On a phone.** The pages are a bar at the foot; you can also swipe left and right between
+them, and the page follows your finger. The pages beside the one on screen are prepared in
+the background, so a swipe is instant.
+
+## Security
+
+- **One account, yours.** New sign-ups are switched off. Signing in takes a username and a
+  password (12 or more characters), then a six-digit code from an authenticator app on your
+  phone, every time.
+- **Decided by the database.** The rules for who may read or write are in the database
+  itself (row-level security): only your account, and only after the code. A page that tried
+  to go around them would get nothing. Automated tests hold these rules.
+- **No secret in the apps.** The apps carry only the public key, which opens nothing on its
+  own. The secret key lives on one computer (`supabase/.env.owner`), never in git or in an
+  app.
+- **The Android app** keeps its data out of Android's backups, and its web view cannot be
+  inspected from a computer.
 
 ## Install
 
-Run `Aura_<version>_x64-setup.exe`. It installs for your Windows user only and needs no
-administrator rights. The installer is not signed, so Windows SmartScreen may warn: choose
-**More info**, then **Run anyway**.
+**Android.** Copy `Aura_<version>.apk` to the phone and open it. Allow installs from the app
+you opened it with (Files, Drive or Chrome) if asked. Google Play Protect may warn about an
+unknown developer: choose **Install anyway**. Sign in once. To update, install the new APK
+over the old one; you stay signed in. Aura runs inside Android's own web view, so keep
+**Android System WebView** up to date from the Play Store: an old one is noticeably slower.
 
-## Update
+**Browser.** Open https://aura-kaan.vercel.app. On a phone it can be added to the home
+screen from the browser's menu.
 
-1. Quit Aura from the tray icon (right-click, **Quit**).
-2. Recommended: open Settings, **Your data**, **Save a copy**.
-3. Run the new installer. You do not need to uninstall the old version first.
-4. Open Aura. Your data is where it was; if the new version stores it differently, it
-   updates the file by itself on first start.
+## Keeping it safe
 
-Never install an older version over a newer one: an older version cannot open a file a
-newer one has updated. To go back, keep the copy from step 2.
+- **Back up the account now and then.** The free Supabase plan keeps no backups. From the
+  development computer (Docker running): `npx supabase db dump --linked --data-only`.
+- **Lost the phone with the authenticator?** From the development computer:
+  `node scripts/owner.mjs reset-2fa --env supabase/.env.owner`, then set it up again at the
+  next sign-in.
+- **Keep two folders safe**, and a copy of each somewhere else: `supabase/.env.owner` (the
+  secret key) and `android-signing/` (the key every Android update is signed with; without it
+  the next APK can only be installed after removing the old one, which loses nothing).
+- **Start over** (Settings, Danger zone) erases the whole account, on every device.
 
-## Uninstall
+## Building and changing it
 
-Uninstall Aura from Windows Settings, Apps. Your data is kept unless you tick **Delete the
-application data**. Copies in `Documents\Aura` are never removed.
+| Command                         | Does                                                             |
+| ------------------------------- | ---------------------------------------------------------------- |
+| `pnpm exec vite --mode browser` | the app on http://localhost:1420/?sample, with sample data only  |
+| `pnpm lint`, `pnpm test`        | ESLint, and the unit tests (Vitest)                              |
+| `pnpm build`                    | type-check and production build (what Vercel runs)               |
+| `pnpm package`                  | the Windows installer, in `src-tauri/target/release/bundle/nsis` |
+| `pnpm android`                  | the signed Android APK, in `android/`                            |
+| `git push` to `main`            | publishes the web app (Vercel builds it)                         |
+| `npx supabase db push`          | sends new database migrations to the real project                |
+| `npx supabase test db --linked` | runs the database access tests against the real project          |
 
----
-
-Building or changing Aura: see [CLAUDE.md](CLAUDE.md).
+The app is React and TypeScript, built with Vite; Tauri wraps it for Windows and Capacitor
+for Android. Built without its Supabase settings, the desktop app still runs entirely on its
+own, with the record in a local SQLite file. The full design, every decision and the rules
+for changing the code are in [CLAUDE.md](CLAUDE.md).

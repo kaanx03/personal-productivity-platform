@@ -1077,6 +1077,23 @@ The web app is for the phone first (the brief, October 2026); everything here is
   name (`text-tab`, 11px), the open one on a pill that slides (`layoutId`), clear of the
   home bar (`safe-area-inset-bottom`). The header keeps the mark, the save status, the
   theme, Settings and Today's +; its tabs show from `md`. `main` keeps clear of the bar.
+- **A swipe across goes to the next page** (`app/Pager`; the owner, October 2026, after a
+  phone's apps: "hold it in the middle, as from DMs to Reels"). The page follows the finger
+  and the one beside it comes in with it, real, not a picture of it; let go past a third of
+  the screen, or flung, it goes on (a Web Animation of the transform, 160 to 320 ms, quicker
+  the faster it was let go), else it comes back; past the first or last page it gives a
+  quarter. The pages either side are built ahead, out of sight (fixed under the header,
+  each on a layer, inert), once the page has settled and the phone is idle, in a transition;
+  a page no longer beside it is let go in the same idle moment, not as the swipe ends (each
+  is a block of work a fifth of a second long at a sixth of the speed). So a swipe, and a
+  press on the bar to the page beside, is only pages changing places: nothing is built
+  again. Not before it is built, a page shows its name where it will be. Up and down stays
+  the window's (`touch-action: pan-y` on the track); a swipe never starts on a field, a
+  control that holds (`touch-none`), `[data-no-swipe]`, or a strip that scrolls sideways of
+  its own. A page that acts as it is left asks `usePageActive()` (the Gym lets go of an
+  empty workout as it stops being on screen, not when it is unmounted). The Study page's
+  picture goes under it while it waits beside (`StudyPictureLayer`). Measured at a sixth of
+  the speed: no frame of a drag over 30 ms.
 - **Sheets rise from the foot** (`Panel` with `usePhone`): the screen's width, the top of
   the page left in view, sliding on `y`; the footer clears the home bar. The scrim and the
   focus trap are the same.
@@ -1132,6 +1149,35 @@ APK, installed over the old one.
   Capacitor fills in when the WebView draws edge to edge.
 - `android/` is the Capacitor project (committed; its copy of the build, `assets/public`,
   is not). ESLint, Prettier and Vercel leave it alone.
+
+**A slow phone** (the owner's Xiaomi, October 2026: the APK stalled on every change of page
+and every sheet). Measured in Chromium at 390 wide with the CPU slowed six times
+(`Emulation.setCPUThrottlingRate`, a profiler and a long-task observer, scratch script),
+each change of page held the main thread for 0.4 to 1 s. What it was, and the rules that
+keep it gone:
+
+- **Formatters are made once.** `toLocaleString` with options, and `new Intl.…Format` per
+  call, built a formatter for every figure: 40 to 90 ms a page. `num`, `fixedDigits`,
+  `money`, `kgFigure`, `microText` and `zoneOffset` each keep theirs.
+- **Nothing reads layout as it mounts.** `AutoHeight` read `offsetHeight` and `TrendChart`
+  `getBoundingClientRect` in a layout effect, which laid the whole arriving page out there
+  and then (130 and 240 ms). Both take the ResizeObserver's sizes, which come after layout
+  and before paint. Scrolling to the top of a new page waits until it is painted.
+- **No shared-layout pill on a page change.** A `layoutId` slide has Motion measure every
+  layout element on the screen, the arriving page included: the bar at the foot moves its
+  pill by a transform, and the header's tabs (whose pill is a `layoutId`) are not drawn on
+  a phone at all.
+- **A page and a sheet arrive in a transition** (`startTransition` in `App`): React builds
+  them a slice at a time; the tabs and the bar answer at once (`target`), and what is on
+  screen stays alive until the new one is ready. The page fades in on opacity alone, which
+  the compositor draws; it no longer waits for the last one to fade out.
+- **The foods are indexed a slice at a time** (`useFoods`), a frame let through between
+  slices: in one go it was a quarter of a second.
+
+Long tasks per change of page fell by about half to two thirds (the Study page 763 → about
+300 ms, the Gym 1,079 → about 300, Calories 873 → about 260, Settings 337 → 70). Android's
+WebView is also only as quick as its version: an out-of-date "Android System WebView" on
+the phone is slower than its Chrome, and is updated from the Play Store.
 
 ## Commands
 

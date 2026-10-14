@@ -19,6 +19,12 @@ import { smooth } from '../../lib/motion';
  *
  * `smooth` by default; a small swap in place, like a name and its rename form, takes
  * `snappy` so the box keeps pace with what is changing inside it.
+ *
+ * It never reads a height itself: it starts at `auto`, and takes the sizes the
+ * ResizeObserver reports, which come after the browser has laid the page out. It used to
+ * read `offsetHeight` as it mounted, which made the browser lay out the whole new page there
+ * and then, in the middle of mounting it: on a slow phone the Study page's change of page
+ * spent 130 ms on that one line (measured at a sixth of the speed, October 2026).
  */
 export function AutoHeight({
   children,
@@ -34,13 +40,15 @@ export function AutoHeight({
   useLayoutEffect(() => {
     const el = content.current;
     if (!el) return;
-    const measure = () => {
-      const next = el.offsetHeight;
-      if (box.current && box.current.offsetHeight !== next) box.current.style.overflow = 'hidden';
+    let last: number | null = null;
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      const next = Math.round(entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height);
+      // The first report is the height it already has (it starts at `auto`): nothing moves.
+      if (last !== null && last !== next && box.current) box.current.style.overflow = 'hidden';
+      last = next;
       setHeight(next);
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);

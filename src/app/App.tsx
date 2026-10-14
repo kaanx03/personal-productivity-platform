@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Toast } from '../components/ui/Toast';
 import { dkey, today as todayFn } from '../domain/dates';
@@ -16,7 +16,7 @@ import { SettingsPanel } from '../features/settings/SettingsPanel';
 import { QuitPage } from '../features/quit/QuitPage';
 import { SetupFlow } from '../features/setup/SetupFlow';
 import { StudyPage } from '../features/focus/StudyPage';
-import { StudyBackdrop } from '../features/focus/BackgroundPanel';
+import { StudyBackdrop, StudyPictureLayer } from '../features/focus/BackgroundPanel';
 import { BottomNav } from './BottomNav';
 import { useTimerEngine } from '../features/focus/useFocusTimer';
 import { useTray } from './useTray';
@@ -25,8 +25,10 @@ import { t } from '../i18n';
 import { smooth } from '../lib/motion';
 import { toast } from '../lib/toast';
 import { useAppStore } from '../store/useAppStore';
+import { usePhone } from '../lib/usePhone';
 import { Header } from './Header';
-import { viewOn, type View } from './nav';
+import { navFor, viewOn, type View } from './nav';
+import { Pager } from './Pager';
 
 /** One sheet at a time, as a single discriminated state rather than a row of booleans. */
 type Sheet =
@@ -37,6 +39,9 @@ type Sheet =
 
 export function App() {
   const [view, setView] = useState<View>('today');
+  // The page pressed for, at once: the tabs and the bar at the foot answer the press while
+  // the page itself is put together (`navigate`).
+  const [target, setTarget] = useState<View>('today');
   const [sheet, setSheet] = useState<Sheet>(null);
 
   /**
@@ -46,20 +51,33 @@ export function App() {
    * prop on every render. Opening a panel used to re-render the whole day — photo cards
    * under Motion's `layout` and hand-drawn charts — on the same frame the panel began its
    * spring.
+   *
+   * A sheet opens, and a page arrives, in a transition (`startTransition`): React builds it
+   * a little at a time, letting each frame through, instead of in one block. On a slow phone
+   * that block was a third of a second to a second with nothing moving (the owner's Xiaomi,
+   * October 2026); the press is answered at once (the bar's pill moves), and what was on
+   * screen stays alive until the new one is ready.
    */
-  const openNewHabit = useCallback(() => setSheet({ kind: 'habit', habit: null }), []);
-  const openHabit = useCallback((habit: Habit) => setSheet({ kind: 'habit', habit }), []);
-  const openSettings = useCallback(() => setSheet({ kind: 'settings' }), []);
+  const openSheet = useCallback((next: Sheet) => startTransition(() => setSheet(next)), []);
+  const openNewHabit = useCallback(() => openSheet({ kind: 'habit', habit: null }), [openSheet]);
+  const openHabit = useCallback((habit: Habit) => openSheet({ kind: 'habit', habit }), [openSheet]);
+  const openSettings = useCallback(() => openSheet({ kind: 'settings' }), [openSheet]);
   const openJournal = useCallback(
     (dateKey: string, rating: DayRating | null) =>
-      setSheet({ kind: 'journal', dateKey, rating, required: false }),
-    [],
+      openSheet({ kind: 'journal', dateKey, rating, required: false }),
+    [openSheet],
   );
   const closeSheet = useCallback(() => setSheet(null), []);
   const navigate = useCallback((next: View) => {
-    setView(next);
-    window.scrollTo({ top: 0 });
+    setTarget(next);
+    startTransition(() => setView(next));
   }, []);
+  // A new page starts at its top. After it is painted, not as it mounts: scrolling then made
+  // the browser lay out the whole arriving page on the spot (60 to 110 ms on a slow phone).
+  // The page fades in from nothing, so the frame before the scroll is not seen.
+  useEffect(() => {
+    if (window.scrollY > 0) window.scrollTo({ top: 0 });
+  }, [view]);
 
   /**
    * Dark mode (`themePref`) is the night theme on every page, the Gym included. The theme
@@ -150,6 +168,43 @@ export function App() {
    * The page remounts when the date rolls over, so every section re-reads "today" at
    */
   const pageKey = `${view}:${dayKey}`;
+
+  /** A page, by its view. Every page is memoised, and these handlers are stable. */
+  const renderPage = useCallback(
+    (v: View) =>
+      v === 'today' ? (
+        <TodayPage
+          onAddHabit={openNewHabit}
+          onEditHabit={openHabit}
+          onCloseDay={openJournal}
+          onNavigate={navigate}
+        />
+      ) : v === 'study' ? (
+        <StudyPage />
+      ) : v === 'gym' ? (
+        <GymPage />
+      ) : v === 'calories' ? (
+        <CaloriesPage />
+      ) : v === 'mood' ? (
+        <MoodPage onWrite={openJournal} />
+      ) : v === 'cycle' ? (
+        <CyclePage />
+      ) : (
+        <QuitPage />
+      ),
+  );
+  // A swipe on a phone ends with the page it pulled in already built and on screen: it
+  // takes the page's place at once, no transition.
+  const swipeTo = useCallback((v: View) => {
+    setTarget(v);
+    setView(v);
+  }, []);
+  const phone = usePhone();
+  const pictureBehind = useCallback(
+    (v: View) => (v === 'study' ? <StudyPictureLayer /> : null),
+    [],
+  );
+
   useEffect(() => {
     // Not over Settings: going back to a copy there can leave yesterday open, and the sheet
     // taking Settings' place took the restore's Undo with it. It asks once Settings closes.
@@ -211,7 +266,7 @@ export function App() {
             transition={smooth}
           >
             <Header
-              view={view}
+              view={target}
               onNavigate={navigate}
               onAddHabit={openNewHabit}
               onSettings={openSettings}
@@ -225,40 +280,35 @@ export function App() {
             {/* `mx-auto` — without it the whole app hugs the left edge of a wide window. */}
             {/* On a phone the page keeps clear of the bar at its foot (`BottomNav`). */}
             <main className="relative flex-1 w-full max-w-[1500px] mx-auto px-4 md:px-8 pt-6 md:pt-11 pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-11">
-              <AnimatePresence mode="wait" initial={false}>
+              {/* On a phone the pages sit side by side and a swipe goes to the next
+                  (`Pager`). Elsewhere the page fades in as it arrives, and only fades:
+                  opacity is drawn by the compositor, so it stays smooth while the page's own
+                  work goes on (a rise in `y` is worked out on the main thread, frame by
+                  frame). The page going does not wait to fade out: the new one is built in a
+                  transition while it stays, and then takes its place. */}
+              {phone ? (
+                <Pager
+                  view={view}
+                  dayKey={dayKey}
+                  items={navFor(sections)}
+                  render={renderPage}
+                  behind={pictureBehind}
+                  onSwipe={swipeTo}
+                />
+              ) : (
                 <motion.div
                   key={pageKey}
                   className="space-y-section"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, transition: { duration: 0.12 } }}
-                  transition={{ type: 'spring', stiffness: 280, damping: 32, mass: 0.9 }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={smooth}
                 >
-                  {view === 'today' ? (
-                    <TodayPage
-                      onAddHabit={openNewHabit}
-                      onEditHabit={openHabit}
-                      onCloseDay={openJournal}
-                      onNavigate={navigate}
-                    />
-                  ) : view === 'study' ? (
-                    <StudyPage />
-                  ) : view === 'gym' ? (
-                    <GymPage />
-                  ) : view === 'calories' ? (
-                    <CaloriesPage />
-                  ) : view === 'mood' ? (
-                    <MoodPage onWrite={openJournal} />
-                  ) : view === 'cycle' ? (
-                    <CyclePage />
-                  ) : (
-                    <QuitPage />
-                  )}
+                  {renderPage(view)}
                 </motion.div>
-              </AnimatePresence>
+              )}
             </main>
 
-            <BottomNav view={view} onNavigate={navigate} />
+            <BottomNav view={target} onNavigate={navigate} />
 
             {/* One AnimatePresence for every sheet, so closing one and opening the next
             crossfades instead of cutting. */}

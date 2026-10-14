@@ -339,8 +339,10 @@ export function trainingWeek(lifts: LiftMap, today: Date): { key: string; traine
  * A weight to two decimals — plates go to the quarter kilo, so `num` would show 50.25 as
  * 50.3.
  */
-export const kgFigure = (kg: number): string =>
-  kg.toLocaleString('en-US', { maximumFractionDigits: 2 });
+export const kgFigure = (kg: number): string => KG.format(kg);
+
+/** Made once: building a formatter per figure was a noticeable share of a page change. */
+const KG = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 
 /** Bodyweight, where a set has no load. */
 export const BODYWEIGHT = 'BW';

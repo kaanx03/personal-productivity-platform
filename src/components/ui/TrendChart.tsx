@@ -40,12 +40,18 @@ export function TrendChart({
   const gradientId = useId();
   const { shortDate } = useI18n();
 
+  // The width is the one the ResizeObserver reports, after the browser has laid the page
+  // out and before it paints, so the chart is drawn in the same frame. It was read with
+  // `getBoundingClientRect` as the chart mounted, which made the browser lay out the whole
+  // arriving page there and then: a quarter of a second of the Gym's change of page on a
+  // slow phone (measured at a sixth of the speed, October 2026).
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const measure = () => setWidth(el.getBoundingClientRect().width);
-    measure();
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      setWidth(entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width);
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);

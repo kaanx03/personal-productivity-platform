@@ -1,9 +1,32 @@
 import type { Currency } from './types';
 
-/** Display formatting. */
+/**
+ * Display formatting.
+ *
+ * Each formatter is made once and kept: `toLocaleString` with options builds a new one on
+ * every call, and a page draws hundreds of figures. On a slow phone that was 40 to 90 ms of
+ * every page change (measured, October 2026).
+ */
+
+const ONE_DECIMAL = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
+const WHOLE = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const FIXED = new Map<number, Intl.NumberFormat>();
 
 /** `num` — up to one decimal, thousands separated: `1,234.5`. */
-export const num = (v: number): string => v.toLocaleString('en-US', { maximumFractionDigits: 1 });
+export const num = (v: number): string => ONE_DECIMAL.format(v);
+
+/** Exactly `digits` decimals, thousands separated: a weight reads `81.0`. */
+export function fixedDigits(v: number, digits: number): string {
+  let f = FIXED.get(digits);
+  if (!f) {
+    f = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
+    FIXED.set(digits, f);
+  }
+  return f.format(v);
+}
 
 /** How each money is marked: its sign, and whether it goes before the figure or after. */
 const MONEY: Record<Currency, { sign: string; after: boolean }> = {
@@ -21,7 +44,7 @@ export const moneySign = (currency: Currency): string => MONEY[currency].sign;
  * noise for what a habit cost or saved.
  */
 export function money(v: number, currency: Currency): string {
-  const figure = Math.floor(v).toLocaleString('en-US', { maximumFractionDigits: 0 });
+  const figure = WHOLE.format(Math.floor(v));
   const { sign, after } = MONEY[currency];
   return after ? `${figure} ${sign}` : `${sign}${figure}`;
 }

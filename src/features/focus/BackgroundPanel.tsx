@@ -58,6 +58,22 @@ export function StudyBackdrop({ on }: { on: boolean }) {
 }
 
 /**
+ * The same picture and scrim, as a layer filling its box rather than the window: under the
+ * Study page while it waits beside the page on screen for a swipe (`Pager`), whose words are
+ * light for the picture and would be lost on paper. Nothing when no picture is chosen.
+ */
+export function StudyPictureLayer() {
+  const picture = useStudyPicture();
+  if (!picture) return null;
+  return (
+    <div className="absolute inset-0 -z-10 pointer-events-none" aria-hidden="true">
+      <img src={picture} alt="" className="w-full h-full object-cover" />
+      <div className="absolute inset-0" style={{ background: SCRIM }} />
+    </div>
+  );
+}
+
+/**
  * None, one of the pictures in `assets/backgrounds/study`, or one of the person's own (the
  * owner's request, October 2026), at the page's own proportion (4:3 is about how a window
  * crops it). A press changes it at once. Add your own opens the system's file dialog (a
