@@ -1,7 +1,7 @@
 {
   "name": "aura",
   "private": true,
-  "version": "0.3.6",
+  "version": "0.3.16",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -32,7 +32,6 @@
     "@capacitor/android": "8.5.2",
     "@capacitor/app": "8.1.1",
     "@capacitor/core": "8.5.2",
-    "@capacitor/haptics": "8.0.2",
     "@fontsource/open-sans": "^5.2.8",
     "@supabase/supabase-js": "^2.117.3",
     "@tauri-apps/api": "^2.12.0",

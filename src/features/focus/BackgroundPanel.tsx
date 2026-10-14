@@ -35,8 +35,40 @@ const SCRIM =
  * under the page (the owner, October 2026). Sized to the largest the window gets, it never
  * changes; the strip below the screen it may cover while the bar is out is not seen.
  */
-export function StudyBackdrop({ on }: { on: boolean }) {
+export function StudyBackdrop({ on, instant = false }: { on: boolean; instant?: boolean }) {
   const picture = useStudyPicture();
+  // On a phone the page does not fade in and out: it is swiped in and away (`Pager`). The
+  // picture is there whenever a picture is chosen, shown and hidden at once as the page
+  // arrives and leaves, and moved with the page during a swipe (`data-study-backdrop`,
+  // found by `App`'s `follow`). It used to fade out behind the next page, whose paper is
+  // clear, so the picture flickered as the page left; and it faded in over nothing as the
+  // page arrived (the owner, October 2026). Kept on screen, it is also never decoded again.
+  if (instant) {
+    return (
+      <div
+        data-study-backdrop=""
+        className="fixed inset-x-0 top-0 h-lvh pointer-events-none"
+        style={{ opacity: on ? 1 : 0 }}
+        aria-hidden="true"
+      >
+        <AnimatePresence initial={false}>
+          {picture ? (
+            <motion.div
+              key={picture}
+              className="absolute inset-0"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={smooth}
+            >
+              <img src={picture} alt="" className="w-full h-full object-cover" />
+              <div className="absolute inset-0" style={{ background: SCRIM }} />
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </div>
+    );
+  }
   return (
     <AnimatePresence initial={false}>
       {on && picture ? (
@@ -58,15 +90,23 @@ export function StudyBackdrop({ on }: { on: boolean }) {
 }
 
 /**
- * The same picture and scrim, as a layer filling its box rather than the window: under the
- * Study page while it waits beside the page on screen for a swipe (`Pager`), whose words are
- * light for the picture and would be lost on paper. Nothing when no picture is chosen.
+ * The same picture and scrim under the Study page while it waits beside the page on screen
+ * for a swipe (`Pager`): its words are light for the picture and would be lost on paper. It
+ * is laid out as the backdrop is, the window's width and the large viewport's height from
+ * the window's top (the page's box starts under the header, `--pager-top`, and clips the
+ * rest), so the picture is cut the same: filling only the page's box, it was cut taller and
+ * narrower, and jumped to the backdrop's cut as the swipe ended (the owner, October 2026).
+ * Nothing when no picture is chosen.
  */
 export function StudyPictureLayer() {
   const picture = useStudyPicture();
   if (!picture) return null;
   return (
-    <div className="absolute inset-0 -z-10 pointer-events-none" aria-hidden="true">
+    <div
+      className="absolute inset-x-0 h-lvh -z-10 pointer-events-none"
+      style={{ top: 'calc(-1 * var(--pager-top, 0px))' }}
+      aria-hidden="true"
+    >
       <img src={picture} alt="" className="w-full h-full object-cover" />
       <div className="absolute inset-0" style={{ background: SCRIM }} />
     </div>

@@ -13,15 +13,6 @@ import { flush } from './sync';
  * to show; the database is what enforces it.
  */
 
-/** Read before the client takes the tokens out of the address: a reset link was opened. */
-const arrivedToReset =
-  typeof location !== 'undefined' && /(^|[#&?])type=recovery(&|$)/.test(location.hash);
-
-let resetting = arrivedToReset;
-
-/** Whether this visit came from a reset link and the new password is still to be set. */
-export const isResetting = (): boolean => resetting;
-
 export type SignInResult = { ok: true } | { ok: false; message: MessageKey };
 
 export async function signIn(username: string, password: string): Promise<SignInResult> {
@@ -40,14 +31,6 @@ export async function signIn(username: string, password: string): Promise<SignIn
   }
   const { error: e } = await cloud().auth.setSession(data);
   return e ? { ok: false, message: 'auth.unavailable' } : { ok: true };
-}
-
-/** Asks for a reset link. The answer is the same whatever was typed. */
-export async function requestReset(username: string): Promise<boolean> {
-  const res = await cloud().functions.invoke('password-reset', {
-    body: { username: username.trim() },
-  });
-  return res.error === null;
 }
 
 /**
@@ -103,16 +86,6 @@ export async function checkCode(factorId: string, code: string): Promise<boolean
   return !error;
 }
 
-/** Sets a new password (after a reset link and the code). Returns the message for a refusal. */
-export async function setPassword(password: string): Promise<MessageKey | null> {
-  const { error } = await cloud().auth.updateUser({ password });
-  if (!error) {
-    resetting = false;
-    return null;
-  }
-  return error.code === 'weak_password' ? 'auth.weak' : 'auth.unavailable';
-}
-
 /**
  * Signs out, this device or every one (`global` ends every session the account has), after
  * writing what is still unsent. The page starts again, so nothing of the record stays in
@@ -132,7 +105,3 @@ export function watchSession(): void {
     if (event === 'SIGNED_OUT') location.replace(location.pathname);
   });
 }
-
-/** The rule the project enforces, checked here first so the answer is immediate. */
-export const strongEnough = (p: string): boolean =>
-  p.length >= 12 && /[a-z]/.test(p) && /[A-Z]/.test(p) && /\d/.test(p);

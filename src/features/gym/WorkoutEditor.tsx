@@ -1,5 +1,5 @@
-import { forwardRef, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useIsPresent } from 'motion/react';
+import { forwardRef, useContext, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, PresenceContext, motion, useIsPresent } from 'motion/react';
 import { AutoHeight } from '../../components/ui/AutoHeight';
 import { Button, ConfirmButton, IconButton } from '../../components/ui/Button';
 import { TextInput } from '../../components/ui/Field';
@@ -20,6 +20,7 @@ import type { DraftSet, Exercise, LiftMap, WorkoutDraft } from '../../domain/typ
 import { smooth, snappy } from '../../lib/motion';
 import { useI18n } from '../../i18n';
 import { toast } from '../../lib/toast';
+import { usePhone } from '../../lib/usePhone';
 import { useAppStore } from '../../store/useAppStore';
 import { ExercisePicker } from './ExercisePicker';
 
@@ -75,11 +76,15 @@ export function WorkoutEditor({
   // removal. A set logged or removed changes their height, and that must not set every
   // block below sliding (it read as the whole list stretching like a spring).
   const order = ids.join(',');
-  // The exercises cascade in when the editor opens; one added later just arrives.
+  // The exercises cascade in when the editor opens; one added later just arrives. An editor
+  // that was already open as the page arrived (its card's presence says it was there from
+  // the first render) does not cascade at all: it is simply there, as everything on a page
+  // that arrives is (on a phone it cascaded at every swipe onto the Gym).
   const opened = useRef(false);
   useEffect(() => {
     opened.current = true;
   }, []);
+  const arrivedWithPage = useContext(PresenceContext)?.initial === false;
 
   function save() {
     const saved = saveDraft();
@@ -156,7 +161,7 @@ export function WorkoutEditor({
           positioned against this grid, not the page. */}
       <AutoHeight>
         <div className="relative px-3 md:px-4 pt-4 grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
-          <AnimatePresence mode="popLayout">
+          <AnimatePresence mode="popLayout" initial={!arrivedWithPage}>
             {listed.map((e, i) => (
               <ExerciseBlock
                 key={e.exerciseId}
@@ -266,6 +271,13 @@ type BlockProps = {
 const COLS = 'grid grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_112px] items-center gap-x-3';
 
 /**
+ * On a phone the table fits the card: no column for Log, which goes under the next set's
+ * steppers, the width of the block. The table was held at 440px and scrolled sideways
+ * inside a card some 300 wide, Log half out of sight (the owner, October 2026).
+ */
+const PHONE_COLS = 'grid grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_28px] items-center gap-x-2';
+
+/**
  * Three sets tall — the usual count — whatever was logged. The table used to grow a row per
  * set, so five sets of one exercise made its card, and the one beside it, keep stretching.
  * A fourth set scrolls inside the box, which follows the newest down.
@@ -288,6 +300,8 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
   // before it had visibly gone, and a removal read as a cut.
   const present = useIsPresent();
   const tx = useI18n();
+  const phone = usePhone();
+  const cols = phone ? PHONE_COLS : COLS;
 
   const start = sets[sets.length - 1] ?? seed;
   const [kg, setKg] = useState(start?.kg ?? 20);
@@ -296,6 +310,32 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
   function log(next = { kg, reps }) {
     addDraftSet(exercise.id, next.kg, next.reps);
   }
+
+  const kgStepper = (
+    <Stepper
+      label={tx.t('block.weight', { name: exercise.name })}
+      value={kg}
+      step={2.5}
+      min={LIFT_LIMITS.kg.min}
+      max={LIFT_LIMITS.kg.max}
+      decimals={2}
+      format={(v) => kgFigure(v)}
+      editUnit="kg"
+      onChange={setKg}
+      onSubmit={(v) => log({ kg: v, reps })}
+    />
+  );
+  const repsStepper = (
+    <Stepper
+      label={tx.t('block.repsOf', { name: exercise.name })}
+      value={reps}
+      step={1}
+      min={LIFT_LIMITS.reps.min}
+      max={LIFT_LIMITS.reps.max}
+      onChange={setReps}
+      onSubmit={(v) => log({ kg, reps: v })}
+    />
+  );
 
   // Follow a new set to the bottom of the box — only on an add; a removal stays put.
   const listRef = useRef<HTMLDivElement>(null);
@@ -363,9 +403,9 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
         </div>
       </div>
 
-      <div className="mt-3 overflow-x-auto no-scrollbar">
-        <div className="min-w-[440px]">
-          <div className={`${COLS} px-1 pb-1.5 font-ui text-label uppercase text-ink-4`}>
+      <div className={phone ? 'mt-3' : 'mt-3 overflow-x-auto no-scrollbar'}>
+        <div className={phone ? undefined : 'min-w-[440px]'}>
+          <div className={`${cols} px-1 pb-1.5 font-ui text-label uppercase text-ink-4`}>
             <span>{tx.t('block.set')}</span>
             <span className="text-center">{tx.t('block.kg')}</span>
             <span className="text-center">{tx.t('block.reps')}</span>
@@ -397,7 +437,7 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
                   transition={{ opacity: snappy, y: smooth, height: smooth }}
                   className="overflow-hidden"
                 >
-                  <div className={`${COLS} h-11 px-1 border-b border-hairline`}>
+                  <div className={`${cols} h-11 px-1 border-b border-hairline`}>
                     <span className="grid place-items-center w-7 h-7 rounded-full bg-action text-on-action figure text-num-sm">
                       {i + 1}
                     </span>
@@ -434,40 +474,32 @@ const ExerciseBlock = forwardRef<HTMLDivElement, BlockProps>(function ExerciseBl
             </AnimatePresence>
           </div>
 
-          {/* The next set: filled in, one press to log. Enter in either field logs it too. */}
-          <div className={`${COLS} pt-2.5 px-1`}>
-            <span className="grid place-items-center w-7 h-7 rounded-full border border-hairline-strong text-ink-3 figure text-num-sm">
-              {sets.length + 1}
-            </span>
-            <div className="w-full max-w-[200px] mx-auto">
-              <Stepper
-                label={tx.t('block.weight', { name: exercise.name })}
-                value={kg}
-                step={2.5}
-                min={LIFT_LIMITS.kg.min}
-                max={LIFT_LIMITS.kg.max}
-                decimals={2}
-                format={(v) => kgFigure(v)}
-                editUnit="kg"
-                onChange={setKg}
-                onSubmit={(v) => log({ kg: v, reps })}
-              />
+          {/* The next set: filled in, one press to log. Enter in either field logs it too.
+              On a phone the two steppers share the width, each over its own half, and Log
+              is the width of the block under them, naming the set the badge would. */}
+          {phone ? (
+            <div className="pt-2.5 px-1">
+              {/* Apart enough that the kg + and the reps − are not read as one pair. */}
+              <div className="grid grid-cols-2 gap-x-5">
+                {kgStepper}
+                {repsStepper}
+              </div>
+              <Button variant="primary" icon="check" block className="mt-2.5" onClick={() => log()}>
+                {tx.t('block.logNth', { n: sets.length + 1 })}
+              </Button>
             </div>
-            <div className="w-full max-w-[200px] mx-auto">
-              <Stepper
-                label={tx.t('block.repsOf', { name: exercise.name })}
-                value={reps}
-                step={1}
-                min={LIFT_LIMITS.reps.min}
-                max={LIFT_LIMITS.reps.max}
-                onChange={setReps}
-                onSubmit={(v) => log({ kg, reps: v })}
-              />
+          ) : (
+            <div className={`${COLS} pt-2.5 px-1`}>
+              <span className="grid place-items-center w-7 h-7 rounded-full border border-hairline-strong text-ink-3 figure text-num-sm">
+                {sets.length + 1}
+              </span>
+              <div className="w-full max-w-[200px] mx-auto">{kgStepper}</div>
+              <div className="w-full max-w-[200px] mx-auto">{repsStepper}</div>
+              <Button variant="primary" icon="check" onClick={() => log()}>
+                {tx.t('block.log')}
+              </Button>
             </div>
-            <Button variant="primary" icon="check" onClick={() => log()}>
-              {tx.t('block.log')}
-            </Button>
-          </div>
+          )}
         </div>
       </div>
     </motion.div>

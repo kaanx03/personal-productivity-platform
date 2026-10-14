@@ -152,7 +152,12 @@ export function HabitCard({
         }}
       />
 
-      <AnimatePresence>{done ? <Stamp key="stamp" small={xs} /> : null}</AnimatePresence>
+      {/* Pressed as a goal is met, not each time the card is drawn: `initial={false}` lets a
+          card that arrives already done show its stamp at rest. It was replayed, big to small,
+          on every visit to Today, and on a phone every swipe onto it. */}
+      <AnimatePresence initial={false}>
+        {done ? <Stamp key="stamp" small={xs} /> : null}
+      </AnimatePresence>
 
       {/* Edit stays out of the way until the card is addressed. */}
       <motion.button

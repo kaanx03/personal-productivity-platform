@@ -323,7 +323,10 @@ export function FocusWeek() {
             ) : null}
             {/* One row: the day on the left, the value and its two actions together on
                 the right. The buttons sat on a line of their own under the stepper, apart
-                from the number they act on; on a narrow card the right group wraps whole. */}
+                from the number they act on; on a narrow card the right group wraps whole.
+                On a phone the card is too narrow for the three side by side (Save ran out
+                of it): the stepper takes the width, and Cancel and Save share the line
+                under it (the owner, October 2026). */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <p className="min-w-0 flex-1 text-body-sm text-ink-2">
                 {tx.longDate(picked.date)}
@@ -334,8 +337,8 @@ export function FocusWeek() {
                   </span>
                 ) : null}
               </p>
-              <div className="ml-auto flex items-center gap-2">
-                <div className="w-[200px]">
+              <div className="ml-auto w-full md:w-auto flex flex-col md:flex-row md:items-center gap-2">
+                <div className="w-full md:w-[200px]">
                   <Stepper
                     value={draft ?? saved}
                     step={5}
@@ -348,12 +351,14 @@ export function FocusWeek() {
                     onSubmit={save}
                   />
                 </div>
-                <Button size="sm" variant="ghost" onClick={cancel}>
-                  {tx.t('common.cancel')}
-                </Button>
-                <Button size="sm" variant="primary" icon="check" onClick={() => save()}>
-                  {tx.t('common.save')}
-                </Button>
+                <div className="grid grid-cols-2 gap-2 md:flex md:items-center">
+                  <Button size="sm" variant="ghost" onClick={cancel}>
+                    {tx.t('common.cancel')}
+                  </Button>
+                  <Button size="sm" variant="primary" icon="check" onClick={() => save()}>
+                    {tx.t('common.save')}
+                  </Button>
+                </div>
               </div>
             </div>
           </motion.div>

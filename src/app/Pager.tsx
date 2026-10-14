@@ -6,12 +6,31 @@ import {
   startTransition,
   type ReactNode,
 } from 'react';
-import { motion } from 'motion/react';
+import { PresenceContext, motion } from 'motion/react';
 import { Icon } from '../components/ui/Icon';
 import { useI18n } from '../i18n';
 import { snappy } from '../lib/motion';
 import type { NavItem, View } from './nav';
-import { PageActive } from './pageActive';
+import { PageLifeContext, type PageLife } from './pageActive';
+
+/**
+ * Nothing on a page animates its way in. On a phone a page is built when it is needed and
+ * as it waits beside the one on screen, and every rise, fade and cascade a section had for
+ * its arrival played whenever that happened, often as a swipe brought it in: sections slid
+ * up, rows came in sideways, the habits' stamps were pressed again (the owner, October 2026:
+ * "everything stays still"). A presence that says "do not animate the first appearance"
+ * (what `AnimatePresence initial={false}` says to its children) holds for the whole page;
+ * what changes later (a habit added, a sheet, a set logged) has its own presence and still
+ * moves.
+ */
+const STILL = {
+  id: 'pager',
+  initial: false as const,
+  isPresent: true,
+  custom: undefined,
+  onExitComplete: () => undefined,
+  register: () => () => undefined,
+};
 
 /** How far a page must be pulled, as a share of the screen, to go on to the next. */
 const COMMIT = 0.3;
@@ -45,6 +64,7 @@ export function Pager({
   items,
   render,
   behind,
+  follow,
   onSwipe,
 }: {
   view: View;
@@ -53,6 +73,11 @@ export function Pager({
   render: (v: View) => ReactNode;
   /** What a page waiting beside this one has under it (the Study page's picture). */
   behind?: (v: View) => ReactNode;
+  /**
+   * What is drawn for the page on screen outside it, and is swiped away with it (the Study
+   * page's picture, fixed behind the page so the page scrolls over it).
+   */
+  follow?: (v: View) => HTMLElement | null;
   onSwipe: (v: View) => void;
 }) {
   const order = items.map((i) => i.view);
@@ -84,25 +109,87 @@ export function Pager({
   const slots = useRef(new Map<View, HTMLDivElement>());
   const busy = useRef(false);
   const track = useRef<HTMLDivElement>(null);
-  const live = useRef({ view, left, right, onSwipe });
-  live.current = { view, left, right, onSwipe };
+  const live = useRef({ view, left, right, onSwipe, follow });
+  live.current = { view, left, right, onSwipe, follow };
+  // What moves with the page on screen during this swipe (`follow`), if anything.
+  const followed = useRef<HTMLElement | null>(null);
+  const letGo = () => {
+    const f = followed.current;
+    if (f) {
+      f.style.transform = '';
+      f.style.willChange = '';
+    }
+    followed.current = null;
+  };
+
+  // Each built page's life on screen (`useLeave`), one per page as built, so it never
+  // changes and nothing re-renders when a swipe ends.
+  const lives = useRef(new Map<string, PageLife & { leave: Set<() => void> }>());
+  const lifeOf = (key: string, v: View) => {
+    let life = lives.current.get(key);
+    if (!life) {
+      const leave = new Set<() => void>();
+      life = {
+        leave,
+        active: () => live.current.view === v,
+        onLeave: (cb) => {
+          leave.add(cb);
+          return () => leave.delete(cb);
+        },
+      };
+      lives.current.set(key, life);
+    }
+    return life;
+  };
+
+  // A page beside this one waits exactly where it will be on screen: from the header's foot
+  // to the bar's top, as measured. They were written in (57px), the header was 50, and every
+  // page landed seven pixels higher than it had waited: a small jump after each swipe.
+  useLayoutEffect(() => {
+    const el = track.current;
+    const header = document.querySelector<HTMLElement>('body header');
+    const bar = document.querySelector<HTMLElement>('nav[aria-label="Pages"]');
+    if (!el) return;
+    const measure = () => {
+      if (header) el.style.setProperty('--pager-top', `${header.offsetHeight}px`);
+      if (bar) el.style.setProperty('--pager-bottom', `${bar.offsetHeight}px`);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (header) ro.observe(header);
+    if (bar) ro.observe(bar);
+    return () => ro.disconnect();
+  }, []);
 
   // The pages have changed places: the transforms the swipe left on them go, and the
-  // classes put each where it now belongs.
+  // classes put each where it now belongs; the page that was on screen is told it was left.
   // A page that was waiting beside this one showed its top; arriving by a press on the bar
   // it starts at its top too, before it is painted (by a swipe the window is there already).
+  const was = useRef(view);
   useLayoutEffect(() => {
     for (const el of slots.current.values()) {
       el.style.transform = '';
       el.style.willChange = '';
     }
+    letGo();
     busy.current = false;
     if (window.scrollY > 0) window.scrollTo({ top: 0 });
-  }, [view]);
+    if (was.current !== view) {
+      const left = lives.current.get(`${was.current}:${dayKey}`);
+      left?.leave.forEach((cb) => cb());
+      was.current = view;
+    }
+  }, [view, dayKey]);
 
   useEffect(() => {
-    const el = track.current;
-    if (!el) return;
+    // The swipe is taken anywhere between the header and the bar at the foot (the whole of
+    // `main`), not only on the page: a short page (Quit with one card) left most of the
+    // screen empty below it, and a swipe begun there did nothing (the owner, October 2026).
+    const track_ = track.current;
+    if (!track_) return;
+    const el = track_.closest('main') ?? track_;
+    const touchWas = el.style.touchAction;
+    el.style.touchAction = 'pan-y';
     let id = -1;
     let x0 = 0;
     let y0 = 0;
@@ -120,6 +207,7 @@ export function Pager({
     const place = (d: number) => {
       const c = cur();
       if (c) c.style.transform = d ? `translate3d(${d}px,0,0)` : '';
+      if (followed.current) followed.current.style.transform = d ? `translate3d(${d}px,0,0)` : '';
       const w = width();
       const { left: l, right: r } = live.current;
       const le = l ? slots.current.get(l) : null;
@@ -137,10 +225,13 @@ export function Pager({
           )
         )
           return true;
+        // A strip that really scrolls sideways (the lift pills, a wide set table). A box that
+        // scrolls up and down and overflows across by a few pixels is not one: the meal
+        // lists did, and a swipe begun on one never left the Calories page.
         const s = getComputedStyle(n);
         if (
           (s.overflowX === 'auto' || s.overflowX === 'scroll') &&
-          n.scrollWidth > n.clientWidth + 1
+          n.scrollWidth > n.clientWidth + 12
         )
           return true;
         n = n.parentElement;
@@ -172,6 +263,8 @@ export function Pager({
         mode = 'h';
         const c = cur();
         if (c) c.style.willChange = 'transform';
+        followed.current = live.current.follow?.(live.current.view) ?? null;
+        if (followed.current) followed.current.style.willChange = 'transform';
       }
       // No page that way: it gives a little and comes back.
       dx = side(mx) ? mx : mx * RESIST;
@@ -222,7 +315,11 @@ export function Pager({
       const c = cur();
       const s = side(dx);
       const base = dx < 0 ? w : -w;
-      void Promise.all([run(c, dx, to), run(s, base + dx, base + to)]).then(() => {
+      void Promise.all([
+        run(c, dx, to),
+        run(s, base + dx, base + to),
+        run(followed.current, dx, to),
+      ]).then(() => {
         if (go && next) {
           // Out of sight now: the window goes back to the top before the page pulled in
           // (showing its top) takes this one's place in the flow. The transforms go as the
@@ -235,6 +332,7 @@ export function Pager({
             node.style.transform = '';
             node.style.willChange = '';
           }
+          letGo();
           busy.current = false;
         }
       });
@@ -269,13 +367,19 @@ export function Pager({
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
       el.removeEventListener('click', click, true);
+      el.style.touchAction = touchWas;
     };
   }, []);
 
   const shown = order.filter((v) => v === view || v === left || v === right || built.includes(v));
   return (
-    // Up and down is the window's; across is the swipe's.
-    <div ref={track} style={{ touchAction: 'pan-y' }}>
+    // Up and down is the window's; across is the swipe's. Clipped across (`clip`, which is
+    // not a scroller, so the window still scrolls the page): the page pulled aside reached
+    // past the screen, the browser widened its layout to hold it (390 to 421 wide), and the
+    // pages fixed beside it were laid out again at that width while the finger moved, text
+    // breaking into new lines and cards growing, then all of it went back as the swipe
+    // ended. The owner saw every page move after a swipe; this was it.
+    <div ref={track} style={{ touchAction: 'pan-y', overflowX: 'clip' }}>
       {shown.map((v) => {
         const role: Role =
           v === view ? 'current' : v === left ? 'left' : v === right ? 'right' : 'far';
@@ -292,7 +396,9 @@ export function Pager({
             {role !== 'current' ? behind?.(v) : null}
             <div className="space-y-section h-full">
               {role === 'current' || built.includes(v) ? (
-                <PageActive.Provider value={role === 'current'}>{render(v)}</PageActive.Provider>
+                <PageLifeContext.Provider value={lifeOf(`${v}:${dayKey}`, v)}>
+                  <PresenceContext.Provider value={STILL}>{render(v)}</PresenceContext.Provider>
+                </PageLifeContext.Provider>
               ) : (
                 <Ahead icon={item.icon} label={item.label} />
               )}
@@ -312,6 +418,10 @@ type Role = 'current' | 'left' | 'right' | 'far';
  * its own, and out of reach (inert, hidden from a screen reader); further away (waiting to
  * be let go), not drawn at all. A page that arrives on screen without having been beside it
  * fades in; one swiped in is already there.
+ *
+ * In either place the page has the same padding inside its slot, and the slot is a layout
+ * rows) measures against the slot, so the slot travelling across the screen, or turning
+ * from fixed to the flow, is never taken for the page's own things moving.
  */
 function Slot({
   role,
@@ -332,6 +442,7 @@ function Slot({
   return (
     <motion.div
       ref={setRef}
+      layoutRoot
       initial={aside ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={snappy}
@@ -339,8 +450,8 @@ function Slot({
       {...(aside ? { inert: '' } : {})}
       className={
         aside
-          ? `fixed isolate inset-x-0 z-10 top-[calc(57px+env(safe-area-inset-top))] bottom-[calc(59px+env(safe-area-inset-bottom))] overflow-hidden bg-canvas px-4 pt-6 ${place}`
-          : 'relative'
+          ? `fixed isolate inset-x-0 z-10 top-[var(--pager-top,calc(3.5rem+1px+env(safe-area-inset-top)))] bottom-[var(--pager-bottom,calc(59px+env(safe-area-inset-bottom)))] overflow-hidden bg-canvas px-4 pt-6 ${place}`
+          : 'relative px-4 pt-6'
       }
     >
       {children}

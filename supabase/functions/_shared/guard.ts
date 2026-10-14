@@ -1,6 +1,7 @@
-// What the two sign-in functions share: who may call them (CORS), the owner's username and
+// What the sign-in function stands on: who may call it (CORS), the owner's username and
 // email (secrets, never sent to a browser), a constant-time comparison, and the attempt
-// counter that slows down guessing.
+// counter that slows down guessing. (A second function, `password-reset`, shared it until
+// the reset by email was removed, October 2026.)
 
 const env = (k: string): string => Deno.env.get(k) ?? '';
 
@@ -21,9 +22,8 @@ export const keyHeaders = (key: string): Record<string, string> =>
   key.startsWith('sb_') ? { apikey: key } : { apikey: key, Authorization: `Bearer ${key}` };
 export const OWNER_EMAIL = env('OWNER_EMAIL');
 const OWNER_USERNAME = env('OWNER_USERNAME').trim().toLowerCase();
-export const APP_URL = env('APP_URL');
 
-/** The app's own addresses: the deployed site, the desktop app, and local development. */
+/** The app's own addresses: the desktop app's window, the Android app's, and local development. */
 const ALLOWED = env('ALLOWED_ORIGINS')
   .split(',')
   .map((s) => s.trim())

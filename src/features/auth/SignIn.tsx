@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Button, IconButton } from '../../components/ui/Button';
 import { Field, TextInput } from '../../components/ui/Field';
-import { requestReset, signIn } from '../../cloud/auth';
+import { signIn } from '../../cloud/auth';
 import { useI18n } from '../../i18n';
 import type { MessageKey } from '../../i18n/en';
 import { AUTH_FIELD, AuthError, AuthHeading } from './AuthShell';
@@ -47,8 +47,14 @@ export function PasswordInput({
   );
 }
 
-/** The username and the password; the server says only whether they matched. */
-export function SignIn({ onDone, onForgot }: { onDone: () => void; onForgot: () => void }) {
+/**
+ * The username and the password; the server says only whether they matched.
+ *
+ * There is no "Forgot your password?" (the owner, October 2026): its emailed link opened
+ * the web app, which is gone. A new password is set from the computer that holds the
+ * secret key (`scripts/owner.mjs set`).
+ */
+export function SignIn({ onDone }: { onDone: () => void }) {
   const tx = useI18n();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -108,74 +114,6 @@ export function SignIn({ onDone, onForgot }: { onDone: () => void; onForgot: () 
       <Button type="submit" variant="primary" size="lg" block loading={busy} className="mt-2">
         {tx.t('auth.signIn')}
       </Button>
-      <div className="mt-3 flex justify-center">
-        <Button variant="ghost" onClick={onForgot}>
-          {tx.t('auth.forgot')}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-/**
- * Asks for a reset link by username. The answer is the same whether or not the username is
- * the owner's, so the screen cannot be used to find out.
- */
-export function Forgot({ onBack }: { onBack: () => void }) {
-  const tx = useI18n();
-  const [username, setUsername] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [error, setError] = useState<MessageKey | null>(null);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (busy || !username.trim()) return;
-    setBusy(true);
-    setError(null);
-    const ok = await requestReset(username);
-    setBusy(false);
-    if (ok) setSent(true);
-    else setError('auth.unavailable');
-  }
-
-  return (
-    <form onSubmit={(e) => void submit(e)} noValidate>
-      <AuthHeading title={tx.t('auth.forgotTitle')} body={tx.t('auth.forgotBody')} />
-      {sent ? (
-        <p role="status" className="mt-8 text-body text-ink">
-          {tx.t('auth.linkSent')}
-        </p>
-      ) : (
-        <>
-          <div className="mt-8">
-            <Field label={tx.t('auth.username')}>
-              {(id) => (
-                <TextInput
-                  id={id}
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  maxLength={64}
-                  className={AUTH_FIELD}
-                />
-              )}
-            </Field>
-          </div>
-          <AuthError message={error ? tx.t(error) : null} />
-          <Button type="submit" variant="primary" size="lg" block loading={busy} className="mt-2">
-            {tx.t('auth.sendLink')}
-          </Button>
-        </>
-      )}
-      <div className="mt-3 flex justify-center">
-        <Button variant="ghost" icon="arrow_back" onClick={onBack}>
-          {tx.t('auth.backToSignIn')}
-        </Button>
-      </div>
     </form>
   );
 }

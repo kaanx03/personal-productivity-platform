@@ -161,6 +161,11 @@ describe('focus and topics', () => {
     // The same count again writes nothing.
   });
 
+    const st = useAppStore.getState();
+    expect(day.counts[y]).toBe(2);
+    // The same count again writes nothing.
+  });
+
   it('keeps the vibration choice with the record', () => {
     useAppStore.getState().setPrefs({ haptics: false });
     expect(useAppStore.getState().data.prefs.haptics).toBe(false);

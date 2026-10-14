@@ -69,7 +69,7 @@ never on Today or in the overview, so it is not in sight.
 
 **The record moves to Supabase** (the owner's call, October 2026; see _Cloud_ below): one
 owner account behind a password and an authenticator code, the same record on the phone
-(the web app, on Vercel) and the computer (this desktop app, otherwise unchanged). What
+(the Android app) and the computer (this desktop app, otherwise unchanged). What
 follows about "no accounts, no server" describes the app before that, which is still what
 runs when the app is built without its Supabase settings.
 
@@ -102,7 +102,7 @@ bring them back without asking.
 | Tray            | Tauri's own `tray-icon` feature — no extra crate                          |
 | Single instance | `tauri-plugin-single-instance` (approved September 2026)                  |
 | Cloud           | Supabase (Postgres + RLS, Auth with TOTP, Realtime, Edge Functions) via `@supabase/supabase-js` (approved October 2026); the CLI through `npx supabase` |
-| Android app     | Capacitor 8 (`@capacitor/core`, `android`, `cli`), with `@capacitor/haptics` and `@capacitor/app` (asked for by the owner, October 2026); versions pinned |
+| Android app     | Capacitor 8 (`@capacitor/core`, `android`, `cli`), with `@capacitor/app` (asked for by the owner, October 2026); versions pinned. The vibration is the app's own plugin (`VibrationPlugin.java`), not a package |
 | Dates           | date-fns (`en-US` locale)                                                 |
 | Font            | GT Standard (local, `src/assets/fonts`); Open Sans only as glyph fallback |
 | Text            | English only — every string in `src/i18n/en.ts`, no library               |
@@ -122,8 +122,8 @@ src/
 │                       #   SaveStatus (the cloud in the header), nav.ts, useTray
 ├─ components/ui/       # Button, Field (+TextArea), Select, Stepper, Panel, SettingRow, TrendChart, AnimatedNumber, AutoHeight, Toast, Icon
 ├─ features/
-│  ├─ auth/             # CloudGate (sign-in → code → record → App), SignIn + Forgot, TwoFactor
-│  │                    #   (Enroll, Verify), NewPassword, MoveRecord, AuthShell
+│  ├─ auth/             # CloudGate (sign-in → code → record → App), SignIn, TwoFactor
+│  │                    #   (Enroll, Verify), MoveRecord, AuthShell
 │  ├─ habits/           # TodayPage, DayHeader, HabitsView (the wall), HabitCard, HabitPanel, Overview,
 │  │                    #   ArchivedPanel, useHabitLogs (effective logs), useLinkedCompletion
 │  ├─ focus/            # StudyPage = FocusTimer + FocusWeek + Topics + StudyGoals; timerStore (the
@@ -962,7 +962,8 @@ number; a new one needs only `pnpm images`). It is a device preference (`lib/stu
   draws it ahead of `<main>`, which is `relative` so the page paints over it; not in the
   page, which arrives on a transform (a fixed box inside one is placed against it), and not
   on `<body>` at a negative z-index, where body's own canvas colour covered it. It fades in
-  and out with the page, and between pictures.
+  and out with the page, and between pictures; on a phone it is swiped with the page instead
+  of fading (see _Phones_).
 - **Over it the whole page is glass** (the owner: not the timer alone, every card). The
   page's box takes `data-theme="night"` (the palette applies to any box, not only
   `<html>`), so every word is light in either theme with no component told, and `.glass`
@@ -999,10 +1000,10 @@ that same rule.
 
 ## Cloud
 
-From October 2026 the record can live in Supabase, and the web app (for the phone) and the
-desktop app both read it from there. Built with `VITE_SUPABASE_URL` and
+From October 2026 the record can live in Supabase, and the Android app (for the phone) and
+the desktop app both read it from there. Built with `VITE_SUPABASE_URL` and
 `VITE_SUPABASE_ANON_KEY` (`.env.development.local` for the local stack, `.env.production.local`
-or Vercel's settings for the real one; `.env.example` lists them), `main.tsx` renders
+for the real one; `.env.example` lists them), `main.tsx` renders
 `CloudGate` instead of loading the file. Without them the desktop app is exactly what it was;
 a production web build without them only says it is not connected (it must never keep the
 record in a browser).
@@ -1021,17 +1022,26 @@ record in a browser).
   wrong password get the same answer in the same time (held to 900 ms), and attempts are
   counted per address and in all (`note_sign_in_attempt`: 10 and 60 in 15 minutes; it fails
   closed). Then the authenticator: set up on the first sign-in (QR and key), asked every time
-  after. `password-reset` answers the same for any username and mails a link only to the
-  owner; the link asks for the code before a new password. Sign-ups are off
+  after. Sign-ups are off
   (`[auth] enable_signup = false`; `[auth.email] enable_signup` must stay **true**, it is
   the email provider itself). Passwords: 12+, both cases, a digit.
-- **The web app** is the Vercel project `aura-kaan`, **https://aura-kaan.vercel.app**, built
-  from `main` on every push (Git connected; `vercel.json`: `pnpm build`, the CSP and security
-  headers, long cache for `/assets` only; `.vercelignore` keeps `supabase/`, `src-tauri/`,
-  `images/` and every `.env*` file out of a CLI upload). Its two settings are
-  `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the publishable key) in Vercel's
-  production environment; a value piped in from PowerShell once carried a BOM, so add them
-  with `printf '%s' … | npx vercel env add` from bash (`config.ts` strips one anyway).
+- **No reset by email** (the owner, October 2026). "Forgot your password?" sent a link that
+  opened the web app; with the web app gone it opened nothing, so the link, its screens
+  (`Forgot`, `NewPassword`) and the `password-reset` function were removed, on the real
+  project too, with its `APP_URL` secret. A new password is set from the computer that
+  holds the secret key: `node scripts/owner.mjs set --env supabase/.env.owner --generate`.
+- **There is no web app any more** (the owner, October 2026: the phone has the APK). It was
+  the Vercel project `aura-kaan` (https://aura-kaan.vercel.app), built from `main` on every
+  push; the project, its deployments and its settings were deleted, and `vercel.json` and
+  `.vercelignore` with them. **No address on the open web is trusted anywhere**: once its
+  project is gone a `*.vercel.app` name can be taken by anyone, and a site there would have
+  been allowed to call the sign-in function and would have received the session an auth
+  link carries. So the function's `ALLOWED_ORIGINS` is the desktop's window and the
+  Android app's (`http://tauri.localhost,tauri://localhost,https://localhost`), the auth
+  `site_url` is the desktop's window, and the redirect list is those three
+  (`[remotes.production.auth]`). Do not put a public address back in any of them without
+  a site the owner controls behind it. A browser build still runs locally for development
+  (`pnpm dev`) and is what the APK carries.
 - **The real project** is `gkisuqxyjjuevtothxqe` (Frankfurt). Its old JWT keys (anon,
   service_role) are **switched off** (one went into a chat, October 2026): the app uses the
   publishable key (`sb_publishable_…`, `.env.production.local`), the owner script the secret
@@ -1070,13 +1080,17 @@ record in a browser).
 
 ## Phones
 
-The web app is for the phone first (the brief, October 2026); everything here is **below
-`md` only**, so the desktop window is as it was.
+The app is for the phone first (the brief, October 2026; on the phone it is the Android
+app, see below); everything here is **below `md` only**, so the desktop window is as it was.
 
 - **The pages are a bar at the foot** (`app/BottomNav`): every page in use, an icon and its
   name (`text-tab`, 11px), the open one on a pill that slides (`layoutId`), clear of the
   home bar (`safe-area-inset-bottom`). The header keeps the mark, the save status, the
-  theme, Settings and Today's +; its tabs show from `md`. `main` keeps clear of the bar.
+  theme and Settings, **the same on every page**; its tabs show from `md`. `main` keeps
+  clear of the bar. **New habit is on Today, under the wall** (a dashed row, as Add
+  exercise is), not in the header: there it was on Today alone, and a swipe from Today
+  moved the header's buttons along by its width (the owner, October 2026). The desktop
+  keeps it in the header.
 - **A swipe across goes to the next page** (`app/Pager`; the owner, October 2026, after a
   phone's apps: "hold it in the middle, as from DMs to Reels"). The page follows the finger
   and the one beside it comes in with it, real, not a picture of it; let go past a third of
@@ -1090,10 +1104,52 @@ The web app is for the phone first (the brief, October 2026); everything here is
   again. Not before it is built, a page shows its name where it will be. Up and down stays
   the window's (`touch-action: pan-y` on the track); a swipe never starts on a field, a
   control that holds (`touch-none`), `[data-no-swipe]`, or a strip that scrolls sideways of
-  its own. A page that acts as it is left asks `usePageActive()` (the Gym lets go of an
-  empty workout as it stops being on screen, not when it is unmounted). The Study page's
+  its own. A page that acts as it is left subscribes with `useLeave()` (the Gym lets go of
+  an empty workout as it stops being on screen, not when it is unmounted); a value that
+  changed with each swipe re-rendered the whole Gym as the swipe ended. The Study page's
   picture goes under it while it waits beside (`StudyPictureLayer`). Measured at a sixth of
   the speed: no frame of a drag over 30 ms.
+  - **The track clips across** (`overflow-x: clip`). The page pulled aside reached past the
+    screen; the browser widened its layout to hold it (390 to 421), and the pages fixed
+    beside it were laid out again at that width while the finger moved, then went back.
+    This was most of it.
+  - **No arrival animations inside a page** on a phone: the pager gives every page a
+    presence that says "do not animate the first appearance" (`STILL`, as
+    `AnimatePresence initial={false}` says to its children), for the page's whole life. A
+    page is built whenever it is needed, and every rise and cascade played then, often as
+    a swipe brought it in. What changes later has its own presence and still moves.
+  - **The habit stamp is pressed when a goal is met**, not whenever the card is drawn
+    (`AnimatePresence initial={false}` round it, everywhere): it replayed big to small on
+    every visit to Today. An open workout's blocks cascade when the editor is opened, not
+    when the page arrives with it open (`arrivedWithPage`, from the card's presence).
+  - **Each slot is a layout root** (`layoutRoot`) with the same padding on screen and
+    beside it (`main` has none on a phone), so a slot travelling or turning from fixed to
+    the flow is never taken for the page's own things moving.
+  - **A page beside waits exactly where it lands**: its top is the header's measured
+    height and its foot the bar's (`--pager-top`, `--pager-bottom`, kept by a
+    `ResizeObserver`). They were written in as 57px when the header was 50, and every page
+    rose seven pixels as a swipe ended; the owner saw it on all of them.
+  - **A chart redraws on a spring only for new data**; a change of width alone redraws it
+    at once (`TrendChart`), and its width is whole pixels.
+  - **The Study page's picture is one picture, cut one way** (the owner, October 2026: it
+    flickered as the page left, and as it arrived went from large to zoomed in). Waiting
+    beside, its layer (`StudyPictureLayer`) is laid out as the backdrop is, the window's
+    width and the large viewport's height from the window's top (`--pager-top` above the
+    page's box), so it is cut the same; it filled only the page's box before. On screen the
+    backdrop (`StudyBackdrop` with `instant`) stays mounted and is shown and hidden at once,
+    in the same render as the page changes places, never faded: it faded out behind the
+    next page, whose paper is clear, and in over nothing. A swipe takes it along with the
+    page (`Pager`'s `follow`, `data-study-backdrop`). Measured frame by frame through
+    swipes in and out and a press on the bar: a picture in every frame, always 390 × 844
+    from the top, and gone only once it has left the screen.
+  - **A swipe is taken anywhere in `main`**, between the header and the bar, not only on
+    the page (`touch-action: pan-y` and the listeners go on `main`): a short page (Quit with
+    one card) left most of the screen empty, and a swipe begun there did nothing. In a
+    browser that same swipe was also Chrome's own "back", which reloaded the app.
+  - Checked on all eight pages, each swiped into from both sides, built ahead and not, at
+    full speed and a sixth of it: nothing on any page moves against its own page, during
+    the drag or after it lands (a scratch Playwright script, positions taken relative to
+    the page's slot), and the slot itself lands where it waited (0 px).
 - **Sheets rise from the foot** (`Panel` with `usePhone`): the screen's width, the top of
   the page left in view, sliding on `y`; the footer clears the home bar. The scrim and the
   focus trap are the same.
@@ -1103,18 +1159,30 @@ The web app is for the phone first (the brief, October 2026); everything here is
   its edge, so 32px buttons take a 44px press without being drawn larger (`Button` and
   `IconButton` at `sm`, the stepper's ±, the food remove). A control shown only on hover
   (a habit card's ⋯, a food's ×, a topic's Remove) is always shown where there is no hover
-  (`[@media(hover:none)]:opacity-100`). Today's + names itself (its word hides on a phone).
+  (`[@media(hover:none)]:opacity-100`).
 - **Less on a phone** (the owner, October 2026; each below `md` only, through `usePhone`):
   - Today: **no Overview** (the report cards; the bar at the foot reaches every page), and
     under the wall neither **Not today** nor the "archived habits" link: a habit not due
     today, or archived, is reached from the desktop.
   - Study: the week's three figures at `num-md` on one line, "Per day" for "Daily
-    average" (it broke over two lines and the boxes stood taller than their figures).
+    average" (it broke over two lines and the boxes stood taller than their figures). **No
+    headline**: neither the "Study" eyebrow nor "Nothing focused yet today" / "2h focused
+    today" (the bar names the page, the week card's first figure is the day's time); the
+    page opens on the study goals, or the timer, and the `h1` is there for a screen reader
+    only. Correcting a day on the week card puts the stepper across the card and Cancel
+    and Save under it, half each: in one row, Save ran out of the card.
   - Gym: the hero is the week and the body map; New bests, Latest best, This month and the
     body weight are the wider window's. The map shows **the week, with no switch and nothing
     over it** (its label and the Less/More shades were taken off; the week is said to a
     screen reader), and the week's strip spans the hero, so the two share their edges (a
     strip at the left over a map and its label centred read as two layouts). Progress shows Best ever and Since first only, and no list of sessions.
+    **The open workout's set tables fit the card** (`PHONE_COLS` in `WorkoutEditor`):
+    set, kg, reps and the remove, with no column for Log; the next set's two steppers
+    share the width (well apart, so the kg + and the reps − are not one pair), and **Log
+    set N** is the block's width under them. The table was held at 440px and scrolled
+    sideways inside a card about 300 wide, Log half out of sight (the owner, October
+    2026: nothing in the Gym should be dragged sideways for). The lift pills in Progress
+    are still a sideways strip.
 - **Installable** (`public/manifest.webmanifest`, `pnpm pwa-icons` for the 192/512, maskable
   and Apple icons; standalone, portrait). No service worker (see _Cloud_). `theme-color`
   follows the chosen mode (`App`). Checked at 390 and 360 wide, light and dark: nothing
@@ -1125,30 +1193,38 @@ The web app is for the phone first (the brief, October 2026); everything here is
 ## The Android app
 
 The owner's phone (an older Xiaomi, Chrome) would not put the web app on its home screen,
-so it is also an APK (October 2026): **Capacitor**, the web app's own production build
+so it became an APK (October 2026), and soon after the only way onto the phone (the web
+app was taken down): **Capacitor**, the app's own production build
 (`pnpm build`, with the account's settings) carried inside it and shown in Android's
-WebView. It is the phone web app in every way: the same code, the same account, the same
+WebView. It is the phone layout in every way: the same code, the same account, the same
 rules (below `md`, `usePhone`). `pnpm android` (`scripts/android.ps1`) builds it, signs it
 and writes `android/Aura_<version>.apk`; changes to the app reach the phone only with a new
 APK, installed over the old one.
 
 - **Signed with a key of its own**, made by the first `pnpm android` in `android-signing/`
-  (a PKCS12 store and its passwords, never in git or on Vercel). An update must be signed
+  (a PKCS12 store and its passwords, never in git). An update must be signed
   with the same key: keep a copy of that folder. Lost, the next APK is signed afresh and
   the phone asks for the old one to be removed first (nothing is lost; the record is the
   account's).
 - **Nothing of it leaves the phone**: `allowBackup` is off and the data extraction rules
   exclude everything (the session lives in the WebView's storage); the release build's
   WebView cannot be inspected from a computer; no plain http.
-- **Vibration** is the phone's own (`@capacitor/haptics`, through `lib/haptics.ts`), not
-  Chrome's, which is silent while the phone is.
+- **Vibration** is the app's own plugin (`android/…/VibrationPlugin.java`, registered in
+  `MainActivity`; `vibrateNative` in `lib/android.ts`, through `lib/haptics.ts`), playing
+  the pattern as one waveform **as an alarm's vibration** (`USAGE_ALARM`: `VibrationAttributes`
+  on Android 13+, `AudioAttributes` before), at full strength where the motor can be told.
+  Capacitor's Haptics vibrated without saying what for, and Android takes a short vibration
+  like that for touch feedback: nothing was felt with the phone's touch vibration off, in
+  battery saver, or on the owner's Xiaomi on silent (October 2026). An alarm's is let through
+  all three, and the counter's own switch is how it is turned off. `@capacitor/haptics` was
+  removed; the app's manifest asks for `VIBRATE` itself.
 - **Its look**: the launcher icons and the launch screen are the mark (`pnpm
   android-icons`, `scripts/android-icons.ps1`): a white dot on the ink, an adaptive icon
   on Android 8 and later. Portrait only, as the web app's manifest. The header and the
   bar at the foot keep clear of the system bars (`env(safe-area-inset-*)`), which
   Capacitor fills in when the WebView draws edge to edge.
 - `android/` is the Capacitor project (committed; its copy of the build, `assets/public`,
-  is not). ESLint, Prettier and Vercel leave it alone.
+  is not). ESLint and Prettier leave it alone.
 
 **A slow phone** (the owner's Xiaomi, October 2026: the APK stalled on every change of page
 and every sheet). Measured in Chromium at 390 wide with the CPU slowed six times
@@ -1198,7 +1274,7 @@ pnpm format       # Prettier --write
 pnpm test         # Vitest
 node scripts/owner.mjs set --env supabase/.env.owner --generate   # the owner account (also status, reset-2fa)
 npx supabase start            # the local stack in Docker (applies supabase/migrations)
-npx supabase functions serve --env-file supabase/functions/.env   # the sign-in functions, locally
+npx supabase functions serve --env-file supabase/functions/.env   # the sign-in function, locally
 npx supabase test db          # the RLS tests (pgTAP)
 ```
 

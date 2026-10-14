@@ -329,8 +329,12 @@
      well or glass alike; the page's own bar is edged in the canvas colour instead, which
      framed it on a white card. The gutter is kept, so rows do not move when the rail
      arrives. */
+  /* Up and down only: a box like this never scrolls sideways. The meal lists overflowed by
+     a few pixels across, so a finger could shift them, and on a phone a swipe between pages
+     that began on one was taken for scrolling the list (`Pager`). */
   .scroll-inset {
     scrollbar-gutter: stable;
+    overflow-x: hidden;
   }
   .scroll-inset::-webkit-scrollbar {
     width: 10px;

@@ -144,6 +144,10 @@ export type BurnMap = Record<string, BurnEntry[]>;
  * the Monday it began; only this week is ever held, so no earlier week can be read back.
  */
 
+/**
+ * carries on from there next time rather than starting again (October 2026, the owner's
+ */
+
 /** Light, dark, or whatever the system is set to. */
 export type ThemeMode = 'light' | 'dark' | 'system';
 

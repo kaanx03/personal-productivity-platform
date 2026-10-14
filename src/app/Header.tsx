@@ -27,7 +27,7 @@ type HeaderProps = {
  * so changing page reads as one thing moving rather than two things recolouring.
  *
  * "New habit" appears only on Today — it is Today's action. It sits top right because
- * the sheet it opens travels in from the right edge.
+ * the sheet it opens travels in from the right edge. On a phone it is on the page instead.
  *
  * The header is opaque, not translucent-and-blurred: a sticky `backdrop-filter` re-blurs
  * whatever is beneath it on every scroll frame (CLAUDE.md, rule 12).
@@ -107,8 +107,11 @@ export function Header({ view, onNavigate, onAddHabit, onSettings }: HeaderProps
           {isCloud() ? <SaveStatus /> : null}
           <ThemeToggle />
           <IconButton icon="tune" label={t('header.settings')} size="md" onClick={onSettings} />
-          {view === 'today' ? (
-            // Its words go on a phone, so its name is given outright.
+          {/* Not on a phone: the header there is the same on every page, and a swipe from
+              Today moved its buttons along by this one's width (the owner, October 2026).
+              Today has its own, under the wall. Its words go on a small window, so its name
+              is given outright. */}
+          {view === 'today' && !phone ? (
             <Button
               variant="primary"
               icon="add"

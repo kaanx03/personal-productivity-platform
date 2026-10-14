@@ -204,6 +204,12 @@ export function App() {
     (v: View) => (v === 'study' ? <StudyPictureLayer /> : null),
     [],
   );
+  // The Study page's picture is fixed behind the page, outside it: a swipe takes it along.
+  const pictureFollows = useCallback(
+    (v: View) =>
+      v === 'study' ? document.querySelector<HTMLElement>('[data-study-backdrop]') : null,
+    [],
+  );
 
   useEffect(() => {
     // Not over Settings: going back to a copy there can leave yesterday open, and the sheet
@@ -275,11 +281,17 @@ export function App() {
             {/* The Study page's picture, if one is chosen. Here rather than in the page, so
                 it fades out as the page does instead of vanishing with it, and ahead of
                 `main`, which is positioned so that it paints over it. */}
-            <StudyBackdrop on={view === 'study'} />
+            <StudyBackdrop on={view === 'study'} instant={phone} />
 
             {/* `mx-auto` — without it the whole app hugs the left edge of a wide window. */}
             {/* On a phone the page keeps clear of the bar at its foot (`BottomNav`). */}
-            <main className="relative flex-1 w-full max-w-[1500px] mx-auto px-4 md:px-8 pt-6 md:pt-11 pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-11">
+            {/* On a phone the page's own slot holds its side and top padding (`Pager`), the
+                same whether it is on screen or waiting beside it. */}
+            <main
+              className={`relative flex-1 w-full max-w-[1500px] mx-auto ${
+                phone ? '' : 'px-4 md:px-8 pt-6 md:pt-11'
+              } pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-11`}
+            >
               {/* On a phone the pages sit side by side and a swipe goes to the next
                   (`Pager`). Elsewhere the page fades in as it arrives, and only fades:
                   opacity is drawn by the compositor, so it stays smooth while the page's own
@@ -293,6 +305,7 @@ export function App() {
                   items={navFor(sections)}
                   render={renderPage}
                   behind={pictureBehind}
+                  follow={pictureFollows}
                   onSwipe={swipeTo}
                 />
               ) : (

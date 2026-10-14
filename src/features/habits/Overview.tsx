@@ -162,6 +162,7 @@ function Foot({ children }: { children: React.ReactNode }) {
 }
 
 /**
+ * figure of what was said is reported.
  */
   const period = periodAt(times, hoursOf(new Date(now)));
   const week = thisWeekKey();

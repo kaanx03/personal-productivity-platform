@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { motion } from 'motion/react';
 import { categoryImage } from '../../assets/backgrounds';
 import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
@@ -19,7 +19,7 @@ import { latestWeight, weightSeries } from '../../domain/nutrition';
 import type { Workout } from '../../domain/types';
 import { useI18n } from '../../i18n';
 import { smooth } from '../../lib/motion';
-import { usePageActive } from '../../app/pageActive';
+import { useLeave } from '../../app/pageActive';
 import { usePhone } from '../../lib/usePhone';
 import { useAppStore } from '../../store/useAppStore';
 import { BodyMap } from './BodyMap';
@@ -79,19 +79,15 @@ function GymPageInner() {
   // an edit to a saved workout is dropped, the saved one stays as it was, and a new workout
   // with no sets in it is discarded. A new workout with sets logged is kept, so nothing typed
   // at the gym is lost to a change of tab. Read from the store as the page goes, not from
-  // this render. "Goes" is when it stops being the page on screen (`usePageActive`): on a
-  // phone it stays built beside the next page, for a swipe back.
-  const active = usePageActive();
-  useEffect(() => {
-    if (!active) return;
-    return () => {
-      const s = useAppStore.getState();
-      const open = s.data.workoutDraft;
-      if (open && (open.workoutId !== null || !open.exercises.some((e) => e.sets.length))) {
-        s.discardDraft();
-      }
-    };
-  }, [active]);
+  // this render. "Goes" is when it stops being the page on screen (`useLeave`): on a phone it
+  // stays built beside the next page, for a swipe back.
+  useLeave(() => {
+    const s = useAppStore.getState();
+    const open = s.data.workoutDraft;
+    if (open && (open.workoutId !== null || !open.exercises.some((e) => e.sets.length))) {
+      s.discardDraft();
+    }
+  });
   // Progress reads saved workouts only. The hero also counts the one being entered, so
   // its figures move as sets are logged — an open edit stands in for the workout it edits.
   const lifts = useMemo(() => liftsOf(workouts), [workouts]);

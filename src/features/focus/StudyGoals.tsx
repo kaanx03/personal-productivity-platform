@@ -18,7 +18,14 @@ import { useHabitLogs } from '../habits/useHabitLogs';
  * habit is. The focus total and its week stay ink; they are totals. Over the page's picture
  * (`onPhoto`) the words are white and the well is a light tint; the bar keeps its colour.
  */
-export function StudyGoals({ onPhoto = false }: { onPhoto?: boolean }) {
+export function StudyGoals({
+  onPhoto = false,
+  className = 'mt-5',
+}: {
+  onPhoto?: boolean;
+  /** Its place: under the headline by default; first on the page on a phone. */
+  className?: string;
+}) {
   const habits = useAppStore((s) => s.data.habits);
   const logs = useHabitLogs();
   const tx = useI18n();
@@ -28,7 +35,7 @@ export function StudyGoals({ onPhoto = false }: { onPhoto?: boolean }) {
   if (!goals.length) return null;
 
   return (
-    <ul className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 max-w-[860px]">
+    <ul className={`${className} grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 max-w-[860px]`}>
       {goals.map((h) => {
         const value = habitValue(logs, h, key);
         const ratio = h.target > 0 ? Math.min(1, value / h.target) : 0;

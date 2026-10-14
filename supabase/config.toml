@@ -416,24 +416,23 @@ enabled = true
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
 
-# Called before there is a session, so no JWT to verify; each checks its caller itself
+# Called before there is a session, so no JWT to verify; it checks its caller itself
 # (allowed origins, a username, a counted attempt).
 [functions.sign-in]
-verify_jwt = false
-
-[functions.password-reset]
 verify_jwt = false
 
 # ── The real project ──────────────────────────────────────────────────────
 # What differs from local development when `npx supabase config push` writes to it. Sign-ups
 # stay off and the password rules stay as above (they come from the base settings); the
-# addresses are the app's own: the deployed web app (`site_url`, where a reset link opens) and the desktop window.
+# addresses are the app's own: the desktop window and the Android app. There is no web app
+# any more (its Vercel project was deleted, October 2026), so no address on the open web is
+# listed: a link must never carry a session to a site someone else could take over.
 [remotes.production]
 project_id = "gkisuqxyjjuevtothxqe"
 
 [remotes.production.auth]
-site_url = "https://aura-kaan.vercel.app"
-additional_redirect_urls = ["https://aura-kaan.vercel.app", "http://tauri.localhost", "tauri://localhost"]
+site_url = "http://tauri.localhost"
+additional_redirect_urls = ["http://tauri.localhost", "tauri://localhost", "https://localhost"]
 
 [remotes.production.auth.email]
 enable_confirmations = true

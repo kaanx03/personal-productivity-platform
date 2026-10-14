@@ -2,8 +2,8 @@
  * Whether the record is kept in Supabase, and where.
  *
  * Both values are built into the app (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, from
- * `.env.local` or Vercel's settings). The key is the project's public one: anyone can read
- * it from the page, and it opens nothing by itself, since every table admits only the
+ * `.env.production.local`). The key is the project's public one: anyone can read it from
+ * the app, and it opens nothing by itself, since every table admits only the
  * owner signed in with the second factor (`supabase/migrations`). The service-role key is
  * never here.
  *

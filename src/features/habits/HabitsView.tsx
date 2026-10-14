@@ -167,6 +167,23 @@ function HabitsViewInner({
       ) : (
         <Empty hasHabits={habits.some((h) => !h.archived)} onAdd={onAdd} />
       )}
+      {/* On a phone a new habit is added here, under the habits, as an exercise or a food
+          is: the + in the header was there on Today alone, and the header changed with each
+          swipe (the owner, October 2026). With no habits the empty wall has its own. */}
+      {phone && scheduled.length ? (
+        // Slides with the wall as a card comes or goes (Motion moves the wrapper, never the
+        // pressable button: rule 11).
+        <motion.div layout="position" transition={smooth} className="mt-3">
+          <button
+            type="button"
+            onClick={onAdd}
+            className="pressable w-full h-14 flex items-center justify-center gap-2 rounded-md border border-dashed border-hairline-strong font-ui text-button text-ink-2 hover:text-ink hover:bg-surface-hover"
+          >
+            <Icon name="add" className="text-[20px]" />
+            {tx.t('header.newHabit')}
+          </button>
+        </motion.div>
+      ) : null}
       {/* Not on a phone either (the owner, October 2026): there it took the room under the
           wall, and the habits it lists are reached from the desktop. */}
       {phone ? null : <NotToday habits={resting} onEdit={onEdit} />}

@@ -1,11 +1,15 @@
 import { App as AndroidApp } from '@capacitor/app';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
+/**
+ * The Android app's own calls. Every Capacitor call is here, as every Tauri call is in
+ * `platform.ts`.
+ */
 
 /**
  * The Android app's back button (and back gesture). Left to itself it closed the app from
  * counter on top closes (one that must be finished, the day's journal, stays), and with
  * nothing open the app goes to the background, as Android apps do, rather than quitting.
- * Every Capacitor call is here, as every Tauri call is in `platform.ts`.
  */
 export function listenForBack(): void {
   if (!Capacitor.isNativePlatform()) return;
@@ -18,4 +22,19 @@ export function listenForBack(): void {
     }
     void AndroidApp.minimizeApp();
   });
+}
+
+/**
+ * The app's own vibration plugin (`android/…/VibrationPlugin.java`). It plays the pattern as
+ * an alarm's vibration, which Android lets through silent mode, battery saver and the
+ * phone's touch vibration being off; Capacitor's Haptics was held to all three, and the
+ * counter's vibration was never felt on the owner's Xiaomi (October 2026).
+ */
+const Vibration = registerPlugin<{ play(options: { pattern: number[] }): Promise<void> }>(
+  'Vibration',
+);
+
+/** Pulses and pauses, in milliseconds: on, off, on, … */
+export function vibrateNative(pattern: number[]): void {
+  void Vibration.play({ pattern }).catch(() => undefined);
 }

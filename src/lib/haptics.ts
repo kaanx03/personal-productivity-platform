@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { Haptics } from '@capacitor/haptics';
+import { vibrateNative } from './android';
 
 /**
  *
@@ -7,8 +7,9 @@ import { Haptics } from '@capacitor/haptics';
  * weight, not a linear one) takes a few tens of milliseconds to be felt at all, and the 8 ms
  * the counter first used did nothing on the owner's Xiaomi (October 2026). In a browser this
  * is `navigator.vibrate`, which Chrome on Android silences while the phone is set to
- * silent; in the Android app it is the phone's own vibrator (Capacitor's Haptics), which is
- * not held to that.
+ * silent; in the Android app it is the app's own plugin (`vibrateNative`), played as an
+ * alarm's vibration so that silent mode, battery saver and the phone's touch vibration being
+ * off do not swallow it.
  */
 
 /** One count. */
@@ -23,17 +24,7 @@ export const canVibrate = (): boolean =>
 
 export function vibrate(pattern: number | number[]): void {
   if (native) {
-    // The plugin vibrates once for a length; a pattern is its pulses, each at its time.
-    const steps = Array.isArray(pattern) ? pattern : [pattern];
-    let at = 0;
-    steps.forEach((ms, i) => {
-      if (i % 2 === 0) {
-        const pulse = () => void Haptics.vibrate({ duration: ms }).catch(() => undefined);
-        if (at === 0) pulse();
-        else setTimeout(pulse, at);
-      }
-      at += ms;
-    });
+    vibrateNative(Array.isArray(pattern) ? pattern : [pattern]);
     return;
   }
   if (!canVibrate()) return;

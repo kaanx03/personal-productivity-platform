@@ -2,14 +2,14 @@
 
 ## Where it runs
 
-| Where               | What you use                               | How it gets a new version                  |
-| ------------------- | ------------------------------------------ | ------------------------------------------ |
-| Android phone       | `Aura_<version>.apk`, an app on the phone  | install the new APK over the old one       |
-| Windows computer    | `Aura_<version>_x64-setup.exe`, a tray app | run the new installer over the old one     |
-| Any browser (phone) | https://aura-kaan.vercel.app               | by itself, a minute after a push to `main` |
+| Where            | What you use                               | How it gets a new version              |
+| ---------------- | ------------------------------------------ | -------------------------------------- |
+| Android phone    | `Aura_<version>.apk`, an app on the phone  | install the new APK over the old one   |
+| Windows computer | `Aura_<version>_x64-setup.exe`, a tray app | run the new installer over the old one |
 
-All three are the same app (one codebase) and show the same record. Change something on
-the phone and the computer shows it a moment later.
+Both are the same app (one codebase) and show the same record. Change something on the
+phone and the computer shows it a moment later. There is no web version any more: it ran
+on Vercel until October 2026, and its project was deleted.
 
 ## How it works
 
@@ -49,6 +49,9 @@ the background, so a swipe is instant.
 - **No secret in the apps.** The apps carry only the public key, which opens nothing on its
   own. The secret key lives on one computer (`supabase/.env.owner`), never in git or in an
   app.
+- **Only the apps may sign in.** The sign-in service answers only the desktop app's window
+  and the Android app, and no link the account sends ever points to an address on the open
+  web. There is no password reset by email.
 - **The Android app** keeps its data out of Android's backups, and its web view cannot be
   inspected from a computer.
 
@@ -60,13 +63,12 @@ unknown developer: choose **Install anyway**. Sign in once. To update, install t
 over the old one; you stay signed in. Aura runs inside Android's own web view, so keep
 **Android System WebView** up to date from the Play Store: an old one is noticeably slower.
 
-**Browser.** Open https://aura-kaan.vercel.app. On a phone it can be added to the home
-screen from the browser's menu.
-
 ## Keeping it safe
 
 - **Back up the account now and then.** The free Supabase plan keeps no backups. From the
   development computer (Docker running): `npx supabase db dump --linked --data-only`.
+- **Forgot the password?** There is no reset by email; set a new one from the development
+  computer: `node scripts/owner.mjs set --env supabase/.env.owner --generate` (shown once).
 - **Lost the phone with the authenticator?** From the development computer:
   `node scripts/owner.mjs reset-2fa --env supabase/.env.owner`, then set it up again at the
   next sign-in.
@@ -81,10 +83,9 @@ screen from the browser's menu.
 | ------------------------------- | ---------------------------------------------------------------- |
 | `pnpm exec vite --mode browser` | the app on http://localhost:1420/?sample, with sample data only  |
 | `pnpm lint`, `pnpm test`        | ESLint, and the unit tests (Vitest)                              |
-| `pnpm build`                    | type-check and production build (what Vercel runs)               |
+| `pnpm build`                    | type-check and production build (what the APK carries)           |
 | `pnpm package`                  | the Windows installer, in `src-tauri/target/release/bundle/nsis` |
 | `pnpm android`                  | the signed Android APK, in `android/`                            |
-| `git push` to `main`            | publishes the web app (Vercel builds it)                         |
 | `npx supabase db push`          | sends new database migrations to the real project                |
 | `npx supabase test db --linked` | runs the database access tests against the real project          |
 

@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { smoothArea, smoothLine, type Pt } from '../../domain/chart';
 import { useI18n } from '../../i18n';
@@ -48,14 +48,27 @@ export function TrendChart({
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // Whole pixels: a page waiting beside the one on screen on a phone measures a fraction of
+    // a pixel apart from the same page in the flow, and every such fraction redrew the curve.
     const ro = new ResizeObserver((entries) => {
       const entry = entries[entries.length - 1];
-      setWidth(entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width);
+      setWidth(Math.round(entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width));
     });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
 
+  // The curve moves to a new reading on a spring; a change of width alone (a window resized,
+  // a phone's page moving between waiting beside and on screen) redraws it at once. Sprung,
+  // each such change ran a second of path animation on the main thread for a move no one
+  // could see.
+  const data = `${bounds.min}:${bounds.max}:${points.map((p) => `${p.t},${p.v}`).join(';')}`;
+  const lastData = useRef(data);
+  const resized = lastData.current === data;
+  useEffect(() => {
+    lastData.current = data;
+  }, [data]);
+  const draw = resized ? { duration: 0 } : smooth;
   const plotW = Math.max(0, width - LEFT - 8);
   const plotH = height - TOP - BOTTOM;
   const t0 = points[0]?.t ?? 0;
@@ -117,14 +130,14 @@ export function TrendChart({
                     key={`a-${px.length}`}
                     initial={{ opacity: 0, d: smoothArea(px, TOP + plotH) }}
                     animate={{ opacity: 1, d: smoothArea(px, TOP + plotH) }}
-                    transition={smooth}
+                    transition={draw}
                     fill={`url(#${gradientId})`}
                   />
                   <motion.path
                     key={`l-${px.length}`}
                     initial={{ opacity: 0, d: smoothLine(px) }}
                     animate={{ opacity: 1, d: smoothLine(px) }}
-                    transition={smooth}
+                    transition={draw}
                     fill="none"
                     className="stroke-ink"
                     strokeWidth="2.25"

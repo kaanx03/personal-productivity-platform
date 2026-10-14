@@ -6,6 +6,7 @@ import { isRating } from '../domain/days';
 import {
   cleanInput,
   reorderGroup,
+  withDayCount,
   withDone,
   withoutDone,
   withWeekCount,
@@ -427,6 +428,9 @@ export const useAppStore = create<Store>()(
         },
 
 
+
+          const d = get().data;
+        },
 
           const d = get().data;
         },
