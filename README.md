@@ -49,11 +49,10 @@ the background, so a swipe is instant.
 - **No secret in the apps.** The apps carry only the public key, which opens nothing on its
   own. The secret key lives on one computer (`supabase/.env.owner`), never in git or in an
   app.
-- **Only the apps may sign in.** The sign-in service answers only the desktop app's window
-  and the Android app, and no link the account sends ever points to an address on the open
-  web. There is no password reset by email.
-- **The Android app** keeps its data out of Android's backups, and its web view cannot be
-  inspected from a computer.
+- **No website can sign in for you.** A browser lets only the desktop app's window and the
+  Android app use the sign-in service, and no link the account sends ever points to an
+  address on the open web. There is no password reset by email. (That rule binds browsers
+  only: what keeps everyone else out is the password and the code.)
 
 ## Install
 

@@ -29,10 +29,16 @@ const ALLOWED = env('ALLOWED_ORIGINS')
   .map((s) => s.trim())
   .filter(Boolean);
 
+/**
+ * CORS for the app's own windows only. Any other origin gets no allow-origin header at all:
+ * it used to get `null`, which is the origin a sandboxed frame or a local file sends, so a
+ * page in one could read the answers. This only stops browsers; the password and the
+ * authenticator code are what keep anyone else out.
+ */
 export function corsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get('origin') ?? '';
   return {
-    'Access-Control-Allow-Origin': ALLOWED.includes(origin) ? origin : 'null',
+    ...(ALLOWED.includes(origin) ? { 'Access-Control-Allow-Origin': origin } : {}),
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
     'Access-Control-Max-Age': '600',

@@ -44,7 +44,10 @@ export async function downloadPicture(id: string, thumb: boolean): Promise<Blob>
 
 export async function uploadPicture(id: string, full: Blob, thumb: Blob): Promise<void> {
   const dir = await folder();
-  const opts = { contentType: 'image/jpeg', upsert: false };
+  // Replacing allowed (the bucket's update rule permits it): a picture sent before its thumb
+  // failed is sent again whole. Refused, the first half blocked every retry, and a device's
+  // old pictures were never all brought over.
+  const opts = { contentType: 'image/jpeg', upsert: true };
   const a = await bucket().upload(`${dir}/${id}.jpg`, full, opts);
   if (a.error) throw a.error;
   const b = await bucket().upload(`${dir}/${id}${THUMB}`, thumb, opts);

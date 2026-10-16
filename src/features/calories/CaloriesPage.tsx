@@ -64,7 +64,14 @@ function CaloriesPageInner() {
   // The foods are read while the page is idle, so the sheet never waits on them.
   useEffect(() => {
     // The foods, then their vitamins and minerals, while the page is idle.
-    const id = setTimeout(() => void preloadFoods().then(() => preloadMicros()), 400);
+    // A failure here is quiet: the sheet asks again when it opens (`loadOnce`).
+    const id = setTimeout(
+      () =>
+        void preloadFoods()
+          .then(() => preloadMicros())
+          .catch(() => undefined),
+      400,
+    );
     return () => clearTimeout(id);
   }, []);
 

@@ -190,6 +190,8 @@ function RepeatButton({
 }) {
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const count = useRef(0);
+  // A key on it is down: the click that key may send is not another step.
+  const keyed = useRef(false);
   const latest = useRef(onPress);
   latest.current = onPress;
 
@@ -232,8 +234,18 @@ function RepeatButton({
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
+          keyed.current = true;
           latest.current();
         }
+      }}
+      // Cleared after the click a key may still send on its way up has been and gone.
+      onKeyUp={() => setTimeout(() => (keyed.current = false), 0)}
+      // A click with no pointer behind it (`detail` 0): a screen reader's "activate", voice
+      // control, `element.click()`. Those send no pointerdown, so the button did nothing for
+      // them. A press by pointer is a click too, with `detail` 1, already counted on the way
+      // down, and a key's own click is not counted twice (`keyed`).
+      onClick={(e) => {
+        if (e.detail === 0 && !keyed.current && !disabled) latest.current();
       }}
       className={`pressable tap-pad grid place-items-center w-9 h-9 shrink-0 rounded select-none touch-none ${className}`}
     >

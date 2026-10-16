@@ -57,3 +57,38 @@ describe('palette contrast', () => {
     }
   });
 });
+
+/**
+ * The tokens pass, but a component can still pick the wrong one: a field's error was written
+ * in the fill red (`text-danger`), 3.3:1 on the night surface. Red words take `danger-text`.
+ * The one exception is the error toast's icon, which sits on the action surface (dark by
+ * day, bone at night), where the fill red reads better than the lighter one.
+ */
+const components = import.meta.glob<string>('../**/*.tsx', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+const FILL_RED_ALLOWED = ['../components/ui/Toast.tsx'];
+
+describe('red words', () => {
+  it('finds the components to check', () => {
+    expect(Object.keys(components).length).toBeGreaterThan(50);
+  });
+
+  it('never use the fill red as text: they take danger-text', () => {
+    const offenders = Object.entries(components)
+      .filter(([file]) => !FILL_RED_ALLOWED.includes(file))
+      .filter(([, src]) => /\btext-danger(?![-\w])/.test(src))
+      .map(([file]) => file);
+    expect(offenders).toEqual([]);
+  });
+
+  it('danger-text clears 4.5:1 where the fill red did not', () => {
+    const fill: RGB = [192, 57, 47];
+    expect(contrast(fill, themes.night.surface)).toBeLessThan(AA_TEXT);
+    expect(contrast(themes.night['danger-text'], themes.night.surface)).toBeGreaterThanOrEqual(
+      AA_TEXT,
+    );
+  });
+});

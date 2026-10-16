@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { IconButton } from './Button';
+import { trapTab } from './focusTrap';
 import { useI18n } from '../../i18n';
 import { glide, smooth } from '../../lib/motion';
 import { usePhone } from '../../lib/usePhone';
@@ -73,24 +74,7 @@ export function Panel({
         if (dismissible) onClose();
         return;
       }
-      if (e.key !== 'Tab') return;
-      const el = panelRef.current;
-      if (!el) return;
-      const focusable = [
-        ...el.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), textarea, input:not([type=hidden]), select, [tabindex]:not([tabindex="-1"])',
-        ),
-      ].filter((n) => n.offsetParent !== null);
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
+      if (panelRef.current) trapTab(e, panelRef.current);
     }
     document.addEventListener('keydown', onKeyDown, true);
     return () => document.removeEventListener('keydown', onKeyDown, true);

@@ -33,6 +33,21 @@ export const today = (): Date => startOfDay(new Date());
 
 export const addDays = (d: Date, n: number): Date => addDaysFns(d, n);
 
+/** A day a count can be put right on: its key, its date, and whether it is today. */
+export type RecentDay = { key: string; date: Date; current: boolean };
+
+/**
+ * The last `n` days, oldest first, ending today: the days steps or a weight can be entered
+ * for afterwards. A rolling week rather than this one, so the morning after a Sunday can
+ * still put Sunday right (this week, on a Monday, is today alone).
+ */
+export function recentDays(today: Date, n = 7): RecentDay[] {
+  return Array.from({ length: n }, (_, i) => {
+    const date = addDays(today, i - (n - 1));
+    return { key: dkey(date), date, current: i === n - 1 };
+  });
+}
+
 /** Whole days from `a` to `b` (`YYYY-MM-DD`); rounded, so a clock change cannot shift it. */
 export const daysFrom = (a: string, b: string): number =>
   Math.round((pkey(b).getTime() - pkey(a).getTime()) / DAY);

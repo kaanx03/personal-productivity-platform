@@ -63,8 +63,8 @@
 }
 
 /* ── Night ──
-   The Gym page. The same warm neutrals, inverted: near-black paper, bone-white ink, and
-   an action that turns to bone so it is still the brightest thing on the page. Still
+   Dark mode, on every page. The same warm neutrals, inverted: near-black paper, bone-white
+   ink, and an action that turns to bone so it is still the brightest thing on the page. Still
    achromatic — the ramp keeps its meaning here too. Set on <html>, so the header, the
    page and any sheet opened from it all agree. */
 [data-theme='night'] {

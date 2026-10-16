@@ -24,6 +24,7 @@ export function BottomNav({ view, onNavigate }: { view: View; onNavigate: (v: Vi
   const index = items.findIndex((item) => item.view === view);
   return (
     <nav
+      data-page-bar
       aria-label={t('nav.pages')}
       className="md:hidden fixed inset-x-0 bottom-0 z-40 bg-canvas border-t border-hairline pb-[env(safe-area-inset-bottom)]"
     >

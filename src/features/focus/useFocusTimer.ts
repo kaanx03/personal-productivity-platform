@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import {
   PHASE_LABEL,
   clock,
-  phaseMs,
   phaseProgress,
   sessionLeft,
+  sessionLength,
   type TimerStatus,
 } from '../../domain/pomodoro';
 import { useTimerSettings } from '../../lib/timerPref';
@@ -62,7 +62,9 @@ export function useFocusTimer() {
   const session = useFocusSession();
   const running = session.status === 'running';
   const now = useNow(running ? session.endsAt : null);
-  const total = phaseMs(settings, session.phase);
+  // The phase's own length once started, so the ring and the clock agree with the deadline
+  // even when the settings were changed while it ran.
+  const total = sessionLength(session, settings);
   const leftMs = sessionLeft(session, total, now);
 
   return {

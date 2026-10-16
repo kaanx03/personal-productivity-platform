@@ -109,6 +109,11 @@ export type TimerStatus = 'idle' | 'running' | 'paused';
 /**
  * Where the timer is, as stored. Running holds a deadline (`endsAt`), paused holds what
  * was left; idle holds neither, since an idle timer shows its whole phase.
+ *
+ * A started phase keeps its own length (`lengthMs`). The settings can be changed while it
+ * runs, and they were read again when it ended: a 25-minute focus with the setting moved to
+ * 60 on the way was credited as 60 minutes, and moved to 10, the minutes spent were lost.
+ * Null while idle, and on a session stored before it was kept: then the settings' length.
  */
 export type TimerSession = {
   phase: PomodoroPhase;
@@ -117,6 +122,7 @@ export type TimerSession = {
   status: TimerStatus;
   endsAt: number | null;
   pausedMs: number;
+  lengthMs: number | null;
 };
 
 export const IDLE_SESSION: TimerSession = {
@@ -125,6 +131,7 @@ export const IDLE_SESSION: TimerSession = {
   status: 'idle',
   endsAt: null,
   pausedMs: 0,
+  lengthMs: null,
 };
 
 /**
@@ -139,14 +146,25 @@ export function readSession(raw: unknown): TimerSession {
     typeof s.rounds === 'number' && Number.isFinite(s.rounds)
       ? Math.max(0, Math.floor(s.rounds))
       : 0;
+  const lengthMs =
+    typeof s.lengthMs === 'number' && Number.isFinite(s.lengthMs) && s.lengthMs > 0
+      ? s.lengthMs
+      : null;
   if (s.status === 'running' && typeof s.endsAt === 'number' && Number.isFinite(s.endsAt)) {
-    return { phase, rounds, status: 'running', endsAt: s.endsAt, pausedMs: 0 };
+    return { phase, rounds, status: 'running', endsAt: s.endsAt, pausedMs: 0, lengthMs };
   }
   if (s.status === 'paused' && typeof s.pausedMs === 'number' && s.pausedMs > 0) {
-    return { phase, rounds, status: 'paused', endsAt: null, pausedMs: s.pausedMs };
+    return { phase, rounds, status: 'paused', endsAt: null, pausedMs: s.pausedMs, lengthMs };
   }
   return { ...IDLE_SESSION, phase, rounds };
 }
+
+/**
+ * How long the session's phase is: its own once started, whatever the settings say now;
+ * the settings' while idle (or for a session kept before phases kept their length).
+ */
+export const sessionLength = (s: TimerSession, settings: TimerSettings): number =>
+  s.status !== 'idle' && s.lengthMs !== null ? s.lengthMs : phaseMs(settings, s.phase);
 
 /** What is left of the phase at `now`: the deadline's distance, the paused rest, or all of it. */
 export function sessionLeft(s: TimerSession, totalMs: number, now: number): number {

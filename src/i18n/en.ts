@@ -520,6 +520,9 @@ export const en = {
   'steps.none': 'No steps logged this week',
   'steps.update': "Update today's",
   'steps.log': 'Log today',
+  'steps.correct': 'Correct steps',
+  'steps.on': 'Steps on {date}',
+  'steps.saved': 'Steps saved.',
   'weight.title': 'Weight',
   'weight.change': '{change} kg in {n} days',
   'weight.first': 'First reading. The line starts with the next one',
@@ -527,6 +530,13 @@ export const en = {
   'weight.empty': 'Log your weight below to start the line.',
   'weight.update': "Update today's",
   'weight.log': 'Log today',
+  'weight.correct': 'Correct weight',
+  'weight.on': 'Weight on {date}',
+  'weight.saved': 'Weight saved.',
+  'correct.day': 'Day to correct',
+  'correct.cancel': 'Cancel correction',
+  'correct.was': 'was {value}',
+  'correct.nothing': 'nothing logged',
 
   // ── Mood ──
   'mood.average': '{n} average',

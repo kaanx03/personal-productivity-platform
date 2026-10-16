@@ -88,7 +88,7 @@ export function Field({
           <p
             id={errorId}
             role="alert"
-            className="fade-in min-w-0 truncate text-meta leading-none text-danger"
+            className="fade-in min-w-0 truncate text-meta leading-none text-danger-text"
           >
             {error}
           </p>

@@ -144,11 +144,12 @@ export function Pager({
 
   // A page beside this one waits exactly where it will be on screen: from the header's foot
   // to the bar's top, as measured. They were written in (57px), the header was 50, and every
-  // page landed seven pixels higher than it had waited: a small jump after each swipe.
+  // page landed seven pixels higher than it had waited: a small jump after each swipe. Each
+  // is found by a mark of its own: by its words ("Pages"), a change of text would have lost it.
   useLayoutEffect(() => {
     const el = track.current;
-    const header = document.querySelector<HTMLElement>('body header');
-    const bar = document.querySelector<HTMLElement>('nav[aria-label="Pages"]');
+    const header = document.querySelector<HTMLElement>('[data-app-header]');
+    const bar = document.querySelector<HTMLElement>('[data-page-bar]');
     if (!el) return;
     const measure = () => {
       if (header) el.style.setProperty('--pager-top', `${header.offsetHeight}px`);

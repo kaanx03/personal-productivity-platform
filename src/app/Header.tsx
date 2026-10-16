@@ -37,7 +37,10 @@ export function Header({ view, onNavigate, onAddHabit, onSettings }: HeaderProps
   const { t } = useI18n();
   const phone = usePhone();
   return (
-    <header className="sticky top-0 z-40 bg-canvas border-b border-hairline transition-colors duration-3 ease-out pt-[env(safe-area-inset-top)]">
+    <header
+      data-app-header
+      className="sticky top-0 z-40 bg-canvas border-b border-hairline transition-colors duration-3 ease-out pt-[env(safe-area-inset-top)]"
+    >
       {/* Same container as `main`, so the mark sits directly above the first card. */}
       <div className="h-14 md:h-16 w-full max-w-[1500px] mx-auto px-4 md:px-8 flex items-center gap-2 md:gap-6">
         <motion.button

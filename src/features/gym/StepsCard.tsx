@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
-import { Button } from '../../components/ui/Button';
+import { AutoHeight } from '../../components/ui/AutoHeight';
+import { Button, IconButton } from '../../components/ui/Button';
+import { DayCorrection } from '../../components/ui/DayCorrection';
 import { Stepper } from '../../components/ui/Stepper';
-import { WEEK, dkey, today as todayFn } from '../../domain/dates';
+import { WEEK, dkey, recentDays, today as todayFn } from '../../domain/dates';
 import { STEPS_LIMITS, stepsAverage, stepsGoal, stepsOn, stepsWeek } from '../../domain/steps';
 import { useI18n } from '../../i18n';
 import { smooth } from '../../lib/motion';
+import { toast } from '../../lib/toast';
 import { useAppStore } from '../../store/useAppStore';
 import { useSteps } from '../habits/useHabitLogs';
 
@@ -24,6 +27,10 @@ const STEP = 500;
  *
  * Ink, not the ramp: steps are a total, not progress on a goal. When a steps habit gives a
  * goal, the bar and the week measure against it; the habit's card is where it is earned.
+ *
+ * A past day is put right as the focus week's is: the pencil, or a press on a day's bar,
+ * opens the day's count in a stepper (`DayCorrection`), and Save sets it. The count is often
+ * typed the next morning, so the days are the last seven, not this week alone.
  */
 export function StepsCard() {
   // A walk habit's own entry counts here too, so this is always the card's number.
@@ -53,14 +60,55 @@ export function StepsCard() {
 
   const logged = count > 0;
 
+  // Putting a past day right (`DayCorrection`): which day, and the count drafted for it.
+  const days = recentDays(t);
+  const [editing, setEditing] = useState(false);
+  const [pickedKey, setPickedKey] = useState(key);
+  const [fix, setFix] = useState<number | null>(null);
+  const picked = days.find((d) => d.key === pickedKey) ?? days[days.length - 1];
+  const stored = stepsOn(steps, picked.key);
+  const fixed = fix ?? stored;
+  const note =
+    fix !== null && fix !== stored
+      ? tx.t('correct.was', { value: tx.num(stored) })
+      : stored === 0
+        ? tx.t('correct.nothing')
+        : null;
+
+  function correct(dayKey: string) {
+    setPickedKey(dayKey);
+    setFix(null);
+    setEditing(true);
+  }
+  function cancel() {
+    setFix(null);
+    setEditing(false);
+  }
+  function save(typed: number = fixed) {
+    if (typed !== stored) {
+      setSteps(typed, picked.key);
+      toast.done(tx.t('steps.saved'));
+    }
+    cancel();
+  }
+
   return (
     <section
       className="rounded-md bg-surface shadow-card p-6 md:p-7 flex flex-col"
       aria-label={tx.t('steps.title')}
     >
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 -my-1">
         <h2 className="font-sans text-title-md text-ink">{tx.t('steps.title')}</h2>
-        <p className="font-ui text-meta text-ink-3">{tx.t('week.title')}</p>
+        <span className="flex items-center gap-1">
+          <span className="font-ui text-meta text-ink-3">{tx.t('week.title')}</span>
+          <IconButton
+            icon={editing ? 'close' : 'edit'}
+            label={editing ? tx.t('correct.cancel') : tx.t('steps.correct')}
+            size="sm"
+            aria-expanded={editing}
+            onClick={() => (editing ? cancel() : correct(picked.key))}
+          />
+        </span>
       </div>
 
       <p className="mt-3 flex flex-wrap items-baseline gap-x-3">
@@ -100,12 +148,21 @@ export function StepsCard() {
               style={{ bottom: `${(goal / top) * 100}%` }}
             />
           ) : null}
+          {/* A day so far is pressed to put it right (the pencil is the keyboard's way). */}
           {week.map((d) => (
-            <span key={d.key} className="relative h-full flex items-end">
+            <span
+              key={d.key}
+              className={`relative h-full flex items-end ${d.future ? '' : 'cursor-pointer'}`}
+              onClick={d.future ? undefined : () => correct(d.key)}
+            >
               <motion.span
                 className={`block w-full rounded-sm ${
                   d.count > 0 ? 'bg-ink' : d.future ? 'bg-transparent' : 'bg-surface-sunken'
-                } ${d.current ? 'shadow-[inset_0_0_0_1.5px_rgb(var(--c-ink-3))]' : ''}`}
+                } ${
+                  (editing ? d.key === picked.key : d.current)
+                    ? 'shadow-[inset_0_0_0_1.5px_rgb(var(--c-ink-3))]'
+                    : ''
+                }`}
                 initial={false}
                 animate={{ height: `${Math.max(d.count > 0 ? 4 : 2, (d.count / top) * 100)}%` }}
                 transition={smooth}
@@ -120,7 +177,11 @@ export function StepsCard() {
         <div className="mt-2 grid grid-cols-7 gap-2">
           {week.map((d, i) => (
             <span key={d.key} className="flex flex-col items-center">
-              <span className={`font-ui text-label ${d.current ? 'text-ink' : 'text-ink-3'}`}>
+              <span
+                className={`font-ui text-label ${
+                  (editing ? d.key === picked.key : d.current) ? 'text-ink' : 'text-ink-3'
+                }`}
+              >
                 {tx.day(WEEK[i], 'min')}
               </span>
             </span>
@@ -131,29 +192,52 @@ export function StepsCard() {
         </p>
       </div>
 
-      <form
-        className="mt-5 pt-5 border-t border-hairline flex flex-wrap items-center gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setSteps(draft);
-        }}
-      >
-        <div className="w-[220px]">
-          <Stepper
-            label={tx.t('steps.title')}
-            value={draft}
+      <AutoHeight>
+        {editing ? (
+          <DayCorrection
+            days={days}
+            picked={picked}
+            onPick={(k) => {
+              setPickedKey(k);
+              setFix(null);
+            }}
+            label={tx.t('steps.on', { date: tx.longDate(picked.date) })}
+            note={note}
+            value={fixed}
+            onChange={setFix}
+            onCancel={cancel}
+            onSave={save}
             step={STEP}
             min={STEPS_LIMITS.min}
             max={STEPS_LIMITS.max}
             unit={tx.t('steps.unit')}
-            onChange={setDraft}
-            onSubmit={(v) => setSteps(v)}
           />
-        </div>
-        <Button type="submit" variant={logged ? 'secondary' : 'primary'}>
-          {logged ? tx.t('steps.update') : tx.t('steps.log')}
-        </Button>
-      </form>
+        ) : (
+          <form
+            className="mt-5 pt-5 border-t border-hairline flex flex-wrap items-center gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setSteps(draft);
+            }}
+          >
+            <div className="w-[220px]">
+              <Stepper
+                label={tx.t('steps.title')}
+                value={draft}
+                step={STEP}
+                min={STEPS_LIMITS.min}
+                max={STEPS_LIMITS.max}
+                unit={tx.t('steps.unit')}
+                onChange={setDraft}
+                onSubmit={(v) => setSteps(v)}
+              />
+            </div>
+            <Button type="submit" variant={logged ? 'secondary' : 'primary'}>
+              {logged ? tx.t('steps.update') : tx.t('steps.log')}
+            </Button>
+          </form>
+        )}
+      </AutoHeight>
     </section>
   );
 }

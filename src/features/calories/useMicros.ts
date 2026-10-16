@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Food } from '../../domain/food';
 import { microsFromRow, type Micros } from '../../domain/micros';
+import { loadOnce } from '../../lib/loadOnce';
 
 /**
  * The kept foods' vitamins and minerals (`assets/food-micros.json`, about 1 MB), on a chunk
@@ -8,14 +9,11 @@ import { microsFromRow, type Micros } from '../../domain/micros';
  * opened, or once the Calories page is idle after its foods (`preloadMicros`).
  */
 type MicroFile = { keys: string[]; foods: Record<string, (number | null)[]> };
-let loading: Promise<MicroFile> | null = null;
 
-export function preloadMicros(): Promise<MicroFile> {
-  loading ??= import('../../assets/food-micros.json').then(
-    (m) => m.default as unknown as MicroFile,
-  );
-  return loading;
-}
+/** Read once; tried again if it failed (`loadOnce`). */
+export const preloadMicros: () => Promise<MicroFile> = loadOnce(() =>
+  import('../../assets/food-micros.json').then((m) => m.default as unknown as MicroFile),
+);
 
 /**
  * A food's vitamins and minerals per 100 g: a product's own, or a kept food's from the file.

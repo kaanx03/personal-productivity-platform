@@ -108,7 +108,7 @@ bring them back without asking.
 | Text            | English only — every string in `src/i18n/en.ts`, no library               |
 | Icons           | Material Symbols Outlined via the `material-symbols` npm package (local)  |
 | Charts          | No library. Hand-written SVG; the geometry lives in `domain/chart.ts`.    |
-| Tests           | Vitest (domain logic)                                                     |
+| Tests           | Vitest (domain logic, the sync engine, the writers); CI on GitHub Actions |
 | Quality         | ESLint + Prettier                                                         |
 | Package manager | pnpm                                                                      |
 
@@ -120,7 +120,7 @@ Target platforms: Windows first, then macOS. Linux secondary.
 src/
 ├─ app/                 # App.tsx (view + sheet state, theme), Header (tabs), BottomNav (a phone's pages),
 │                       #   SaveStatus (the cloud in the header), nav.ts, useTray
-├─ components/ui/       # Button, Field (+TextArea), Select, Stepper, Panel, SettingRow, TrendChart, AnimatedNumber, AutoHeight, Toast, Icon
+├─ components/ui/       # Button, Field (+TextArea), Select, Stepper, Panel, SettingRow, TrendChart, AnimatedNumber, AutoHeight, Toast, Icon,
 ├─ features/
 │  ├─ auth/             # CloudGate (sign-in → code → record → App), SignIn, TwoFactor
 │  │                    #   (Enroll, Verify), MoveRecord, AuthShell
@@ -169,17 +169,20 @@ src/
 │  ├─ picture.ts        # a picture someone adds: fitWithin (the size kept), coverCrop (the thumb)
 │  └─ *.test.ts
 ├─ cloud/               # the record in Supabase: config, supabase (the client), auth (sign-in, TOTP,
-│                       #   reset), record (read paged, write by difference), mirror (what the server
+│                       #   sign-out), record (read paged, write by difference), mirror (what the server
 │                       #   holds; echoes; replaceEqualDeep — pure, tested), sync (the writer, Realtime,
-│                       #   save status), open (first read, the desktop's move), copy (a copy as JSON)
+│                       #   save status), open (first read, the desktop's move), pictures (the bucket)
 ├─ db/                  # rows.ts (state ⇄ tables, diffRows — pure, tested), client.ts, boot.ts
-├─ store/               # Zustand store (persisted) + seed data, sample/start over, legacyPrefs
+├─ store/               # Zustand store (persisted) + seed data, sample/start over, legacyPrefs,
+│                       #   normalize (a record read back made whole; the db and cloud code import it,
+│                       #   not the store)
 ├─ i18n/                # en.ts (every string), index.ts (useI18n, i18n, t, tn), i18n.test.ts
 │                       #   openFoodFacts (packaged foods, searched online, spaced out),
 │                       #   ownBackgrounds (Study pictures one adds: the account's bucket, or IndexedDB),
 │                       #   deviceStore (one device's small things: storage, or memory with an account),
 │                       #   devicePrefs (old device choices, read once), usePhone (below `md`),
-│                       #   haptics (a vibration, the browser's or the phone's), android (every Capacitor call)
+│                       #   haptics (a vibration, the browser's or the phone's), android (every Capacitor call),
+│                       #   loadOnce (a chunk read once, and read again if it failed)
 └─ styles/              # index.css (system), fonts.css (GT Standard faces), tokens.test.ts
 ```
 
@@ -254,7 +257,11 @@ src/
 - **Contrast is tested.** `styles/tokens.test.ts` reads the neutrals from `index.css` and
   fails if any text token (`ink` … `ink-4`) drops under 4.5:1 on `canvas`, `surface` or
   `surface-sunken`, in either theme, or if a ramp step's `on` colour does. Change a grey,
-  run `pnpm test`. Text on a photograph is measured by hand (see Photography).
+  run `pnpm test`. Text on a photograph is measured by hand (see Photography). It also
+  fails if a component writes the fill red as text (`text-danger`): red words take
+  `danger-text`. A field's error was in the fill red, 3.3:1 at night. The error toast's
+  icon is the one exception (on the action surface). A red text class beside a variant's
+  own ink does nothing: Tailwind writes the reds before the inks, so the ink wins.
 - **Focus always shows.** The `:focus-visible` halo is `!important`: a shadow utility or an
   inline box-shadow used to replace it silently. Text fields keep their own hairline.
 - **Targets are at least 24×24px** (WCAG 2.5.8). Icon buttons are `h-8 w-8` or larger.
@@ -463,7 +470,10 @@ into the program.
   compares by reference — the store is immutable — so only the slices and days that
   changed become upserts and deletes. Writes are batched per table and idempotent; a
   failed flush is sent again — by itself 2, 4, 8, 16 and 32 s later, then on the next
-  change — and while it fails a sticky error toast (`toast.stuck`) says so. If the record
+  change — and while it fails a sticky error toast (`toast.stuck`) says so. **A row holding
+  NaN or Infinity is never written** (`writable` in `rows.ts`, logged instead): it would go
+  as NULL into a NOT NULL column, and since a failed write is sent again whole, it held back
+  every save after it, to the file and to the account alike. If the record
   cannot be loaded at all (tried twice), the app still opens and a sticky toast says
   nothing will be saved.
 - **Nothing serialises the record per change.** Under Tauri `persist` gets a bare no-op
@@ -589,8 +599,8 @@ so each card grew with every food and the one beside it with it, and the owner w
 them fixed. A fifth scrolls inside the box, which follows a new food down, with a fade at
 its foot while there is more; an empty meal holds the place with a dashed Add food.
 
-- **Add food** (`FoodPanel`, a wide sheet): the meal on a segmented control (the hour's
-  meal by default, `slotAt`), a search, and with nothing typed, foods eaten lately to add
+- **Add food** (`FoodPanel`, a wide sheet): the meal on a segmented control (the meal whose
+  card it was opened from), a search, and with nothing typed, foods eaten lately to add
   again in one press (`recentEntries`) and a quick add of calories alone. A food is chosen,
   then its amount: a measure ("1 egg (50 g)", "1 cup") times a count in halves, or grams;
   calories and grams follow as it changes (`amountOf`), and the sheet stays open for the
@@ -648,6 +658,15 @@ Gym showed nothing): the Gym card and the steps report read `useSteps()`, the co
 a walk habit's own entry folded in where larger (`effectiveSteps`, the mirror of
 `effectiveLogs`), and `setSteps`, from either card, clears every walk habit's own entry
 for that day, so a lower count typed on Gym is not held up by an old one.
+
+**A past day's steps or weight is entered afterwards** (October 2026; they could only be
+typed for today, and the natural time to type yesterday's steps is the next morning). The
+Steps and Weight cards on Gym do what the focus week does: the pencil (or, on Steps, a
+press on a day's bar) opens `DayCorrection` (`components/ui`) for one of the last seven
+days (`recentDays`: a rolling week, so Sunday can still be put right on Monday), the
+stepper drafts, Save sets the day and says so, Cancel leaves it. Untouched, both cards are
+as they were. A day with no weight starts from the reading before it. Meals are not done
+this way yet: entering a past meal means the whole Calories page showing another day.
 
 **Name and greeting.** The first name (`profile.firstName`, used as typed, max 40) turns
 Today's eyebrow into "Good morning, Kaan · Monday, 28 September" (`dayPart` in `domain/dates.ts`: morning
@@ -919,7 +938,9 @@ The timer holds a deadline, never a counter: running state is an `endsAt` timest
 display is derived from `Date.now()`, so a sleeping or throttled machine cannot cost minutes.
 The display re-renders once a second, timed to the moment the countdown's second turns
 (`useNow`), not on a fixed 250 ms tick; the engine in `App` still checks four times a second
-so a phase ends on time.
+so a phase ends on time. **A started phase keeps its own length** (`lengthMs`,
+`sessionLength`): the timer settings can be changed while it runs, and they used to be read
+again when it ended, so a 25-minute focus with the setting moved to 60 was credited as 60.
 Finishing and skipping both credit the **whole** session — Skip means "I am done with this
 one", not "throw this one away". Resetting or switching phase by hand banks only the
 minutes that actually elapsed, because those are abandonments rather than finishes. A
@@ -1188,7 +1209,9 @@ app, see below); everything here is **below `md` only**, so the desktop window i
   follows the chosen mode (`App`). Checked at 390 and 360 wide, light and dark: nothing
   scrolls sideways or leaves the screen on any page.
 - **Save status** (`app/SaveStatus`, with an account): a cloud in the header, ticked, syncing,
-  or struck through while a change waits; its words are its name.
+  or struck through while a change waits; its words are its name. Read where it stands, not
+  announced: as a live region a screen reader said "Saving…" after every change. A failed
+  save and going offline are announced by their notices.
 
 ## The Android app
 
@@ -1286,7 +1309,15 @@ installed per user (no admin prompt) — and opened from the Start menu; an upda
 same command and the new installer run over the old one. The installed app reads
 `%APPDATA%\com.aura.desktop\aura.db`, so installing or updating never touches the record.
 (Rule 7's "`pnpm tauri dev` must work" means `pnpm app` now.)
-The installer is unsigned: SmartScreen asks once (More info → Run anyway).
+
+**CI** (`.github/workflows/ci.yml`, October 2026): on every push to `main` and every pull
+request, GitHub runs lint, typecheck, the tests and a build, and, in a second job, the
+pgTAP access rules against a local Supabase stack started for the run (never the real
+project). `pnpm format:check` is not in it: CLAUDE.md's own tables are not Prettier's
+shape. The tests are no longer domain logic alone: the sync engine (`cloud/sync.test.ts`,
+the network faked, everything else real), the desktop writer's batching
+(`db/client.test.ts`) and the focus timer's store (`features/focus/timerStore.test.ts`)
+are covered as well.
 
 The app mark is the header's dot on the `action` ink — `scripts/make-icon.ps1` draws it for
 the binary, `public/icon.svg` is the same mark for the browser tab. The window icon comes

@@ -3,6 +3,7 @@ import { isDone, streak } from './habits';
 import {
   doneByLink,
   effectiveLogs,
+  entryMax,
   focusFactor,
   linkOf,
   linkedValue,
@@ -103,6 +104,24 @@ describe('focusFactor', () => {
     expect(focusFactor(habit({ unit: 'min' }))).toBe(1);
     expect(focusFactor(habit({ unit: ' hours ' }))).toBeCloseTo(1 / 60);
     expect(focusFactor(habit({ unit: 'pages' }))).toBeNull();
+  });
+});
+
+describe('entryMax', () => {
+  it('lets a walk go past its goal, up to the most steps a day keeps', () => {
+    expect(entryMax(habit({ unit: 'steps', target: 10_000, category: 'steps' }))).toBe(100_000);
+  });
+
+  it('holds a study habit to a day of focus, in its own units', () => {
+    const study = { category: 'studying' as const, target: 120 };
+    expect(entryMax(habit({ ...study, unit: 'time' }))).toBe(24 * 60);
+    expect(entryMax(habit({ ...study, unit: 'hours', target: 2 }))).toBe(24);
+  });
+
+  it('lets any other count go past its target', () => {
+    expect(entryMax(habit({ unit: 'glasses', target: 8 }))).toBe(100_000);
+    // A deep-work habit counted in time is not linked: the largest target, not a day.
+    expect(entryMax(habit({ unit: 'time', target: 90, category: 'focus' }))).toBe(100_000);
   });
 });
 

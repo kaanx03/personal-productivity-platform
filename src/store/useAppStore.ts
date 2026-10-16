@@ -16,27 +16,22 @@ import {
   addDraftSet,
   commitDraft,
   draftFromWorkout,
-  mergeLibrary,
   newDraft,
   removeDraftSet,
   updateDraftSet,
   withExercises,
-  workoutsFromLifts,
 } from '../domain/gym';
-import { habitValue, isDone, normalizeValue } from '../domain/habits';
+import { isDone, normalizeValue } from '../domain/habits';
 import { linkOf } from '../domain/links';
-import { cleanName, studiedTopic } from '../domain/study';
+import { cleanName } from '../domain/study';
 import { cleanCost, isQuitKind, slip } from '../domain/quit';
-import { cleanSteps, normalizeSteps } from '../domain/steps';
+import { cleanSteps } from '../domain/steps';
 import { KCAL_ENTRY_LIMITS } from '../domain/nutrition';
 import {
   cleanPersonName,
   normalizeCurrency,
-  normalizeCycle,
   normalizeGoals,
   normalizeProfile,
-  normalizeQuitResets,
-  normalizeQuits,
   normalizeSections,
 } from '../domain/profile';
 import type {
@@ -44,7 +39,6 @@ import type {
   DayRating,
   Goals,
   Habit,
-  LiftMap,
   MealEntry,
   MealSlot,
   Muscle,
@@ -57,10 +51,10 @@ import type {
   Sections,
   TopicStatus,
   Workout,
-  WorkoutDraft,
   WorkoutSet,
 } from '../domain/types';
 import { MEAL_SLOTS } from '../domain/types';
+import { normalizeState } from './normalize';
 import { emptyState, seed } from './seed';
 import { isTauri } from '../lib/platform';
 import { isCloud } from '../cloud/config';
@@ -148,79 +142,6 @@ function mealEntry(id: string, d: MealDraft): MealEntry {
   return out;
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  Boolean(v) && typeof v === 'object' && !Array.isArray(v);
-
-/** Every exercise a list of sets — the workout card maps over both without asking. */
-const hasExercises = (v: Record<string, unknown>): boolean =>
-  Array.isArray(v.exercises) &&
-  v.exercises.every(
-    (e: unknown) => isRecord(e) && typeof e.exerciseId === 'string' && Array.isArray(e.sets),
-  );
-
-const isWorkout = (v: unknown): v is Workout =>
-  isRecord(v) &&
-  typeof v.id === 'string' &&
-  typeof v.date === 'string' &&
-  typeof v.name === 'string' &&
-  hasExercises(v);
-
-const isDraft = (v: unknown): v is WorkoutDraft =>
-  isRecord(v) && typeof v.date === 'string' && typeof v.name === 'string' && hasExercises(v);
-
-/**
- * Whatever came back from storage, made whole.
- *
- * Every field added after the first save is filled with its empty value, so an older save
- * reads back with no history for it rather than crashing on `undefined`. Anything that is
- * not the right shape at all starts clean.
- */
-export function normalizeState(raw: unknown): AppState {
-  const base = emptyState();
-  if (!raw || typeof raw !== 'object') return base;
-  const s = raw as Partial<AppState>;
-  const obj = <T>(v: T | undefined, fallback: T): T =>
-    v && typeof v === 'object' && !Array.isArray(v) ? v : fallback;
-  const arr = <T>(v: T[] | undefined, fallback: T[]): T[] => (Array.isArray(v) ? v : fallback);
-  const programs = arr(s.programs, base.programs);
-  const topics = arr(s.topics, base.topics);
-  // Before workouts were saved as a whole, sets went straight into `lifts[day]`.
-  const lifts = (raw as { lifts?: LiftMap }).lifts;
-  return {
-    v: 3,
-    sample: Boolean(s.sample),
-    habits: arr(s.habits, base.habits),
-    logs: obj(s.logs, base.logs),
-    focus: obj(s.focus, base.focus),
-    meals: obj(s.meals, base.meals),
-    weights: obj(s.weights, base.weights),
-    burned: obj(s.burned, base.burned),
-    topics,
-    activeTopic: studiedTopic(topics, s.activeTopic),
-    // An older save has no exercises at all and gets the library; one with an older
-    // library gets what has been added to it since.
-    exercises: arr(s.exercises, []).length ? mergeLibrary(s.exercises!) : base.exercises,
-    programs,
-    workouts: Array.isArray(s.workouts)
-      ? s.workouts.filter(isWorkout)
-      : workoutsFromLifts(obj(lifts, {}), programs),
-    workoutDraft: isDraft(s.workoutDraft) ? s.workoutDraft : null,
-    days: obj(s.days, base.days),
-    since:
-      typeof s.since === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.since) ? s.since : base.since,
-    lastBackup: typeof s.lastBackup === 'number' ? s.lastBackup : null,
-    profile: normalizeProfile(s.profile),
-    sections: normalizeSections(s.sections),
-    goals: normalizeGoals(s.goals),
-    currency: normalizeCurrency(s.currency),
-    cycle: normalizeCycle(s.cycle),
-    quits: normalizeQuits(s.quits),
-    quitResets: normalizeQuitResets(s.quitResets),
-    steps: normalizeSteps(s.steps),
-    prefs: normalizePrefs(s.prefs),
-  };
-}
-
 type Store = {
   data: AppState;
 
@@ -231,7 +152,6 @@ type Store = {
   markJustDone: (habitId: string) => void;
 
   setValue: (habitId: string, dateKey: string, value: number) => void;
-  addValue: (habitId: string, delta: number) => void;
   toggleComplete: (habitId: string, dateKey?: string) => void;
 
   /**
@@ -277,7 +197,6 @@ type Store = {
 
   /** Returns the new exercise's id, or an existing one with the same name. */
   addExercise: (name: string, muscle: Muscle) => string;
-  removeExercise: (id: string) => void;
   /** Deletes a saved plan. Workouts done from it stay. */
   removeProgram: (id: string) => void;
 
@@ -324,7 +243,6 @@ type Store = {
   removeHabit: (id: string) => void;
   /** Off the wall with its history kept, or back on it. */
   setArchived: (id: string, archived: boolean) => void;
-  reorderHabits: (ids: string[]) => void;
 
   /** The demo set. Not offered in the UI any more; `?sample` in development loads it. */
   loadSample: () => void;
@@ -347,22 +265,16 @@ export const useAppStore = create<Store>()(
 
         markJustDone: (habitId) => set({ justDone: habitId }),
 
-        setValue: (habitId, dateKey, value) =>
+        // Not a number at all (NaN, Infinity) changes nothing: written, it would become a NULL
+        // the database refuses, and the save of everything after it would fail with it.
+        setValue: (habitId, dateKey, value) => {
+          if (!Number.isFinite(value)) return;
           patch((d) => ({
             logs: {
               ...d.logs,
               [dateKey]: { ...d.logs[dateKey], [habitId]: normalizeValue(value) },
             },
-          })),
-
-        addValue: (habitId, delta) => {
-          const { data } = get();
-          const habit = data.habits.find((h) => h.id === habitId);
-          if (!habit) return;
-          const k = todayKey();
-          const was = isDone(data.logs, habit, k);
-          get().setValue(habitId, k, habitValue(data.logs, habit, k) + delta * habit.step);
-          if (!was && isDone(get().data.logs, habit, k)) set({ justDone: habitId });
+          }));
         },
 
         toggleComplete: (habitId, dateKey) => {
@@ -533,15 +445,6 @@ export const useAppStore = create<Store>()(
           return id;
         },
 
-        removeExercise: (id) =>
-          patch((d) => ({
-            exercises: d.exercises.filter((e) => e.id !== id),
-            programs: d.programs.map((p) => ({
-              ...p,
-              exerciseIds: p.exerciseIds.filter((x) => x !== id),
-            })),
-          })),
-
         removeProgram: (id) => patch((d) => ({ programs: d.programs.filter((p) => p.id !== id) })),
 
         startWorkout: (name, exerciseIds, programId = null) =>
@@ -681,13 +584,6 @@ export const useAppStore = create<Store>()(
             habits: d.habits.map((h) =>
               h.id === id ? { ...h, archived: archived || undefined } : h,
             ),
-          })),
-
-        reorderHabits: (ids) =>
-          patch((d) => ({
-            habits: ids
-              .map((id) => d.habits.find((h) => h.id === id))
-              .filter((h): h is Habit => Boolean(h)),
           })),
 
         // The sample is someone else's record, but it is still you looking at it: your name

@@ -7,6 +7,7 @@ import {
   dkey,
   longDate,
   pkey,
+  recentDays,
   shortDate,
   timeOfDay,
   today,
@@ -99,5 +100,27 @@ describe('dayPart', () => {
     expect(at(17)).toBe('evening');
     expect(at(23)).toBe('evening');
     expect(at(3)).toBe('evening');
+  });
+});
+
+describe('recentDays', () => {
+  it('is the last seven days, oldest first, ending today', () => {
+    const days = recentDays(new Date(2026, 9, 14)); // a Wednesday
+    expect(days.map((d) => d.key)).toEqual([
+      '2026-10-08',
+      '2026-10-09',
+      '2026-10-10',
+      '2026-10-11',
+      '2026-10-12',
+      '2026-10-13',
+      '2026-10-14',
+    ]);
+    expect(days.map((d) => d.current)).toEqual([false, false, false, false, false, false, true]);
+  });
+
+  it('reaches back past Monday, so Sunday can be put right on Monday morning', () => {
+    const days = recentDays(new Date(2026, 9, 12)); // a Monday
+    expect(days[days.length - 2].key).toBe('2026-10-11');
+    expect(days[days.length - 2].date.getDay()).toBe(0);
   });
 });

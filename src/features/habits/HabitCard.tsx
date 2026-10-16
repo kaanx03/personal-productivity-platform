@@ -56,6 +56,12 @@ type HabitCardProps = {
   /** CSS aspect ratio of the card; the wall picks it with the size. */
   aspect?: string;
   value: number;
+  /**
+   * The most the stepper takes (`entryMax`): past the target, so 12,345 steps typed on a
+   * 10,000 goal are kept as 12,345. Pressing + still ends at the target, where the card is
+   * done and the stepper gives way to Undo.
+   */
+  max: number;
   streak: number;
   /** True for one render after the goal is reached, so the stamp lands once. */
   celebrating: boolean;
@@ -98,6 +104,7 @@ export function HabitCard({
   linkDone = false,
   onOpenLink,
   value,
+  max,
   streak,
   celebrating,
   onSetValue,
@@ -324,7 +331,7 @@ export function HabitCard({
                   unit={timeUnit || xs ? undefined : habit.unit}
                   format={timeUnit ? duration : undefined}
                   editUnit={timeUnit ? t('common.min') : undefined}
-                  max={habit.target}
+                  max={max}
                   onChange={onSetValue}
                 />
               </motion.div>

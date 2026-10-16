@@ -294,7 +294,7 @@ export type CopyRead =
 /**
  * Reads a copy and changes nothing. Only an Aura record with something in it is returned:
  * a blank one would only open the setup as if everything were gone. Used by a restore here
- * and by the connected app, which writes it to the account instead (`features/settings`).
+ * (`restoreRecord`); the connected app has no copies to read.
  */
 export async function readCopy(source: RestoreSource): Promise<CopyRead> {
   let state: AppState | null = null;

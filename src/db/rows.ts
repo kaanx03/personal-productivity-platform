@@ -1,5 +1,5 @@
 import type { AppState } from '../domain/types';
-import { normalizeState } from '../store/useAppStore';
+import { normalizeState } from '../store/normalize';
 
 /**
  * The record as rows, and back.
@@ -289,10 +289,10 @@ function sliceRows(slice: Slice, s: AppState): Row[] {
   return slice.rows(v as never);
 }
 
-/** Every row of a state — for the first import into an empty database. */
+/** Every row of a state that can be written — for the first import into an empty database. */
 export function stateToRows(s: AppState): Tables {
   const out = Object.fromEntries(TABLES.map((t) => [t, [] as Row[]])) as Tables;
-  for (const slice of SLICES) out[slice.table].push(...sliceRows(slice, s));
+  for (const slice of SLICES) out[slice.table].push(...sliceRows(slice, s).filter(writable));
   out.meta = metaRows(s);
   return out;
 }
@@ -311,7 +311,19 @@ const same = (a: Row, b: Row): boolean => {
   return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]);
 };
 
-/** Upserts for rows that are new or different, deletes for rows that are gone. */
+/**
+ * Whether every number in a row can be written. NaN and Infinity have no JSON form: they go
+ * as NULL, which a NOT NULL column refuses, and since a failed write is sent again whole,
+ * one such row once held back every save after it, on the desktop and to the account.
+ */
+const writable = (row: Row): boolean =>
+  Object.values(row).every((v) => typeof v !== 'number' || Number.isFinite(v));
+
+/**
+ * Upserts for rows that are new or different, deletes for rows that are gone. A row that
+ * cannot be written is left out (and said so in the console): what is stored stays as it
+ * was, and everything else is saved.
+ */
 function diffList(table: Table, before: Row[], after: Row[], out: Op[]): void {
   const prev = new Map(before.map((r) => [keyOf(table, r), r]));
   const seen = new Set<string>();
@@ -319,7 +331,12 @@ function diffList(table: Table, before: Row[], after: Row[], out: Op[]): void {
     const k = keyOf(table, row);
     seen.add(k);
     const old = prev.get(k);
-    if (!old || !same(old, row)) out.push({ table, kind: 'upsert', row });
+    if (old && same(old, row)) continue;
+    if (!writable(row)) {
+      console.error(`Aura: a ${table} row with a value that is not a number was not saved`, row);
+      continue;
+    }
+    out.push({ table, kind: 'upsert', row });
   }
   for (const [k, row] of prev) {
     if (!seen.has(k)) out.push({ table, kind: 'delete', key: pickKey(table, row) });

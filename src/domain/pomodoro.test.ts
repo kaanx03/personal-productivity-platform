@@ -11,6 +11,7 @@ import {
   readSession,
   roundInCycle,
   sessionLeft,
+  sessionLength,
 } from './pomodoro';
 
 describe('clock', () => {
@@ -124,7 +125,18 @@ describe('readSession', () => {
       status: 'running',
       endsAt: 1000,
       pausedMs: 0,
+      lengthMs: null,
     });
+  });
+
+  it('keeps a started phase its own length, and an idle one none', () => {
+    const run = { phase: 'focus', status: 'running', endsAt: 1000, lengthMs: 25 * 60_000 };
+    expect(readSession(run).lengthMs).toBe(25 * 60_000);
+    const paused = { phase: 'focus', status: 'paused', pausedMs: 5_000, lengthMs: 600_000 };
+    expect(readSession(paused).lengthMs).toBe(600_000);
+    expect(readSession({ phase: 'focus', status: 'idle', lengthMs: 600_000 }).lengthMs).toBeNull();
+    expect(readSession({ ...run, lengthMs: -1 }).lengthMs).toBeNull();
+    expect(readSession({ ...run, lengthMs: 'long' }).lengthMs).toBeNull();
   });
 
   it('keeps a paused session with what was left', () => {
@@ -152,5 +164,19 @@ describe('sessionLeft', () => {
       5_000,
     );
     expect(sessionLeft(IDLE_SESSION, total, 0)).toBe(total);
+  });
+});
+
+describe('sessionLength', () => {
+  const longer = { ...DEFAULT_TIMER, focus: 60 };
+  it("is a started phase's own length, whatever the settings now say", () => {
+    const s = { ...IDLE_SESSION, status: 'running' as const, endsAt: 10, lengthMs: 25 * 60_000 };
+    expect(sessionLength(s, longer)).toBe(25 * 60_000);
+    expect(sessionLength({ ...s, status: 'paused', pausedMs: 1 }, longer)).toBe(25 * 60_000);
+  });
+  it("is the settings' length while idle, or for a session kept without one", () => {
+    expect(sessionLength(IDLE_SESSION, longer)).toBe(60 * 60_000);
+    const old = { ...IDLE_SESSION, status: 'running' as const, endsAt: 10 };
+    expect(sessionLength(old, longer)).toBe(60 * 60_000);
   });
 });

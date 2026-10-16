@@ -310,9 +310,10 @@ export function ConfirmButton({
   ) : (
     <Button
       size={size}
+      // Quiet until armed: the ghost's grey words, and red only once pressed. A red text class
+      // sat here, but Tailwind writes the reds before the inks, so the ghost's grey always won.
       variant={onPhoto ? 'onPhoto' : plain ? 'secondary' : 'ghost'}
       icon={glyph}
-      className={plain || onPhoto ? '' : 'text-danger'}
       still={still}
       type="button"
       onClick={() => setArmed(true)}

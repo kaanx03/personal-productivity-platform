@@ -7,7 +7,7 @@ import { Icon } from '../../components/ui/Icon';
 import type { View } from '../../app/nav';
 import { WEEK, dkey, today as todayFn } from '../../domain/dates';
 import { habitValue, streak } from '../../domain/habits';
-import { doneByLink, focusFactor, linkOf, type HabitLink } from '../../domain/links';
+import { doneByLink, entryMax, focusFactor, linkOf, type HabitLink } from '../../domain/links';
 import type { DayRating, Habit } from '../../domain/types';
 import { dueOn, isWeekly, weeklyStreak } from '../../domain/weekly';
 import { cardVariants, smooth } from '../../lib/motion';
@@ -130,6 +130,7 @@ function HabitsViewInner({
                     size={wall.size}
                     aspect={wall.aspect}
                     value={value}
+                    max={entryMax(habit)}
                     streak={
                         ? 0
                         : isWeekly(habit)

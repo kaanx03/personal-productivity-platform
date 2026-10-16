@@ -52,7 +52,10 @@ export type Habit = {
    * and does not mind which. `days` is then all seven. Absent for a habit on set days.
    */
   perWeek?: number;
-  /** Off the wall and out of the day's count, with its history kept. Restored from Settings. */
+  /**
+   * Off the wall and out of the day's count, with its history kept. Restored from the
+   * archived habits under the wall (`ArchivedPanel`).
+   */
   archived?: boolean;
 };
 
@@ -63,7 +66,6 @@ export type LogMap = Record<string, Record<string, number>>;
 export type FocusMap = Record<string, number>;
 
 
-/** One thing eaten. The label is free text; an empty one is fine and common. */
 /** The four parts of a day's eating, as a food diary keeps them. */
 export const MEAL_SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 export type MealSlot = (typeof MEAL_SLOTS)[number];
@@ -77,6 +79,7 @@ export type MealSlot = (typeof MEAL_SLOTS)[number];
  */
 export type MealEntry = {
   id: string;
+  /** Free text; an empty one is fine and common (a quick add names nothing). */
   label: string;
   kcal: number;
   protein?: number;

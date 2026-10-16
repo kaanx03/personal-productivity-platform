@@ -6,9 +6,12 @@ import { CLOUD } from './config';
  *
  * The session (the tokens, nothing of the record) is kept where supabase-js keeps it in a
  * browser, under `aura.session`, so a phone does not ask for the password and the code on
- * every visit; signing out removes it. Recovery links arrive with their tokens in the
- * address (`flowType: 'implicit'`): the reset is started by the server, so there is no
- * code verifier on this device for the PKCE flow to check.
+ * every visit; signing out removes it.
+ *
+ * A session is only ever made by signing in here (`auth.ts`): nothing is taken from the
+ * page's address (`detectSessionInUrl: false`). It was read from there for the reset links,
+ * which the server emailed with their tokens in the address; with the reset gone (October
+ * 2026), an address carrying tokens could only be someone else's session.
  */
 
 /** A request that has not answered in this long has failed; the writer tries again. */
@@ -37,8 +40,7 @@ export function cloud(): SupabaseClient {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
-      detectSessionInUrl: true,
-      flowType: 'implicit',
+      detectSessionInUrl: false,
       storageKey: 'aura.session',
     },
     global: { fetch: timedFetch },

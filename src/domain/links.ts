@@ -1,6 +1,7 @@
 import { wordCount } from './days';
 import { isTimeUnit } from './duration';
 import { workoutSets } from './gym';
+import { TARGET_MAX } from './habits';
 import type {
   DayEntry,
   DayMap,
@@ -189,6 +190,22 @@ export function effectiveLogs(logs: LogMap, habits: readonly Habit[], src: LinkS
     }
   }
   return out;
+}
+
+/** A day of focus, in minutes: more than any timer could have counted. */
+const DAY_MINUTES = 24 * 60;
+
+/**
+ * The most a habit's card may be set to. A count may go past its target: 12,345 steps on a
+ * 10,000 goal is 12,345. The card once held typing to the target, and since a walk's card
+ * sets the day's steps, the Gym page was cut down to 10,000 with it (a study habit's, the
+ * day's focus time). A study habit is held to a day of focus in its own units; anything else
+ * to the largest target a habit may have, which is also the most steps a day keeps.
+ */
+export function entryMax(habit: Pick<Habit, 'type' | 'unit' | 'category' | 'target'>): number {
+  const factor = linkOf(habit) === 'focus' ? focusFactor(habit) : null;
+  if (factor !== null) return Math.round(DAY_MINUTES * factor * 100) / 100;
+  return Math.max(habit.target, TARGET_MAX);
 }
 
 /** Whether the page alone has already reached the habit's target that day. */

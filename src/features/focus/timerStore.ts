@@ -5,6 +5,7 @@ import {
   phaseMs,
   readSession,
   sessionLeft,
+  sessionLength,
   type PomodoroPhase,
   type TimerSession,
 } from '../../domain/pomodoro';
@@ -71,37 +72,48 @@ export const useFocusSession = create<Store>((set, get) => {
     const next = nextPhase(phase, done, settings().interval);
     // Breaks may start themselves; coming back to focus is always a decision.
     if (settings().autoStartBreaks && next !== 'focus') {
-      set({ phase: next, rounds: done, status: 'running', endsAt: Date.now() + totalOf(next) });
+      const lengthMs = totalOf(next);
+      set({
+        phase: next,
+        rounds: done,
+        status: 'running',
+        endsAt: Date.now() + lengthMs,
+        lengthMs,
+      });
     } else {
-      set({ phase: next, rounds: done, status: 'idle', endsAt: null, pausedMs: 0 });
+      set({ phase: next, rounds: done, status: 'idle', endsAt: null, pausedMs: 0, lengthMs: null });
     }
   }
 
-  const left = () => sessionLeft(get(), totalOf(get().phase), Date.now());
+  /** The phase's length: its own once started (`sessionLength`), so a change of settings
+   *  while it runs changes neither what is left nor what is credited. */
+  const length = () => sessionLength(get(), settings());
+  const left = () => sessionLeft(get(), length(), Date.now());
 
   return {
     ...read(),
 
     start: () => {
+      const lengthMs = length();
       const rest = left();
-      const ms = rest > 0 ? rest : totalOf(get().phase);
-      set({ status: 'running', endsAt: Date.now() + ms, pausedMs: 0 });
+      const ms = rest > 0 ? rest : lengthMs;
+      set({ status: 'running', endsAt: Date.now() + ms, pausedMs: 0, lengthMs });
     },
 
     pause: () => set({ status: 'paused', pausedMs: left(), endsAt: null }),
 
     reset: () => {
-      bank(get().phase, totalOf(get().phase) - left());
-      set({ status: 'idle', endsAt: null, pausedMs: 0 });
+      bank(get().phase, length() - left());
+      set({ status: 'idle', endsAt: null, pausedMs: 0, lengthMs: null });
     },
 
     // The session counts in full, not just the part that ran.
-    skip: () => advance(totalOf(get().phase)),
+    skip: () => advance(length()),
 
     choose: (next) => {
       if (next === get().phase) return;
-      bank(get().phase, totalOf(get().phase) - left());
-      set({ phase: next, status: 'idle', endsAt: null, pausedMs: 0 });
+      bank(get().phase, length() - left());
+      set({ phase: next, status: 'idle', endsAt: null, pausedMs: 0, lengthMs: null });
     },
 
     tick: (now) => {
@@ -110,7 +122,7 @@ export const useFocusSession = create<Store>((set, get) => {
       if (settled === s.endsAt) return;
       settled = s.endsAt;
       const from = s.phase;
-      advance(totalOf(from));
+      advance(length());
       toast(
         from === 'focus' ? t('timer.sessionDone') : t('timer.breakOver'),
         from === 'focus' ? 'success' : 'neutral',
@@ -140,6 +152,6 @@ if (typeof window !== 'undefined') {
 // Kept across restarts where the device may keep it (`deviceStore`). Only the session is
 // written, never the actions.
 useFocusSession.subscribe((s) => {
-  const { phase, rounds, status, endsAt, pausedMs } = s;
-  deviceStore.set(KEY, JSON.stringify({ phase, rounds, status, endsAt, pausedMs }));
+  const { phase, rounds, status, endsAt, pausedMs, lengthMs } = s;
+  deviceStore.set(KEY, JSON.stringify({ phase, rounds, status, endsAt, pausedMs, lengthMs }));
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { seed, emptyState } from '../store/seed';
-import { normalizeState } from '../store/useAppStore';
+import { normalizeState } from '../store/normalize';
 import { PRIMARY_KEY, diffRows, isEmpty, rowsToState, stateToRows } from './rows';
 
 describe('stateToRows / rowsToState', () => {
@@ -123,6 +123,17 @@ describe('diffRows', () => {
     expect(ops).toEqual([
       { table: 'habit_logs', kind: 'upsert', row: { date: key, habit_id: 'extra', value: 3 } },
     ]);
+  });
+
+  it('leaves out a row that is not a number, and still writes the rest', () => {
+    const key = Object.keys(base.logs)[0];
+    const day = { ...base.logs[key], broken: Number.NaN, fine: 2, endless: Infinity };
+    const ops = diffRows(base, { ...base, logs: { ...base.logs, [key]: day } });
+    expect(ops).toEqual([
+      { table: 'habit_logs', kind: 'upsert', row: { date: key, habit_id: 'fine', value: 2 } },
+    ]);
+    const all = stateToRows({ ...base, focus: { ...base.focus, '2026-01-06': Number.NaN } });
+    expect(all.focus_log.some((r) => r.date === '2026-01-06')).toBe(false);
   });
 
   it('deletes a row that is gone', () => {

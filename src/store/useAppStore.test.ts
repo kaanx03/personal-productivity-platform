@@ -3,7 +3,8 @@ import { dkey, today } from '../domain/dates';
 import { EXERCISE_LIBRARY } from '../domain/gym';
 import type { Habit } from '../domain/types';
 import { emptyState } from './seed';
-import { normalizeState, useAppStore } from './useAppStore';
+import { normalizeState } from './normalize';
+import { useAppStore } from './useAppStore';
 
 const k = () => dkey(today());
 
@@ -218,6 +219,16 @@ describe('workouts', () => {
     const id = useAppStore.getState().addExercise('bench PRESS', 'chest');
     expect(id).toBe('bench-press');
     expect(useAppStore.getState().data.exercises).toHaveLength(EXERCISE_LIBRARY.length);
+  });
+});
+
+describe('values that are not numbers', () => {
+  it('change nothing: no NaN or Infinity reaches the record', () => {
+    const st = useAppStore.getState();
+    st.setValue('h', '2026-10-01', 3);
+    st.setValue('h', '2026-10-01', Number.NaN);
+    st.setValue('h', '2026-10-01', Infinity);
+    expect(useAppStore.getState().data.logs['2026-10-01']).toEqual({ h: 3 });
   });
 });
 

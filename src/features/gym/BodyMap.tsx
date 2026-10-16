@@ -15,15 +15,16 @@ import {
 import { SCALE } from '../../domain/scale';
 import type { Exercise, LiftMap } from '../../domain/types';
 import { useI18n } from '../../i18n';
+import { loadOnce } from '../../lib/loadOnce';
 import { usePhone } from '../../lib/usePhone';
 
 type View = { vb: string; parts: Record<string, string[]> };
 type Drawing = { male: { front: View; back: View }; female: { front: View; back: View } };
 
 /** The drawing (MuscleMap, MIT — see `scripts/body.mjs`), loaded once, when first shown. */
-let drawing: Promise<Drawing> | null = null;
-const loadDrawing = (): Promise<Drawing> =>
-  (drawing ??= import('../../assets/body.json').then((m) => m.default as unknown as Drawing));
+const loadDrawing: () => Promise<Drawing> = loadOnce(() =>
+  import('../../assets/body.json').then((m) => m.default as unknown as Drawing),
+);
 
 /**
  * The green a worked muscle wears: the ramp's own (step 4), deeper the more it was worked.

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { foodFromRow, indexFoods, type FoodRow, type SearchIndex } from '../../domain/food';
+import { loadOnce } from '../../lib/loadOnce';
 
 /**
  * The foods kept in the app (`assets/foods.json`, 1.5 MB), loaded once and made searchable,
@@ -13,7 +14,6 @@ import { foodFromRow, indexFoods, type FoodRow, type SearchIndex } from '../../d
  * go it was a quarter of a second on a slow phone (measured at a sixth of the speed), and
  * the page stood still while it ran.
  */
-let loading: Promise<SearchIndex> | null = null;
 let loaded: SearchIndex | null = null;
 
 const SLICE = 500;
@@ -27,20 +27,23 @@ async function indexInSlices(rows: readonly FoodRow[]): Promise<SearchIndex> {
   return out;
 }
 
-export function preloadFoods(): Promise<SearchIndex> {
-  loading ??= import('../../assets/foods.json')
+/** Read and indexed once; tried again if it failed (`loadOnce`). */
+export const preloadFoods: () => Promise<SearchIndex> = loadOnce(() =>
+  import('../../assets/foods.json')
     .then((m) => indexInSlices((m.default as unknown as { foods: FoodRow[] }).foods))
-    .then((index) => (loaded = index));
-  return loading;
-}
+    .then((index) => (loaded = index)),
+);
 
-/** The searchable foods, or null while they load. */
+/** The searchable foods, or null while they load (or if they could not be read). */
 export function useFoods(): SearchIndex | null {
   const [index, setIndex] = useState<SearchIndex | null>(loaded);
   useEffect(() => {
     if (index) return;
     let live = true;
-    void preloadFoods().then((i) => live && setIndex(i));
+    preloadFoods().then(
+      (i) => live && setIndex(i),
+      () => undefined,
+    );
     return () => {
       live = false;
     };

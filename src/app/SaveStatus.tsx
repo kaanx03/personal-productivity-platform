@@ -23,14 +23,16 @@ const SAID: Record<Status, MessageKey> = {
  * Whether what is on screen is in the account, in the header, always: a cloud with a tick,
  * one syncing, or one struck through while a change waits (failing, or offline). Ink, never
  * a colour; its words are its name and its tooltip. Only when the record is in an account.
+ *
+ * Read where it stands, never announced. It was a live region, and a screen reader said
+ * "Saving…, Every change is saved." after every change. A save that fails and going offline
+ * are said by their notices (`toast.stuck`), which are announced.
  */
 export function SaveStatus() {
   const status = useSaveStatus((s) => s.status);
   const { t } = useI18n();
   return (
     <span
-      role="status"
-      aria-live="polite"
       title={t(SAID[status])}
       className={`grid place-items-center w-9 h-9 shrink-0 ${
         status === 'saved' ? 'text-ink-3' : 'text-ink'
