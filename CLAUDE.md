@@ -106,7 +106,7 @@ bring them back without asking.
 | Dates           | date-fns (`en-US` locale)                                                 |
 | Font            | GT Standard (local, `src/assets/fonts`); Open Sans only as glyph fallback |
 | Text            | English only — every string in `src/i18n/en.ts`, no library               |
-| Icons           | Material Symbols Outlined via the `material-symbols` npm package (local)  |
+| Icons           | Material Symbols Outlined, cut down to the icons used (`pnpm icons`, 39 KB); the `material-symbols` package for its list of names |
 | Charts          | No library. Hand-written SVG; the geometry lives in `domain/chart.ts`.    |
 | Tests           | Vitest (domain logic, the sync engine, the writers); CI on GitHub Actions |
 | Quality         | ESLint + Prettier                                                         |
@@ -444,7 +444,16 @@ element it pops); a plain function component there logs a warning and breaks the
 Zustand v5: a selector must not build a new object or array (`s.x[k] ?? []`) — that is a
 new snapshot every call and an infinite render loop. Select the map, derive outside.
 
-One icon family throughout: Material Symbols Outlined, `wght 350`, sized per use.
+One icon family throughout: Material Symbols Outlined, `wght 350`, sized per use. **The
+font holds only the icons the code names** (October 2026): the whole font was 3.8 MB of a
+4.1 MB font load and `font-display: block`, so no icon showed until all of it was read.
+`pnpm icons` (`scripts/icons.mjs`) collects every string in `src` that is an icon's current
+name, has Google Fonts cut the font to those at the axes the app sets (FILL 0–1, weight
+350–400, grade 0, size 24), and writes `src/assets/fonts/material-symbols-outlined.woff2`
+with its list beside it; `styles/icons.css` holds the package's own rules, pointed at it. A
+new icon needs `pnpm icons`, and `styles/icons.test.ts` fails until it is run. Use the
+current name: the old ones the whole font still drew (`restore`, `vibration`) are not in the
+cut and show as words; they are `history` and `mobile_vibrate`.
 
 ## Photography
 
@@ -665,8 +674,12 @@ Steps and Weight cards on Gym do what the focus week does: the pencil (or, on St
 press on a day's bar) opens `DayCorrection` (`components/ui`) for one of the last seven
 days (`recentDays`: a rolling week, so Sunday can still be put right on Monday), the
 stepper drafts, Save sets the day and says so, Cancel leaves it. Untouched, both cards are
-as they were. A day with no weight starts from the reading before it. Meals are not done
-this way yet: entering a past meal means the whole Calories page showing another day.
+as they were. A day with no weight starts from the reading before it. **Meals** go on a day
+before through the Calories page itself, as a food diary does it: ‹ › beside the hero's
+date (back to `since`, never past today), or a day pressed in the week, shows that day; its
+meal cards, totals, removals and the food sheet (titled with the day) are that day's
+(`addMeal`/`removeMeal` take a `dateKey`; never a day still to come). The page is on today
+again at midnight, as every page is.
 
 **Name and greeting.** The first name (`profile.firstName`, used as typed, max 40) turns
 Today's eyebrow into "Good morning, Kaan · Monday, 28 September" (`dayPart` in `domain/dates.ts`: morning
@@ -1287,6 +1300,7 @@ pnpm tauri dev    # full desktop app on the real record — avoid while developi
 pnpm images       # re-encode images/ into src/assets/backgrounds/ (Windows only)
 pnpm icon         # redraw the app mark and expand it into src-tauri/icons
 pnpm body         # rebuild src/assets/body.json — the body map drawing (MuscleMap, MIT)
+pnpm icons        # cut the icon font down to the icons the code names (src/assets/fonts; online, Google Fonts)
 pnpm foods        # rebuild src/assets/foods.json and food-micros.json from the USDA's FoodData Central (two CSV sets, cached)
 pnpm build        # typecheck + production bundle
 pnpm package      # the installer → src-tauri/target/release/bundle/nsis/

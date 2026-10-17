@@ -1,0 +1,32 @@
+/**
+ * Material Symbols Outlined, cut down to the icons the app uses (`pnpm icons`,
+ * `scripts/icons.mjs`): 39 KB in place of the whole font's 3.8 MB, which was read in full
+ * before any icon showed (`font-display: block`). The rules are the `material-symbols`
+ * package's own (`outlined.css`), only pointed at the smaller file; the weight and fill the
+ * app draws them at are set in `index.css`. An icon not in the file is drawn as its name:
+ * `src/styles/icons.test.ts` fails first, and `pnpm icons` puts it in.
+ */
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 350 400;
+  font-display: block;
+  src: url('../assets/fonts/material-symbols-outlined.woff2') format('woff2');
+}
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'liga';
+}

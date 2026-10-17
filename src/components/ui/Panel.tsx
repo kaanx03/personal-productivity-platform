@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { IconButton } from './Button';
-import { trapTab } from './focusTrap';
+import { onTop, trapTab } from './focusTrap';
 import { useI18n } from '../../i18n';
 import { glide, smooth } from '../../lib/motion';
 import { usePhone } from '../../lib/usePhone';
@@ -69,6 +69,7 @@ export function Panel({
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      if (!panelRef.current || !onTop(panelRef.current)) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         if (dismissible) onClose();

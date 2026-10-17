@@ -77,6 +77,12 @@ const uid = (): string => crypto.randomUUID();
 
 const todayKey = (): string => dkey(today());
 
+/** A day an entry may be written on: one given (`YYYY-MM-DD`, not after today), else today. */
+const pastOrToday = (dateKey: string | undefined): string => {
+  const now = todayKey();
+  return dateKey && /^\d{4}-\d{2}-\d{2}$/.test(dateKey) && dateKey <= now ? dateKey : now;
+};
+
 /** Fields the form supplies; the store fills in id and created. */
 export type HabitDraft = Omit<Habit, 'id' | 'created'>;
 
@@ -178,12 +184,13 @@ type Store = {
   removeTopic: (id: string) => void;
 
   /**
-   * Something eaten today: a food weighed (its name, grams, measure, macros, where it came
-   * from) or a quick add (calories alone), under a meal. Calories whole and within one
-   * entry's limits; grams of each macro never below zero.
+   * Something eaten: a food weighed (its name, grams, measure, macros, where it came from)
+   * or a quick add (calories alone), under a meal. Calories whole and within one entry's
+   * limits; grams of each macro never below zero. On `dateKey` (a day before, entered late),
+   * else today; never a day still to come.
    */
-  addMeal: (draft: MealDraft) => void;
-  removeMeal: (id: string) => void;
+  addMeal: (draft: MealDraft, dateKey?: string) => void;
+  removeMeal: (id: string, dateKey?: string) => void;
 
   /** One weight per day; weighing again replaces the reading rather than adding to it. */
   setWeight: (kg: number, dateKey?: string) => void;
@@ -396,15 +403,15 @@ export const useAppStore = create<Store>()(
             activeTopic: d.activeTopic === id ? null : d.activeTopic,
           })),
 
-        addMeal: (draft) => {
+        addMeal: (draft, dateKey) => {
           if (!Number.isFinite(draft.kcal) || draft.kcal <= 0) return;
-          const k = todayKey();
+          const k = pastOrToday(dateKey);
           const entry = mealEntry(uid(), draft);
           patch((d) => ({ meals: { ...d.meals, [k]: [...(d.meals[k] ?? []), entry] } }));
         },
 
-        removeMeal: (id) => {
-          const k = todayKey();
+        removeMeal: (id, dateKey) => {
+          const k = pastOrToday(dateKey);
           patch((d) => ({
             meals: { ...d.meals, [k]: (d.meals[k] ?? []).filter((e) => e.id !== id) },
           }));

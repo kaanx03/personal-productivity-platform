@@ -1,7 +1,7 @@
 {
   "name": "aura",
   "private": true,
-  "version": "0.3.17",
+  "version": "0.3.18",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,6 +16,7 @@
     "places": "node scripts/places.mjs",
     "foods": "node scripts/foods.mjs",
     "body": "node scripts/body.mjs",
+    "icons": "node scripts/icons.mjs",
     "owner": "node scripts/owner.mjs",
     "pwa-icons": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/pwa-icons.ps1",
     "android": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/android.ps1",

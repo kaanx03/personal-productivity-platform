@@ -435,6 +435,8 @@ export const en = {
 
   // ── The Calories page ──
   'calories.eyebrow': 'Calories · {date}',
+  'calories.dayBefore': 'The day before',
+  'calories.dayAfter': 'The day after',
   'calories.ofGoal': '/ {goal} kcal',
   'calories.aim.lose': 'Goal: lose weight, down to {kg} kg',
   'calories.aim.gain': 'Goal: build muscle, up to {kg} kg',
@@ -478,6 +480,7 @@ export const en = {
   'meal.dinner': 'Dinner',
   'meal.snack': 'Snacks',
   'food.title': 'Add food',
+  'food.titleOn': 'Add food · {date}',
   'food.meal': 'Meal',
   'food.search': 'Search foods',
   'food.source': 'Foods from the USDA, kept in the app. Packaged products from Open Food Facts.',

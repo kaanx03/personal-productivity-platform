@@ -407,4 +407,23 @@ describe('calorie entries', () => {
     expect(day).toHaveLength(1);
     expect(day[0].food).toBeUndefined();
   });
+
+  it('go on a day before when one is given, and are taken off it there', () => {
+    const st = useAppStore.getState();
+    st.addMeal({ label: 'Dinner out', kcal: 900, slot: 'dinner' }, '2026-01-04');
+    const kept = useAppStore.getState().data.meals['2026-01-04'];
+    expect(kept).toHaveLength(1);
+    expect(useAppStore.getState().data.meals[k()]).toBeUndefined();
+    st.removeMeal(kept[0].id, '2026-01-04');
+    expect(useAppStore.getState().data.meals['2026-01-04']).toEqual([]);
+  });
+
+  it('never go on a day still to come, or on something that is not a day', () => {
+    const st = useAppStore.getState();
+    st.addMeal({ label: 'Later', kcal: 100, slot: 'snack' }, '2999-01-01');
+    st.addMeal({ label: 'Nonsense', kcal: 100, slot: 'snack' }, 'tomorrow');
+    const d = useAppStore.getState().data.meals;
+    expect(d['2999-01-01']).toBeUndefined();
+    expect(d[k()]).toHaveLength(2);
+  });
 });

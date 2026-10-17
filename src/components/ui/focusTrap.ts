@@ -1,6 +1,13 @@
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea, input:not([type=hidden]), select, [tabindex]:not([tabindex="-1"])';
 
+/** Whether `container` is (or is inside) the dialog opened last, the one on top. */
+export function onTop(container: HTMLElement): boolean {
+  const dialogs = document.querySelectorAll('[role="dialog"]');
+  const top = dialogs[dialogs.length - 1];
+  return !top || top === container || top.contains(container);
+}
+
 /**
  * Keeps Tab inside a dialog while it is the one on top: from its last control to its first
  * and back, and into it from anywhere outside. For a sheet (`Panel`) and the full-screen
@@ -9,10 +16,7 @@ const FOCUSABLE =
  * is open, and two traps would pull focus between them.
  */
 export function trapTab(e: KeyboardEvent, container: HTMLElement): void {
-  if (e.key !== 'Tab') return;
-  const dialogs = document.querySelectorAll('[role="dialog"]');
-  const top = dialogs[dialogs.length - 1];
-  if (top && top !== container && !top.contains(container)) return;
+  if (e.key !== 'Tab' || !onTop(container)) return;
   const focusable = [...container.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     (n) => n.offsetParent !== null,
   );

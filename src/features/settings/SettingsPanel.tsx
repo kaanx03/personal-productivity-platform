@@ -172,7 +172,7 @@ export function SettingsPanel({
             {stashed ? (
               <Button
                 variant="primary"
-                icon="restore"
+                icon="history"
                 onClick={() => {
                   if (restoreData()) toast.done(tx.t('settings.dataBack'));
                   else toast.fail(tx.t('settings.dataBackFailed'));

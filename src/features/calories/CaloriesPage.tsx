@@ -4,7 +4,7 @@ import { caloriesHero } from '../../assets/backgrounds';
 import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
 import { Button, IconButton } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/Icon';
-import { WEEK, dkey, today as todayFn } from '../../domain/dates';
+import { WEEK, addDays, dkey, pkey, today as todayFn } from '../../domain/dates';
 import { slotOf } from '../../domain/food';
 import {
   eatenAverage,
@@ -56,10 +56,15 @@ function CaloriesPageInner() {
   const weights = useAppStore((s) => s.data.weights);
   const profile = useAppStore((s) => s.data.profile);
   const removeMeal = useAppStore((s) => s.removeMeal);
+  const since = useAppStore((s) => s.data.since);
   const tx = useI18n();
   // The sheet: open on a meal, or closed.
   const [adding, setAdding] = useState<MealSlot | null>(null);
   const [goalOpen, setGoalOpen] = useState(false);
+  // The day the diary shows: today, or a day before, to enter what was not entered on it
+  // (the arrows by the date, as a food diary has them, or a day pressed in the week). The
+  // page starts again on today at midnight, as every page does.
+  const [shown, setShown] = useState(() => dkey(todayFn()));
 
   // The foods are read while the page is idle, so the sheet never waits on them.
   useEffect(() => {
@@ -76,8 +81,9 @@ function CaloriesPageInner() {
   }, []);
 
   const t = todayFn();
-  const key = dkey(t);
-  const entries = mealsOn(meals, key);
+  const isToday = shown === dkey(t);
+  const shownDate = pkey(shown);
+  const entries = mealsOn(meals, shown);
   const day = totalsOf(entries);
   const eat = kcalGoal(day.kcal, goals.eat);
   const weight = latestWeight(weightSeries(weights, t, 90));
@@ -126,9 +132,29 @@ function CaloriesPageInner() {
         />
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="min-w-0">
-            <p className="font-ui text-label uppercase text-white/70">
-              {tx.t('calories.eyebrow', { date: tx.longDate(t) })}
-            </p>
+            {/* The day, with a step back and one forward (never past today, never before
+                the first day). Held to the eyebrow's height, so the hero does not grow. */}
+            <div className="-my-2 -ml-2 flex items-center gap-1">
+              <IconButton
+                icon="chevron_left"
+                label={tx.t('calories.dayBefore')}
+                variant="onDark"
+                size="sm"
+                disabled={shown <= since}
+                onClick={() => setShown(dkey(addDays(shownDate, -1)))}
+              />
+              <p className="font-ui text-label uppercase text-white/70">
+                {tx.t('calories.eyebrow', { date: tx.longDate(shownDate) })}
+              </p>
+              <IconButton
+                icon="chevron_right"
+                label={tx.t('calories.dayAfter')}
+                variant="onDark"
+                size="sm"
+                disabled={isToday}
+                onClick={() => setShown(dkey(addDays(shownDate, 1)))}
+              />
+            </div>
             <h1 className="mt-2 font-display text-display text-white">
               <AnimatedNumber value={day.kcal} step={10} format={tx.num} />{' '}
               <span className="font-sans text-title-lg text-white/70">
@@ -166,18 +192,18 @@ function CaloriesPageInner() {
             entries={entries.filter((e) => slotOf(e) === slot)}
             tx={tx}
             onAdd={() => setAdding(slot)}
-            onRemove={removeMeal}
+            onRemove={(id) => removeMeal(id, shown)}
           />
         ))}
       </motion.div>
 
       <motion.div {...rise(2)}>
-        <WeekCard />
+        <WeekCard shown={shown} onPick={setShown} />
       </motion.div>
 
       <AnimatePresence>
         {adding ? (
-          <FoodPanel key="food" slot={adding} onClose={() => setAdding(null)} />
+          <FoodPanel key="food" slot={adding} dateKey={shown} onClose={() => setAdding(null)} />
         ) : goalOpen ? (
           <CalorieGoalPanel key="goal" onClose={() => setGoalOpen(false)} />
         ) : null}
@@ -406,9 +432,10 @@ function MealCard({
 
 /**
  * The week, Monday first: a bar for what was eaten each day, read against the eating goal
- * (the dashed line). Ink throughout.
+ * (the dashed line). Ink throughout. A day so far is pressed to show it above (the arrows by
+ * the date are the keyboard's way); the ring marks the day shown.
  */
-function WeekCard() {
+function WeekCard({ shown, onPick }: { shown: string; onPick: (key: string) => void }) {
   const meals = useAppStore((s) => s.data.meals);
   const goal = useAppStore((s) => s.data.goals.eat);
   const tx = useI18n();
@@ -437,11 +464,15 @@ function WeekCard() {
           style={{ bottom: `${(goal / top) * 100}%` }}
         />
         {week.map((d) => (
-          <span key={d.key} className="relative h-full flex items-end">
+          <span
+            key={d.key}
+            className={`relative h-full flex items-end ${d.future ? '' : 'cursor-pointer'}`}
+            onClick={d.future ? undefined : () => onPick(d.key)}
+          >
             <motion.span
               className={`block w-full rounded-sm ${
                 d.eaten > 0 ? 'bg-ink' : d.future ? 'bg-transparent' : 'bg-surface-sunken'
-              } ${d.current ? 'shadow-[inset_0_0_0_1.5px_rgb(var(--c-ink-3))]' : ''}`}
+              } ${d.key === shown ? 'shadow-[inset_0_0_0_1.5px_rgb(var(--c-ink-3))]' : ''}`}
               initial={false}
               animate={{ height: `${Math.max(d.eaten > 0 ? 3 : 1.5, (d.eaten / top) * 100)}%` }}
               transition={smooth}
@@ -451,8 +482,14 @@ function WeekCard() {
       </div>
       <div className="mt-2 grid grid-cols-7 gap-3">
         {week.map((d, i) => (
-          <span key={d.key} className="flex flex-col items-center text-center min-w-0">
-            <span className={`font-ui text-label ${d.current ? 'text-ink' : 'text-ink-3'}`}>
+          <span
+            key={d.key}
+            className={`flex flex-col items-center text-center min-w-0 ${
+              d.future ? '' : 'cursor-pointer'
+            }`}
+            onClick={d.future ? undefined : () => onPick(d.key)}
+          >
+            <span className={`font-ui text-label ${d.key === shown ? 'text-ink' : 'text-ink-3'}`}>
               {tx.day(WEEK[i], 'min')}
             </span>
             <span className="mt-1 figure text-num-sm text-ink truncate max-w-full">

@@ -323,7 +323,7 @@ function CopyList({
             <ConfirmButton
               size="sm"
               plain
-              icon="restore"
+              icon="history"
               confirm={tx.t('data.yesRestore')}
               onConfirm={() => onRestore(c)}
             >

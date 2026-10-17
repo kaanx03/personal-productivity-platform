@@ -6,6 +6,7 @@ import { Icon } from '../../components/ui/Icon';
 import { Panel } from '../../components/ui/Panel';
 import { Select } from '../../components/ui/Select';
 import { Stepper } from '../../components/ui/Stepper';
+import { dkey, pkey, today as todayFn } from '../../domain/dates';
 import { amountOf, recentEntries, searchFoods, type Food } from '../../domain/food';
 import { microsFor } from '../../domain/micros';
 import { GRAMS_LIMITS, KCAL_ENTRY_LIMITS } from '../../domain/nutrition';
@@ -64,8 +65,18 @@ function useOnlineFoods(query: string): Online {
  * alone. A food's amount is a measure ("1 large", "1 cup") times a count, or grams; its
  * calories and grams of protein, carbohydrate and fat follow as the amount changes.
  */
-export function FoodPanel({ slot: firstSlot, onClose }: { slot: MealSlot; onClose: () => void }) {
+export function FoodPanel({
+  slot: firstSlot,
+  dateKey,
+  onClose,
+}: {
+  slot: MealSlot;
+  /** The day the food goes on: the one the page shows, today unless a day before is open. */
+  dateKey: string;
+  onClose: () => void;
+}) {
   const tx = useI18n();
+  const isToday = dateKey === dkey(todayFn());
   const addMeal = useAppStore((s) => s.addMeal);
   const meals = useAppStore((s) => s.data.meals);
   const index = useFoods();
@@ -78,7 +89,7 @@ export function FoodPanel({ slot: firstSlot, onClose }: { slot: MealSlot; onClos
   const meal = tx.t(`meal.${slot}`);
 
   function add(entry: Omit<MealEntry, 'id' | 'slot'>) {
-    addMeal({ ...entry, slot });
+    addMeal({ ...entry, slot }, dateKey);
     toast.done(
       entry.label
         ? tx.t('food.added', { name: entry.label, meal })
@@ -88,7 +99,9 @@ export function FoodPanel({ slot: firstSlot, onClose }: { slot: MealSlot; onClos
 
   return (
     <Panel
-      title={tx.t('food.title')}
+      title={
+        isToday ? tx.t('food.title') : tx.t('food.titleOn', { date: tx.longDate(pkey(dateKey)) })
+      }
       onClose={onClose}
       wide
       footer={
