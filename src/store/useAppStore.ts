@@ -324,18 +324,6 @@ export const useAppStore = create<Store>()(
           });
         },
 
-          const k = dateKey ?? todayKey();
-          patch((d) => ({
-            },
-          }));
-        },
-
-          const k = dateKey ?? todayKey();
-          patch((d) => ({
-            },
-          }));
-        },
-
           const clean = cleanInput(input);
           if (!clean) return null;
           const id = uid();

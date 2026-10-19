@@ -1,7 +1,6 @@
-// What the sign-in function stands on: who may call it (CORS), the owner's username and
-// email (secrets, never sent to a browser), a constant-time comparison, and the attempt
-// counter that slows down guessing. (A second function, `password-reset`, shared it until
-// the reset by email was removed, October 2026.)
+// What the functions stand on (`delete-account`): who may call them (CORS), the project's
+// keys, and the attempt counter that slows down guessing the password it asks for. The
+// old `sign-in` function's owner username and email went with it (October 2026).
 
 const env = (k: string): string => Deno.env.get(k) ?? '';
 
@@ -12,7 +11,8 @@ export const SUPABASE_URL = env('SUPABASE_URL');
  * old kind, which Supabase provides to every function.
  */
 export const ANON_KEY = env('AURA_PUBLISHABLE_KEY') || env('SUPABASE_ANON_KEY');
-const SERVICE_KEY = env('AURA_SECRET_KEY') || env('SUPABASE_SERVICE_ROLE_KEY');
+/** Passes every rule in the database: used only on the server, never sent anywhere. */
+export const SERVICE_KEY = env('AURA_SECRET_KEY') || env('SUPABASE_SERVICE_ROLE_KEY');
 
 /**
  * How a key is sent. A new key is not a token: it goes as `apikey` alone and the gateway
@@ -20,8 +20,6 @@ const SERVICE_KEY = env('AURA_SECRET_KEY') || env('SUPABASE_SERVICE_ROLE_KEY');
  */
 export const keyHeaders = (key: string): Record<string, string> =>
   key.startsWith('sb_') ? { apikey: key } : { apikey: key, Authorization: `Bearer ${key}` };
-export const OWNER_EMAIL = env('OWNER_EMAIL');
-const OWNER_USERNAME = env('OWNER_USERNAME').trim().toLowerCase();
 
 /** The app's own addresses: the desktop app's window, the Android app's, and local development. */
 const ALLOWED = env('ALLOWED_ORIGINS')
@@ -59,21 +57,6 @@ export const json = (req: Request, status: number, body: unknown): Response =>
       'Cache-Control': 'no-store',
     },
   });
-
-/** Whether `typed` is the owner's username, taking the same time whatever it is. */
-export async function isOwnerName(typed: string): Promise<boolean> {
-  if (!OWNER_USERNAME) return false;
-  const enc = new TextEncoder();
-  const [a, b] = await Promise.all([
-    crypto.subtle.digest('SHA-256', enc.encode(typed.trim().toLowerCase())),
-    crypto.subtle.digest('SHA-256', enc.encode(OWNER_USERNAME)),
-  ]);
-  const x = new Uint8Array(a);
-  const y = new Uint8Array(b);
-  let diff = 0;
-  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
-  return diff === 0;
-}
 
 /** The caller's address, as the platform passes it on. */
 export const callerIp = (req: Request): string =>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Field, TextInput } from '../../components/ui/Field';
 import {
+  cancelEnrolment,
   checkCode,
   signOut,
   startEnrolment,
@@ -12,26 +13,33 @@ import { useI18n } from '../../i18n';
 import type { MessageKey } from '../../i18n/en';
 import { AuthError, AuthHeading } from './AuthShell';
 
-const CODE_LENGTH = 6;
+/** The authenticator's code. */
+export const CODE_LENGTH = 6;
 
 /**
- * The six digits from the authenticator. Digits only, offered by the phone's keyboard and
- * by its one-time-code autofill; the sixth digit sends it.
+ * A code: the authenticator's six digits, or the eight an email carries. Digits only,
+ * offered by the phone's keyboard and by its one-time-code autofill; the last digit sends it.
  */
-function CodeField({
+export function CodeField({
   code,
   onChange,
   onComplete,
   invalid,
+  length = CODE_LENGTH,
+  label,
+  autoFocus = true,
 }: {
   code: string;
   onChange: (c: string) => void;
   onComplete: (c: string) => void;
   invalid: boolean;
+  length?: number;
+  label?: string;
+  autoFocus?: boolean;
 }) {
   const tx = useI18n();
   return (
-    <Field label={tx.t('auth.code')}>
+    <Field label={label ?? tx.t('auth.code')}>
       {(id) => (
         <TextInput
           id={id}
@@ -39,13 +47,13 @@ function CodeField({
           inputMode="numeric"
           autoComplete="one-time-code"
           pattern="[0-9]*"
-          maxLength={CODE_LENGTH}
+          maxLength={length}
           invalid={invalid}
-          autoFocus
+          autoFocus={autoFocus}
           onChange={(e) => {
-            const digits = e.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH);
+            const digits = e.target.value.replace(/\D/g, '').slice(0, length);
             onChange(digits);
-            if (digits.length === CODE_LENGTH) onComplete(digits);
+            if (digits.length === length) onComplete(digits);
           }}
           className="h-14 text-center !text-title-lg figure tracking-[0.3em]"
         />
@@ -54,7 +62,7 @@ function CodeField({
   );
 }
 
-/** Checks a code against a factor; what the two screens below share. */
+/** Checks an authenticator code against a factor; what the screens below share. */
 function useCodeCheck(factorId: string | null, onDone: () => void) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -92,10 +100,10 @@ function BackToSignIn() {
 }
 
 /**
- * The first sign-in, or the first after the authenticator was reset: the QR code to scan,
- * the same key as text, and the code that proves the app has it.
+ * Setting up the authenticator, from Settings: the QR code to scan, the same key as text,
+ * and the code that proves the app has it. Cancel removes the half-made setup.
  */
-export function Enroll({ onDone }: { onDone: () => void }) {
+export function Enroll({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   const tx = useI18n();
   const [enrolment, setEnrolment] = useState<Enrolment | null>(null);
   const [copied, setCopied] = useState(false);
@@ -119,8 +127,8 @@ export function Enroll({ onDone }: { onDone: () => void }) {
 
   return (
     <form onSubmit={submit} noValidate>
-      <AuthHeading title={tx.t('auth.enrollTitle')} body={tx.t('auth.enrollBody')} />
-      <div className="mt-8 flex flex-col items-center gap-4">
+      <p className="text-body-sm text-ink-2">{tx.t('auth.enrollBody')}</p>
+      <div className="mt-5 flex flex-col items-center gap-4">
         {/* The QR code on white in either theme: a scanner wants dark on light. */}
         <div className="grid place-items-center w-[208px] h-[208px] rounded-md bg-white p-3">
           {enrolment ? (
@@ -148,7 +156,7 @@ export function Enroll({ onDone }: { onDone: () => void }) {
           </div>
         ) : null}
       </div>
-      <div className="mt-8">
+      <div className="mt-6">
         <CodeField
           code={form.code}
           onChange={(c) => {
@@ -157,28 +165,32 @@ export function Enroll({ onDone }: { onDone: () => void }) {
           }}
           onComplete={(c) => void form.check(c)}
           invalid={form.error !== null}
+          autoFocus={false}
         />
       </div>
       <AuthError
         message={failed ? tx.t('auth.unavailable') : form.error ? tx.t(form.error) : null}
       />
-      <Button
-        type="submit"
-        variant="primary"
-        size="lg"
-        block
-        loading={form.busy}
-        disabled={!enrolment}
-        className="mt-2"
-      >
-        {tx.t('auth.verify')}
-      </Button>
-      <BackToSignIn />
+      <div className="mt-2 flex justify-end gap-2">
+        <Button
+          variant="ghost"
+          disabled={form.busy}
+          onClick={() => {
+            if (enrolment) void cancelEnrolment(enrolment.factorId);
+            onCancel();
+          }}
+        >
+          {tx.t('common.cancel')}
+        </Button>
+        <Button type="submit" variant="primary" loading={form.busy} disabled={!enrolment}>
+          {tx.t('auth.verify')}
+        </Button>
+      </div>
     </form>
   );
 }
 
-/** Every sign-in after the first: the code from the app already set up. */
+/** A sign-in on an account with an authenticator: the code from the app. */
 export function Verify({ onDone }: { onDone: () => void }) {
   const tx = useI18n();
   const [factorId, setFactorId] = useState<string | null>(null);

@@ -80,7 +80,12 @@ export interface Change {
   old: Record<string, unknown>;
 }
 
-/** The write a reported change amounts to, or null for a table the app does not keep. */
+/**
+ * The write a change to one of the record's own tables amounts to, or null for a table the
+ * app does not keep. The server's tables were these until the record was sealed (October
+ * 2026); a change now arrives as a sealed row of `records`, which `record.ts` opens
+ * (`opFromRecordChange`). This stays as that change's shape once open, for the tests.
+ */
 export function opFromChange(c: Change): Op | null {
   if (!isTable(c.table)) return null;
   if (c.eventType === 'DELETE') {

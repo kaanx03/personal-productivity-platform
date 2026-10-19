@@ -1,25 +1,21 @@
-import { allUpserts, loadTables } from '../db/client';
-import {
-  TABLES,
-  isEmpty,
-  metaValue,
-  rowsToState,
-  stateToRows,
-  type Table,
-  type Tables,
-} from '../db/rows';
+import { allUpserts } from '../db/client';
+import { isEmpty, metaValue, rowsToState, stateToRows, type Tables } from '../db/rows';
 import { withDevicePrefs } from '../domain/prefs';
 import { clearLeftBehind } from '../lib/deviceStore';
 import { forgetDevicePrefs, takeDevicePrefs } from '../lib/devicePrefs';
-import { isBlankRecord } from '../domain/record';
-import type { AppState } from '../domain/types';
-import { isTauri } from '../lib/platform';
 import { useAppStore } from '../store/useAppStore';
 import { fetchTables, sendOps } from './record';
 import { cloud } from './supabase';
 import { startSync } from './sync';
 
-/** The signed-in account and everything it holds, read once after the second factor. */
+/**
+ * The signed-in account and everything it holds, read once signed in (and past the
+ * authenticator, for an account that has one).
+ *
+ * An empty account opens empty. It used to offer the desktop's own file instead, when there
+ * was one (`MoveRecord`, for the owner's first sign-in); with anyone able to make an account,
+ * that would have offered one person's record to whoever signed in next on that computer.
+ */
 export async function readAccount(): Promise<{ tables: Tables; uid: string }> {
   // Asked of the server, not read from the stored session: a revoked session fails here.
   const { data, error } = await cloud().auth.getUser();
@@ -28,22 +24,6 @@ export async function readAccount(): Promise<{ tables: Tables; uid: string }> {
 }
 
 export const accountEmpty = (tables: Tables): boolean => isEmpty(tables);
-
-/**
- * The record the desktop app kept on this computer before the account, if it holds
- * anything a person put there. Read only: the file is never changed or removed.
- */
-export async function localRecord(): Promise<AppState | null> {
-  if (!isTauri()) return null;
-  try {
-    const tables = await loadTables();
-    if (isEmpty(tables)) return null;
-    const state = rowsToState(tables);
-    return isBlankRecord(state) ? null : state;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * The app starts on what the account holds, and keeps it in step from here on. Choices this
@@ -73,28 +53,4 @@ export async function beginEmpty(uid: string): Promise<void> {
   startSync(state, stateToRows(state), uid);
   forgetDevicePrefs();
   clearLeftBehind();
-}
-
-export type Moved = { ok: true; rows: number } | { ok: false; table?: Table };
-
-/**
- * Brings this computer's record into the empty account, then reads it back and checks
- * every table holds as many rows as were sent. `meta` goes last (`TABLES` order), so a move
- * cut short leaves the account still reading as empty and the move is offered again; every
- * write is an upsert, so sending it twice does no harm.
- */
-export async function moveLocal(local: AppState, uid: string): Promise<Moved> {
-  const ops = allUpserts(local);
-  try {
-    await sendOps(ops, uid);
-    const tables = await fetchTables();
-    const expected = stateToRows(local);
-    const short = TABLES.find((t) => tables[t].length !== expected[t].length);
-    if (short) return { ok: false, table: short };
-    begin(tables, uid);
-    return { ok: true, rows: ops.length };
-  } catch (e) {
-    console.error('Aura: could not bring the record over', e);
-    return { ok: false };
-  }
 }

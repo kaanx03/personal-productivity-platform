@@ -1,29 +1,43 @@
-// Sets up the one account that may use Aura, from this computer, with the service-role key.
+// Looks after an account from this computer, with the service-role key: the owner's, or
+// anyone's with `--email <address>` (for someone who lost the phone their authenticator was on).
+// Anyone can make an account in the app (October 2026); this is for what the app cannot do.
 //
-//   node scripts/owner.mjs set         create the owner (or change its password), and make it the owner
-//                                      (`--generate` makes a strong password and shows it once)
-//   node scripts/owner.mjs reset-2fa   remove its authenticator, for a lost phone; the next sign-in sets one up
-//   node scripts/owner.mjs status      whether the account exists, is the owner, and has an authenticator
+//   node scripts/owner.mjs set         create the account (or change its password), its email
+//                                      taken as confirmed (`--generate` makes a strong password
+//                                      and shows it once)
+//   node scripts/owner.mjs reset-2fa   remove its authenticator, for a lost phone; it can be set
+//                                      up again in Settings
+//   node scripts/owner.mjs status      whether the account exists, is confirmed, and has an authenticator
 //
 // Reads SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and OWNER_EMAIL from the environment, or from
 // a file named with --env (`node scripts/owner.mjs set --env supabase/.env.owner`;
 // through pnpm the options need a `--` first: `pnpm owner -- set --env …`). The service-role key
 // passes every rule in the database: it stays on this computer, never in the app, never in
-// git. The password is typed here, hidden, and goes only to Supabase, which keeps its hash.
+// git. The password is typed here, hidden; Supabase is given only what the app draws from it
+// (the record is end-to-end encrypted with the password itself, which no server sees). This
+// script can never open a record: it holds no key to one.
 
 import { createClient } from '@supabase/supabase-js';
 import { randomInt } from 'node:crypto';
+import { authPassword } from './auth-password.mjs';
 import { createInterface } from 'node:readline';
 
 const args = process.argv.slice(2);
-const envAt = args.indexOf('--env');
-if (envAt >= 0) process.loadEnvFile(args[envAt + 1]);
-const command = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--env') ?? 'status';
+const valueOf = (flag) => {
+  const at = args.indexOf(flag);
+  return at >= 0 ? args[at + 1] : undefined;
+};
+const envFile = valueOf('--env');
+if (envFile) process.loadEnvFile(envFile);
+const command =
+  args.find((a, i) => !a.startsWith('--') && !['--env', '--email'].includes(args[i - 1])) ??
+  'status';
 
-const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OWNER_EMAIL } = process.env;
+const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
+const OWNER_EMAIL = valueOf('--email') ?? process.env.OWNER_EMAIL;
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !OWNER_EMAIL) {
   console.error(
-    'Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and OWNER_EMAIL (or pass --env <file>).',
+    'Set SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and OWNER_EMAIL or --email (or pass --env <file>).',
   );
   process.exit(1);
 }
@@ -75,7 +89,9 @@ function generated() {
 async function password() {
   if (args.includes('--generate')) {
     const made = generated();
-    console.log(`\nYour password, shown this once. Keep it in a password manager:\n\n    ${made}\n`);
+    console.log(
+      `\nYour password, shown this once. Keep it in a password manager:\n\n    ${made}\n`,
+    );
     return made;
   }
   // For a scripted local setup (the tests); typing it is the usual way.
@@ -114,28 +130,28 @@ async function endSessions(uid) {
 
 async function set() {
   const existing = await findOwner();
-  const pass = await password();
-  let id;
+  const pass = authPassword(OWNER_EMAIL, await password());
   if (existing) {
     const { error } = await admin.auth.admin.updateUserById(existing.id, { password: pass });
     if (error) throw error;
-    id = existing.id;
     // A password is changed here when the old one may be known: every device signs in again.
-    await endSessions(id);
-    console.log('Password changed. Every device signs in again.');
+    await endSessions(existing.id);
+    console.log(
+      'Password changed. Every device signs in again. The record is still locked with the old\n' +
+        'password: the next sign-in asks for the recovery key, and without it starts empty.',
+    );
   } else {
-    const { data, error } = await admin.auth.admin.createUser({
+    const { error } = await admin.auth.admin.createUser({
       email: OWNER_EMAIL.trim(),
       password: pass,
       email_confirm: true,
     });
     if (error) throw error;
-    id = data.user.id;
-    console.log('Account created.');
+    console.log(
+      'Account created. Sign in to the app with its email and this password; the first\n' +
+        'sign-in makes the record and shows its recovery key.',
+    );
   }
-  const { error } = await admin.rpc('provision_owner', { uid: id });
-  if (error) throw error;
-  console.log('It is the owner. Sign in to the app to set up the authenticator.');
 }
 
 async function resetTwoFactor() {
@@ -151,7 +167,7 @@ async function resetTwoFactor() {
   await endSessions(owner.id);
   console.log(
     data.factors.length
-      ? 'Authenticator removed. The next sign-in sets up a new one.'
+      ? 'Authenticator removed. Sign in with the password; a new one can be set up in Settings.'
       : 'There was no authenticator.',
   );
 }
@@ -162,15 +178,11 @@ async function status() {
     console.log('No account with that email. Run: node scripts/owner.mjs set --env <file>');
     return;
   }
-  const [{ data: isOwner, error }, { data: mfa, error: e2 }] = await Promise.all([
-    admin.rpc('owner_is', { uid: owner.id }),
-    admin.auth.admin.mfa.listFactors({ userId: owner.id }),
-  ]);
+  const { data: mfa, error } = await admin.auth.admin.mfa.listFactors({ userId: owner.id });
   if (error) throw error;
-  if (e2) throw e2;
   const verified = mfa.factors.filter((f) => f.status === 'verified').length;
   console.log(
-    `Account: yes. Owner: ${isOwner ? 'yes' : 'no'}. Authenticator: ${verified ? 'set up' : 'not yet'}.`,
+    `Account: yes. Email confirmed: ${owner.email_confirmed_at ? 'yes' : 'no'}. Authenticator: ${verified ? 'set up' : 'none'}.`,
   );
 }
 

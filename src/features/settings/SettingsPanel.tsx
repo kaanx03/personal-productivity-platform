@@ -16,9 +16,10 @@ import { toast } from '../../lib/toast';
 import { clearSample, hasStash, restoreData } from '../../store/sample';
 import { useAppStore } from '../../store/useAppStore';
 import { isCloud } from '../../cloud/config';
-import { AccountActions } from './AccountActions';
+import { AccountActions, TwoStepRow } from './AccountActions';
 import { DangerZone } from './DangerZone';
 import { DataSection } from './DataSection';
+import { EncryptionRow } from './EncryptionRow';
 
 const cloudOn = isCloud();
 
@@ -207,6 +208,10 @@ export function SettingsPanel({
             <DataSection dir={dir} />
           </Row>
         ) : null}
+
+        {/* The account's own guards, before what removes it. */}
+        {cloudOn ? <EncryptionRow /> : null}
+        {cloudOn ? <TwoStepRow /> : null}
 
         <DangerZone desktop={dir !== null && !cloudOn} cloud={cloudOn} onDone={onClose} />
 

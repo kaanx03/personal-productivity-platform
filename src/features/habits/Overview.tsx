@@ -129,7 +129,6 @@ function Foot({ children }: { children: React.ReactNode }) {
 }
 
   const key = dkey(day);
-  const extras = extrasOn(extraMap, key);
   const tx = useI18n();
 
   return (
@@ -152,9 +151,6 @@ function Foot({ children }: { children: React.ReactNode }) {
           {next
                 time: clockAt(next.at),
               })
-        </span>
-        <span className="block">
-          {extras.length ? tx.tn('count.extra', extras.length) : tx.t('overview.noExtras')}
         </span>
       </Foot>
     </Report>

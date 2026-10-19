@@ -9,13 +9,14 @@ import { smooth } from '../../lib/motion';
 
 /**
  * What Aura is, in three lines: the promise the rest of the app keeps. Kept in an account,
- * the promise is a different one (no "never leaves this computer", no "works offline").
+ * the promise is a different one (no "never leaves this computer", no "works offline", and
+ * no copies to a file, which only the desktop's own record has).
  */
 const POINTS: { icon: string; title: MessageKey; body: MessageKey }[] = isCloud()
   ? [
-      { icon: 'lock', title: 'intro.privateTitle', body: 'intro.cloudPrivateBody' },
+      { icon: 'lock', title: 'intro.e2eTitle', body: 'intro.e2eBody' },
       { icon: 'devices', title: 'intro.syncTitle', body: 'intro.syncBody' },
-      { icon: 'inventory_2', title: 'intro.keepTitle', body: 'intro.cloudKeepBody' },
+      { icon: 'delete', title: 'intro.cloudKeepTitle', body: 'intro.cloudKeepBody' },
     ]
   : [
       { icon: 'lock', title: 'intro.privateTitle', body: 'intro.privateBody' },

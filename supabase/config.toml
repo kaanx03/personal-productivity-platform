@@ -173,8 +173,9 @@ enable_refresh_token_rotation = true
 # Allows refresh tokens to be reused after expiry, up to the specified interval in seconds.
 # Requires enable_refresh_token_rotation = true.
 refresh_token_reuse_interval = 10
-# Allow/disallow new user signups to your project.
-enable_signup = false
+# Allow/disallow new user signups to your project. Anyone may make an account (October 2026);
+# each opens their own record alone (the RLS rules in `20261018100000_many_accounts.sql`).
+enable_signup = true
 # Allow/disallow anonymous sign-ins to your project.
 enable_anonymous_sign_ins = false
 # Allow/disallow testing manual linking of accounts
@@ -196,8 +197,10 @@ password_requirements = "lower_upper_letters_digits"
 # rp_origins = ["http://127.0.0.1:3000"]
 
 [auth.rate_limit]
-# Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-email_sent = 2
+# Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled. Locally
+# the mail goes to Mailpit (http://127.0.0.1:54324); the real project keeps Supabase's own
+# limit until it has an SMTP server of its own (`[remotes.production.auth.rate_limit]`).
+email_sent = 30
 # Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
 sms_sent = 30
 # Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -219,20 +222,22 @@ web3 = 30
 
 [auth.email]
 # Despite its name this turns the email provider itself on or off (signing in included), so
-# it stays on. New accounts are refused by `[auth] enable_signup = false` above: the owner's
-# account is made with the service key (`pnpm owner set`), never through a sign-up.
+# it stays on. Whether new accounts can be made is `[auth] enable_signup` above.
 enable_signup = true
 # If enabled, a user will be required to confirm any email change on both the old, and new email
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
-# If enabled, users need to confirm their email address before signing in.
-enable_confirmations = false
+# If enabled, users need to confirm their email address before signing in. A new account is
+# confirmed with the code the email carries (the templates below), typed into the app: there
+# is no web page for a link to open.
+enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = true
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
 max_frequency = "1s"
-# Number of characters used in the email OTP.
-otp_length = 6
+# Number of characters used in the email OTP. Eight, so it is never taken for the
+# authenticator's six.
+otp_length = 8
 # Number of seconds before the email OTP expires (defaults to 1 hour).
 otp_expiry = 3600
 
@@ -246,16 +251,26 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# Uncomment to customize email template
-# [auth.email.template.invite]
-# subject = "You have been invited"
-# content_path = "./supabase/templates/invite.html"
+# The two emails Aura sends, each a code to type into the app, never a link: confirming a new
+# account, and setting a new password.
+[auth.email.template.confirmation]
+subject = "Your Aura code"
+content_path = "./supabase/templates/confirmation.html"
 
-# Uncomment to customize notification email template
-# [auth.email.notification.password_changed]
-# enabled = true
-# subject = "Your password has been changed"
-# content_path = "./supabase/templates/password_changed_notification.html"
+[auth.email.template.recovery]
+subject = "Your Aura code for a new password"
+content_path = "./supabase/templates/recovery.html"
+
+# Changing the password from Settings on a session older than a day (`secure_password_change`).
+[auth.email.template.reauthentication]
+subject = "Your Aura code to confirm a new password"
+content_path = "./supabase/templates/reauthentication.html"
+
+# Told by email when the password changes, so a change someone else made is noticed.
+[auth.email.notification.password_changed]
+enabled = true
+subject = "Your Aura password was changed"
+content_path = "./supabase/templates/password_changed.html"
 
 [auth.sms]
 # Allow/disallow new user signups via SMS to your project.
@@ -298,9 +313,9 @@ auth_token = "env(SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN)"
 
 # Multi-factor-authentication is available to Supabase Pro plan.
 [auth.mfa]
-# Control how many MFA factors can be enrolled at once per user. Aura's owner has one
-# authenticator; two leaves room for moving to a new phone, and `scripts/owner.mjs reset-2fa`
-# clears them all for a lost one.
+# Control how many MFA factors can be enrolled at once per user. An authenticator is each
+# person's choice (Settings, Two-step sign-in); two leaves room for moving to a new phone, and
+# `scripts/owner.mjs reset-2fa` clears them all for a lost one.
 max_enrolled_factors = 2
 
 # Control MFA via App Authenticator (TOTP)
@@ -418,17 +433,18 @@ enabled = true
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
 
-# Called before there is a session, so no JWT to verify; it checks its caller itself
-# (allowed origins, a username, a counted attempt).
-[functions.sign-in]
+# Checks the caller's session and password itself (`getUser`, then the password, in the form
+# the app draws from it), so the gateway's own JWT check, made for the old keys, is not needed.
+# The `sign-in` function (a username for the one owner) is gone with the owner's account.
+[functions.delete-account]
 verify_jwt = false
 
 # ── The real project ──────────────────────────────────────────────────────
-# What differs from local development when `npx supabase config push` writes to it. Sign-ups
-# stay off and the password rules stay as above (they come from the base settings); the
-# addresses are the app's own: the desktop window and the Android app. There is no web app
-# any more (its Vercel project was deleted, October 2026), so no address on the open web is
-# listed: a link must never carry a session to a site someone else could take over.
+# What differs from local development when `npx supabase config push` writes to it. Sign-ups,
+# the password rules and the email codes come from the base settings; the addresses are the
+# app's own: the desktop window and the Android app. There is no web app any more (its Vercel
+# project was deleted, October 2026), so no address on the open web is listed: a link must
+# never carry a session to a site someone else could take over.
 [remotes.production]
 project_id = "gkisuqxyjjuevtothxqe"
 
@@ -437,9 +453,24 @@ site_url = "http://tauri.localhost"
 additional_redirect_urls = ["http://tauri.localhost", "tauri://localhost", "https://localhost"]
 
 [remotes.production.auth.email]
-enable_confirmations = true
 max_frequency = "1m0s"
-otp_length = 8
+
+# The codes go out through Resend (the owner's account; the domain `mail.auraapp.world`,
+# verified there, in the EU region). Supabase's own mail server sends only a few emails an
+# hour, and only to the project's team. The password is a Resend key with sending access to
+# that domain alone, kept in `supabase/.env.smtp` (ignored by git) and handed to
+# `config push` as an environment variable, never written here.
+[remotes.production.auth.email.smtp]
+enabled = true
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(RESEND_API_KEY)"
+admin_email = "aura@mail.auraapp.world"
+sender_name = "Aura"
+
+[remotes.production.auth.rate_limit]
+email_sent = 30
 
 [remotes.production.db.pooler]
 default_pool_size = 15

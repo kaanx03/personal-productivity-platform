@@ -40,19 +40,30 @@ the background, so a swipe is instant.
 
 ## Security
 
-- **One account, yours.** New sign-ups are switched off. Signing in takes a username and a
-  password (12 or more characters), then a six-digit code from an authenticator app on your
-  phone, every time.
-- **Decided by the database.** The rules for who may read or write are in the database
-  itself (row-level security): only your account, and only after the code. A page that tried
-  to go around them would get nothing. Automated tests hold these rules.
+- **End-to-end encrypted.** Everything you record, pictures included, is locked on your
+  device before it is sent; the server keeps only text it cannot read, and your password
+  never reaches it. Your password opens your record on any device. A **recovery key**, shown
+  once when you make the account, opens it if you forget the password. **Keep it safe**: with
+  neither the password nor the recovery key, no one can open the record, not even us.
+- **Anyone can make an account; each sees only their own.** Create an account with an email
+  and a password (12 or more characters, upper and lower case, a number); an eight-digit code
+  sent to the email confirms it. A forgotten password is replaced with a code by email and
+  the recovery key, and every other device is then signed out. Settings → Encryption changes
+  the password or makes a new recovery key.
+- **Two-step sign-in, if you want it.** Settings → Two-step sign-in adds a six-digit code from
+  an authenticator app to every sign-in. Turning it off asks for a code too.
+- **Decided by the database, too.** On top of the encryption, the rules for who may read or
+  write are in the database itself (row-level security): each account its own rows and
+  pictures, and, once two-step sign-in is on, only after the code. It also refuses anything
+  that is not sealed. Automated tests hold these rules.
+- **Delete your account** (Settings, Danger zone) with your password: the account, its record
+  and its pictures are removed for good.
 - **No secret in the apps.** The apps carry only the public key, which opens nothing on its
   own. The secret key lives on one computer (`supabase/.env.owner`), never in git or in an
   app.
-- **No website can sign in for you.** A browser lets only the desktop app's window and the
-  Android app use the sign-in service, and no link the account sends ever points to an
-  address on the open web. There is no password reset by email. (That rule binds browsers
-  only: what keeps everyone else out is the password and the code.)
+- **No links by email.** Every email Aura sends carries a code to type into the app, never a
+  link, and the account's settings name no address on the open web, so no website can be
+  handed your session.
 
 ## Install
 
@@ -66,15 +77,18 @@ over the old one; you stay signed in. Aura runs inside Android's own web view, s
 
 - **Back up the account now and then.** The free Supabase plan keeps no backups. From the
   development computer (Docker running): `npx supabase db dump --linked --data-only`.
-- **Forgot the password?** There is no reset by email; set a new one from the development
-  computer: `node scripts/owner.mjs set --env supabase/.env.owner --generate` (shown once).
+- **Forgot the password?** Choose **Forgot your password?** on the sign-in screen: a code by
+  email, then your recovery key, then a new password. Still signed in on another device?
+  Change the password there (Settings → Encryption) and nothing is needed. Without the
+  recovery key the record can only start again empty.
 - **Lost the phone with the authenticator?** From the development computer:
-  `node scripts/owner.mjs reset-2fa --env supabase/.env.owner`, then set it up again at the
-  next sign-in.
+  `node scripts/owner.mjs reset-2fa --env supabase/.env.owner` (`--email` for another
+  account), then sign in with the password and set it up again in Settings.
 - **Keep two folders safe**, and a copy of each somewhere else: `supabase/.env.owner` (the
   secret key) and `android-signing/` (the key every Android update is signed with; without it
   the next APK can only be installed after removing the old one, which loses nothing).
-- **Start over** (Settings, Danger zone) erases the whole account, on every device.
+- **Start over** (Settings, Danger zone) erases the whole record, on every device; **Delete
+  account** removes the account itself too.
 
 ## Building and changing it
 

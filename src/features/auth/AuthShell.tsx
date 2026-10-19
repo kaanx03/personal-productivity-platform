@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { welcomePhoto } from '../../assets/backgrounds';
+import { Button } from '../../components/ui/Button';
 import { smooth } from '../../lib/motion';
 
 /**
@@ -65,3 +66,23 @@ export function AuthError({ message }: { message: string | null }) {
 
 /** A text field for these screens: taller, and at the size a phone does not zoom into. */
 export const AUTH_FIELD = 'h-12 !text-field';
+
+/** The way to the other screen under the button: "New to Aura? Create an account". */
+export function AuthSwitch({
+  question,
+  action,
+  onClick,
+}: {
+  question: string;
+  action: string;
+  onClick: () => void;
+}) {
+  return (
+    <p className="mt-6 flex flex-wrap items-center justify-center gap-x-1 text-body-sm text-ink-3">
+      <span>{question}</span>
+      <Button variant="ghost" size="sm" onClick={onClick}>
+        {action}
+      </Button>
+    </p>
+  );
+}

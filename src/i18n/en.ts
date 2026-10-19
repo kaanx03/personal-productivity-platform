@@ -214,8 +214,6 @@ export const en = {
   'rating.4': 'Good',
   'rating.5': 'Great',
 
-  'extra.tarawih': 'Tarawih',
-  'extra.nafl': 'Nafl',
 
   // ── Study ──
   'study.focusedToday': '{time} focused today',
@@ -281,13 +279,6 @@ export const en = {
   'status.doing': 'Studying',
   'status.done': 'Done',
 
-  'extras.noneToday': 'None today',
-  'extras.add': 'Add {name}',
-  'extras.fewer': 'One {name} fewer',
-  'extras.fewerShort': 'One fewer',
-  'extras.more': 'One more {name}',
-  'extras.moreShort': 'One more',
-  'extras.nothing': 'Nothing extra logged today.',
 
 
   // ── Gym ──
@@ -929,28 +920,79 @@ export const en = {
   // ── The welcome, when the record is kept in your account ──
   'intro.cloudBody':
     'Habits, study, training and how each day went, organised simply, and the same on every device you sign in on.',
-  'intro.cloudPrivateBody':
-    'One account, yours. It opens only with your password and a code from your phone.',
+  'intro.e2eTitle': 'End-to-end encrypted',
+  'intro.e2eBody':
+    'Everything you record is locked on your device before it leaves it. Only your password or your recovery key opens it. Not even we can.',
   'intro.syncTitle': 'On every device',
   'intro.syncBody': 'Change something on your phone and it is on your computer too, and back.',
-  'intro.cloudKeepBody': 'Save a copy of everything to a file whenever you like.',
+  'intro.cloudKeepTitle': 'Yours to delete',
+  'intro.cloudKeepBody':
+    'Delete your account and everything in it from Settings, whenever you like.',
 
   // ── Signing in ──
   'auth.signInTitle': 'Sign in',
-  'auth.signInBody': 'Your record is kept in your own account. Only you can open it.',
-  'auth.username': 'Username',
+  'auth.signInBody': 'Your record is end-to-end encrypted. Only you can open it.',
+  'auth.email': 'Email',
   'auth.password': 'Password',
   'auth.showPassword': 'Show password',
   'auth.hidePassword': 'Hide password',
   'auth.signIn': 'Sign in',
   'auth.required': 'Fill in both.',
-  'auth.wrong': 'Those details did not match.',
+  'auth.wrong': 'That email and password did not match.',
   'auth.tooMany': 'Too many attempts. Wait a few minutes and try again.',
   'auth.unavailable': 'Cannot reach the server. Check the connection and try again.',
   'auth.backToSignIn': 'Back to sign in',
+  'auth.forgot': 'Forgot your password?',
+  'auth.noAccount': 'New to Aura?',
+  'auth.createAccount': 'Create an account',
+  'auth.haveAccount': 'Already have an account?',
+  'auth.signUpTitle': 'Create your account',
+  'auth.signUpBody': 'We email you a code to confirm the address.',
+  'auth.e2eTitle': 'End-to-end encrypted',
+  'auth.e2eBody':
+    'Your record is locked with your password on your device, before it is sent. No one else can open it, not even us.',
+  'auth.e2eWarning':
+    'So keep your password safe. If you forget it, only your recovery key can open your record again, and we cannot.',
+  'auth.rules': 'Your password needs',
+  'auth.ruleLength': '12 characters or more',
+  'auth.ruleCase': 'Upper and lower case letters',
+  'auth.ruleDigit': 'A number',
+  'auth.ruleMet': 'done',
+  'auth.ruleNotMet': 'not yet',
+  'auth.badEmail': 'Check the email address.',
+  'auth.weakPassword':
+    'The password needs 12 characters or more, upper and lower case letters and a number.',
+  'auth.longPassword': 'The password can be 72 characters at most.',
+  'auth.samePassword': 'That is your password already. Choose a new one.',
+  'auth.tooManyEmails': 'Too many emails asked for. Wait a few minutes and try again.',
+  'auth.signUpClosed': 'New accounts cannot be made right now.',
+  'auth.exists':
+    'That email already has an account. Sign in, or choose Forgot your password if you need a new one.',
+  'auth.cannotEmail': 'Aura cannot send an email to that address right now.',
+  'auth.confirmTitle': 'Check your email',
+  'auth.confirmBody': 'Type the eight-digit code we sent to {email}.',
+  'auth.recoverBody':
+    'If {email} has an Aura account, a code to set a new password is on its way. Type it here.',
+  'auth.emailCode': 'Eight-digit code',
+  'auth.emailCodeLength': 'The code is eight digits.',
+  'auth.badEmailCode':
+    'That code did not work, or it has expired. Check the latest email, or send a new code.',
+  'auth.confirm': 'Confirm',
+  'auth.resend': 'Send a new code',
+  'auth.resent': 'A new code is on its way.',
+  'auth.resendIn': 'New code in {s} s',
+  'auth.forgotBody': 'Type the email of your account. We send you a code to set a new password.',
+  'auth.sendCode': 'Send code',
+  'auth.newPasswordTitle': 'Choose a new password',
+  'auth.newPasswordBody':
+    'Your record is locked with it from now on. Every other device signed in to your account is signed out.',
+  'auth.savePassword': 'Save password',
+  'auth.passwordSaved': 'Your new password is saved.',
+  'auth.wrongPassword': 'That password is not right.',
+  'auth.sessionEnded': 'Your session has ended. Sign in again.',
   'auth.enrollTitle': 'Set up your authenticator',
   'auth.enrollBody':
-    'Every sign-in asks for a code from an authenticator app as well as your password. Scan this with the app, then type the code it shows.',
+    'Scan this with an authenticator app, then type the code it shows. From then on every sign-in asks for a code as well as your password.',
   'auth.qr': 'QR code to scan with your authenticator app',
   'auth.secret': 'Or type this key into the app',
   'auth.copy': 'Copy',
@@ -962,30 +1004,53 @@ export const en = {
   'auth.badCode': 'That code did not work. Try the one showing now.',
   'auth.codeLength': 'The code is six digits.',
   'auth.loading': 'Opening your record…',
+
+  // ── The record's key (end-to-end) ──
+  'vault.keyTitle': 'Your recovery key',
+  'vault.keyBody':
+    'If you forget your password, this key is the only way to open your record again. No one can give it back to you, not even us.',
+  'vault.keyWhere':
+    'Keep it away from this device: in a password manager, or written on paper somewhere safe.',
+  'vault.keyLabel': 'Recovery key',
+  'vault.copy': 'Copy key',
+  'vault.copied': 'Copied',
+  'vault.saved': 'I have saved my recovery key',
+  'vault.continue': 'Continue',
+  'vault.unlockTitle': 'Open your record',
+  'vault.unlockBody':
+    'Your record is locked with your old password. Type your recovery key to open it.',
+  'vault.unlockOtherDevice':
+    'Still signed in on another device? Change your password there instead: nothing is lost.',
+  'vault.open': 'Open my record',
+  'vault.badKey': 'That recovery key does not open this record. Check it and try again.',
+  'vault.keyFormat': 'A recovery key is 32 letters and digits.',
+  'vault.noKey': 'I do not have my recovery key',
+  'vault.freshTitle': 'Start with an empty record?',
+  'vault.freshBody':
+    'Without your recovery key your old record cannot be opened by anyone. It is deleted, and you start again with nothing recorded and a new recovery key. This cannot be undone.',
+  'vault.freshYes': 'Yes, start empty',
+  'vault.passwordTitle': 'Type your password',
+  'vault.passwordBody': 'Your record is locked on this device until you type your password.',
+  'vault.unlock': 'Unlock',
+  'vault.useKey': 'Use my recovery key',
+  'vault.settingsTitle': 'Encryption',
+  'vault.settingsBody':
+    'Your record is end-to-end encrypted. Only your password and your recovery key can open it.',
+  'vault.changePassword': 'Change password',
+  'vault.newKey': 'Make a new recovery key',
+  'vault.currentPassword': 'Current password',
+  'vault.newPassword': 'New password',
+  'vault.newKeyBody': 'The old key stops working. Type your password to make a new one.',
+  'vault.make': 'Make new key',
+  'vault.savePassword': 'Save password',
+  'vault.codeSent': 'We emailed you a code to confirm the change. Type it here.',
+  'vault.passwordChanged': 'Your password is changed.',
+  'vault.keyMade': 'Your new recovery key is ready. The old one no longer works.',
   'auth.loadFailed': 'Could not open your record. Check the connection and try again.',
   'auth.retry': 'Try again',
   'auth.signOut': 'Sign out',
   'auth.notConnected':
     'This copy of Aura is not connected to its server, so it cannot open your record.',
-
-  // ── Bringing this computer's record over ──
-  'move.title': "Bring this computer's record over?",
-  'move.body':
-    'Your account is empty, and this computer has a record from before. Bring it over and every device you sign in on has it. The file on this computer stays as it is.',
-  'move.habits.one': '{n} habit',
-  'move.habits.other': '{n} habits',
-  'move.days.one': '{n} day recorded',
-  'move.days.other': '{n} days recorded',
-  'move.rows.one': '{n} entry in all',
-  'move.rows.other': '{n} entries in all',
-  'move.go': 'Bring it over',
-  'move.fresh': 'Start empty',
-  'move.moving': 'Bringing it over…',
-  'move.failed': 'Could not bring it all over. Try again; nothing on this computer was changed.',
-  'move.mismatch':
-    'Something did not arrive whole ({table}). Try again; nothing on this computer was changed.',
-  'move.done.one': 'Brought over and checked: {n} entry.',
-  'move.done.other': 'Brought over and checked: {n} entries.',
 
   // ── The record in your account ──
   'cloud.offline': 'You are offline. Changes are not saved until the connection is back.',
@@ -1001,9 +1066,24 @@ export const en = {
   'cloud.account': 'Account',
   'cloud.accountBody':
     'Signing out removes the session from this device. Your record stays in your account.',
+  'cloud.signedInAs': 'Signed in as {email}',
   'cloud.signOutAll': 'Sign out everywhere',
+  'twofa.title': 'Two-step sign-in',
+  'twofa.offBody':
+    'Off. Add a code from an authenticator app to every sign-in, so your password alone cannot open your account.',
+  'twofa.onBody': 'On. Every sign-in asks for a code from your authenticator app.',
+  'twofa.setUp': 'Set up',
+  'twofa.turnOff': 'Turn off',
+  'twofa.turnOffBody': 'Type the code your authenticator app shows for Aura to turn this off.',
+  'twofa.on': 'Two-step sign-in is on.',
+  'twofa.off': 'Two-step sign-in is off.',
   'settings.startOverBodyCloud':
     'Removes everything you have recorded, on every device, and starts the setup again. This cannot be undone.',
+  'settings.deleteAccount': 'Delete account',
+  'settings.deleteAccountBody':
+    'Removes your account and everything in it, on every device, and signs you out. This cannot be undone.',
+  'settings.deleteAccountPassword': 'Type your password to delete your account.',
+  'settings.yesDeleteAccount': 'Yes, delete my account',
 } as const;
 
 export type MessageKey = keyof typeof en;

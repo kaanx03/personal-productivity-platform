@@ -12,12 +12,11 @@ import {
   cloneMirror,
   mirrorOf,
   mirrorTables,
-  opFromChange,
   replaceEqualDeep,
   type Change,
   type Mirror,
 } from './mirror';
-import { fetchTables, sendOps } from './record';
+import { fetchTables, opFromRecordChange, sendOps } from './record';
 import { cloud } from './supabase';
 
 /**
@@ -136,20 +135,23 @@ function rebase() {
 let inbox: Change[] = [];
 let inboxTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** A burst of changes (another device's write is a row each) becomes one rebuild. */
+/**
+ * A burst of changes (another device's write is a row each) becomes one rebuild. Each is
+ * opened first (`opFromRecordChange`): what arrives is sealed.
+ */
 function receive(change: Change) {
   inbox.push(change);
   clearTimeout(inboxTimer);
   inboxTimer = setTimeout(
     () =>
       void queue(
-        () => {
+        async () => {
           const changes = inbox;
           inbox = [];
+          const ops = await Promise.all(changes.map(opFromRecordChange));
           const now = Date.now();
           let news = false;
-          for (const c of changes) {
-            const op = opFromChange(c);
+          for (const op of ops) {
             if (!op || alreadyIn(mirror, op) || sent.isEcho(op, now)) continue;
             applyToMirror(mirror, [op]);
             news = true;
@@ -237,10 +239,10 @@ export function startSync(state: AppState, tables: Tables, uid: string): void {
 }
 
 /**
- * Subscribes to every table's changes. Realtime checks each change against the same rule
- * as a read, with the subscriber's token, so it must hold the aal2 one: supabase-js hands
- * Realtime a new token on sign-in and on refresh, but not when the second factor is
- * verified, and with the first-factor token it would be told nothing at all.
+ * Subscribes to the record's changes (the one table, `records`). Realtime checks each change
+ * against the same rule as a read, with the subscriber's token, so it must hold the aal2
+ * one: supabase-js hands Realtime a new token on sign-in and on refresh, but not when the
+ * second factor is verified, and with the first-factor token it would be told nothing at all.
  */
 async function listen() {
   const { data } = await cloud().auth.getSession();
@@ -248,7 +250,7 @@ async function listen() {
   let joined = false;
   cloud()
     .channel('aura-record')
-    .on('postgres_changes', { event: '*', schema: 'public' }, (p) =>
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'records' }, (p) =>
       receive(p as unknown as Change),
     )
     .subscribe((status) => {

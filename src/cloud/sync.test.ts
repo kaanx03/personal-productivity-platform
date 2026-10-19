@@ -5,6 +5,8 @@ import type { Op, Tables } from '../db/rows';
  * The writer and the listener, with the network faked: `record.ts` (what is sent, what is
  * read) and the Supabase client (Realtime). Everything else is the real thing: the store,
  * `diffRows`, the mirror, the rebuild. Each test starts the module afresh, as a page does.
+ * The sealing is left out here (`crypto.test.ts` holds it): a change arrives already open,
+ * in the shape a table's row has.
  */
 const net = vi.hoisted(() => ({
   sendOps: vi.fn<(ops: Op[], owner: string) => Promise<void>>(),
@@ -13,10 +15,14 @@ const net = vi.hoisted(() => ({
   status: null as ((status: string) => void) | null,
 }));
 
-vi.mock('./record', () => ({
-  sendOps: (ops: Op[], owner: string) => net.sendOps(ops, owner),
-  fetchTables: () => net.fetchTables(),
-}));
+vi.mock('./record', async () => {
+  const { opFromChange } = await import('./mirror');
+  return {
+    sendOps: (ops: Op[], owner: string) => net.sendOps(ops, owner),
+    fetchTables: () => net.fetchTables(),
+    opFromRecordChange: (c: Parameters<typeof opFromChange>[0]) => Promise.resolve(opFromChange(c)),
+  };
+});
 
 vi.mock('./supabase', () => {
   const channel = {

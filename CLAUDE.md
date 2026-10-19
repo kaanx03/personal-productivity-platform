@@ -67,11 +67,14 @@ screen. The original plan (`ROADMAP.md`) and prototype (`aura-design.html`) that
 them were deleted in September 2026 and live only in git history. **Quitting itself comes back** (the owner's call, September 2026) as a Quit tab —
 never on Today or in the overview, so it is not in sight.
 
-**The record moves to Supabase** (the owner's call, October 2026; see _Cloud_ below): one
-owner account behind a password and an authenticator code, the same record on the phone
-(the Android app) and the computer (this desktop app, otherwise unchanged). What
-follows about "no accounts, no server" describes the app before that, which is still what
-runs when the app is built without its Supabase settings.
+**The record moves to Supabase** (the owner's call, October 2026; see _Cloud_ below): the
+same record on the phone (the Android app) and the computer (this desktop app, otherwise
+unchanged). **Anyone may make an account** (the owner's call, 18 October 2026): an email and
+a password, confirmed by a code by email, each person's record closed to everyone else,
+**end-to-end encrypted** (19 October 2026: the server holds nothing it can read), and an
+authenticator code each person's choice. What follows about "no accounts, no server" and
+"the owner alone" describes the app before that, which is still what runs when the app is
+built without its Supabase settings.
 
 **Desktop widgets were removed at the owner's request (September 2026)** — the widget
 windows, their tray submenu, the cross-window events and the widget capability are gone,
@@ -123,7 +126,8 @@ src/
 ├─ components/ui/       # Button, Field (+TextArea), Select, Stepper, Panel, SettingRow, TrendChart, AnimatedNumber, AutoHeight, Toast, Icon,
 ├─ features/
 │  ├─ auth/             # CloudGate (sign-in → code → record → App), SignIn, TwoFactor
-│  │                    #   (Enroll, Verify), MoveRecord, AuthShell
+│  │                    #   (Enroll, Verify), SignUp, EmailCode (the emailed code), Recover
+│  │                    #   (Forgot, NewPassword), Vault (the recovery key shown, unlock), AuthShell
 │  ├─ habits/           # TodayPage, DayHeader, HabitsView (the wall), HabitCard, HabitPanel, Overview,
 │  │                    #   ArchivedPanel, useHabitLogs (effective logs), useLinkedCompletion
 │  ├─ focus/            # StudyPage = FocusTimer + FocusWeek + Topics + StudyGoals; timerStore (the
@@ -168,10 +172,12 @@ src/
 │  ├─ presets.ts        # the habits the setup suggests, and which to offer and tick
 │  ├─ picture.ts        # a picture someone adds: fitWithin (the size kept), coverCrop (the thumb)
 │  └─ *.test.ts
-├─ cloud/               # the record in Supabase: config, supabase (the client), auth (sign-in, TOTP,
-│                       #   sign-out), record (read paged, write by difference), mirror (what the server
-│                       #   holds; echoes; replaceEqualDeep — pure, tested), sync (the writer, Realtime,
-│                       #   save status), open (first read, the desktop's move), pictures (the bucket)
+├─ cloud/               # the record in Supabase: config, supabase (the client), auth (sign-in, sign-up,
+│                       #   TOTP, sign-out), crypto (end-to-end: keys, sealing, the recovery key — tested),
+│                       #   vault (the data key: wrapped, opened, kept on the device), record (sealed rows,
+│                       #   read paged, written by difference), mirror (what the server holds; echoes;
+│                       #   replaceEqualDeep — pure, tested), sync (the writer, Realtime, save status),
+│                       #   open (first read), pictures (the bucket, sealed)
 ├─ db/                  # rows.ts (state ⇄ tables, diffRows — pure, tested), client.ts, boot.ts
 ├─ store/               # Zustand store (persisted) + seed data, sample/start over, legacyPrefs,
 │                       #   normalize (a record read back made whole; the db and cloud code import it,
@@ -1042,28 +1048,86 @@ for the real one; `.env.example` lists them), `main.tsx` renders
 a production web build without them only says it is not connected (it must never keep the
 record in a browser).
 
-- **The schema** is `supabase/migrations/20261012120000_aura_record.sql`: the SQLite tables
-  one for one, each with `user_id` first in its primary key, so `rows.ts` serves both. A new
-  column is a new migration in **both** places (`src-tauri/migrations` and `supabase/migrations`).
+- **End-to-end encrypted** (the owner's call, 19 October 2026: "nobody who reaches the
+  database can read it"). The server holds nothing it can read. `cloud/crypto.ts` (WebCrypto,
+  no library, tested): each account's random 32-byte **data key** seals every row
+  (AES-256-GCM, a fresh IV, sealed to the row's name) and names it (HMAC-SHA-256 of its table
+  and key), so no table name, date or value reaches the server. The **password never leaves
+  the device**: PBKDF2-SHA-256 (600,000 rounds, salted by the email) and HKDF make the
+  password Supabase Auth is given (`Aa1.` + 43 characters) and, apart from it, the key that
+  wraps the data key. A **recovery key** (20 random bytes, 32 Crockford letters and digits in
+  eight groups) wraps it too. The two wraps are `vault`; the rows are `records`
+  (`20261019090000_end_to_end.sql`, which dropped the readable tables with everything in
+  them, at the owner's word). The server can tell how many rows there are, their size and
+  when they were written, and the account's email; nothing else.
+  - **The tables the app works with are unchanged**: `record.ts` seals each row of `rows.ts`
+    on the way out and opens it on the way in, and keeps which name is which row (a Realtime
+    delete carries the name alone). The mirror, the diff and the store never see a sealed
+    byte. A new table or column needs no thought here: only the SQLite migration, as the
+    cloud has one table.
+  - **On each device** the data key is kept once opened (IndexedDB `aura-keys`, `vault.ts`),
+    so the password is typed once per device; signing out, here or everywhere, forgets it.
+  - **What opens the record**: this device's key; the password just typed; or, when the
+    password no longer does (it was reset by email, or from `owner.mjs`), the recovery key
+    (`UnlockWithKey`). With neither, "I do not have my recovery key" starts the record again
+    empty, after saying plainly that the old one can be opened by no one: its rows and
+    pictures are deleted and a new key and recovery key made. This is the cost of end to
+    end, and the sign-up screen says it before the account is made (`E2ENotice`).
+  - **A new account's** vault is made once its email is confirmed, and its recovery key shown
+    before anything else (`RecoveryKeyShow`; Continue waits for "I have saved my recovery
+    key"). Settings → Encryption changes the password (the current one first, checked against
+    the vault on the device; a session over a day old confirms with a code by email,
+    `reauthentication`) and makes a new recovery key (the old one stops opening anything).
+  - **Pictures of one's own** are sealed the same way, to their path; the bucket takes
+    `application/octet-stream` alone.
+  - Measured locally (a scratch Playwright run, 34 checks): a row holds no JSON, no field or
+    table name and no date; the typed password does not sign in to Supabase Auth; a second
+    device and a reinstall open the record with the password; live sync works both ways; a
+    reset password asks for the recovery key, a wrong one is refused, the right one keeps
+    everything; starting again leaves nothing old. PBKDF2 took 272 ms with the CPU slowed six
+    times (native code, so a real old phone may well take longer).
+- **The schema** is `supabase/migrations/`: the record's two tables, `records` and `vault`,
+  each with `user_id` first in its primary key, and checks that keep plain text out
+  (`data` must be `v1.` and base64url, a name 43 characters). The SQLite file's tables
+  (`src-tauri/migrations`) are the record's shape, and the desktop's own unconnected file.
 - **Who may read or write** is decided in the database, never by a screen: every table has
-  RLS forced and one policy, `user_id = auth.uid()` and `is_owner()`, which is true only at
-  **aal2** (the authenticator code given) for the one account in `private.owner` (a schema
-  the API does not expose; one row at most). Nothing is granted to `anon`. Realtime applies
-  the same policy. `supabase/tests/database/rls.test.sql` (pgTAP, `npx supabase test db`)
-  holds it: anon, aal1, another account, the owner, the private schema, one owner.
-- **Signing in**: a username, not an email. The `sign-in` Edge Function holds the username →
-  email mapping as secrets, so the browser never learns the email; a wrong username and a
-  wrong password get the same answer in the same time (held to 900 ms), and attempts are
-  counted per address and in all (`note_sign_in_attempt`: 10 and 60 in 15 minutes; it fails
-  closed). Then the authenticator: set up on the first sign-in (QR and key), asked every time
-  after. Sign-ups are off
-  (`[auth] enable_signup = false`; `[auth.email] enable_signup` must stay **true**, it is
-  the email provider itself). Passwords: 12+, both cases, a digit.
-- **No reset by email** (the owner, October 2026). "Forgot your password?" sent a link that
-  opened the web app; with the web app gone it opened nothing, so the link, its screens
-  (`Forgot`, `NewPassword`) and the `password-reset` function were removed, on the real
-  project too, with its `APP_URL` secret. A new password is set from the computer that
-  holds the secret key: `node scripts/owner.mjs set --env supabase/.env.owner --generate`.
+  RLS forced and one policy, `own_rows`: `user_id = auth.uid()` and `mfa_ok()`
+  (`20261018100000_many_accounts.sql`). `mfa_ok()` (security definer, about the caller only)
+  is true at **aal2**, and for a person with no verified authenticator: once one is set up, a
+  session that has not given its code reads and writes nothing. The pictures bucket holds
+  each person to their own folder the same way. Nothing is granted to `anon`, and the
+  signed-in role has the four operations alone (no TRUNCATE). Realtime applies the same
+  policy. `supabase/tests/database/rls.test.sql` (pgTAP, `npx supabase test db`, 43 checks)
+  holds it: anon, a person's own rows and vault only, writing or changing another's, plain
+  text refused, aal1 with and without an authenticator, the pictures (sealed bytes only), the
+  private schema, and that deleting an account deletes its rows and vault and no one else's.
+  The one-owner rule (`is_owner`, `private.owner`, `provision_owner`) is gone.
+- **Accounts** (`cloud/auth.ts`, `features/auth`; 18 October 2026). Signing in is an email and
+  a password (in the form drawn from it, above), straight to Supabase Auth; a wrong password
+  and an unknown address get the same answer. **Create an account** (`SignUp`) takes an email and a password held to the
+  project's rule (12+, both cases, a digit, at most 72), ticked off as it is typed
+  (`PasswordRules`, ink); sign-ups are on (`[auth] enable_signup = true`; `[auth.email]
+  enable_signup` is the email provider itself and stays true) and **confirmed by email**
+  (`enable_confirmations`): an **eight-digit code** (`otp_length = 8`, never taken for the
+  authenticator's six), typed into the app (`EmailCode`), never a link, since there is no web
+  page for one to open (`supabase/templates/*.html`, `{{ .Token }}`). A new code once a
+  minute. Signing in to an unconfirmed account goes to the code. Making an account with an
+  address in use says so (`auth.exists`): Supabase Auth itself answers `user_already_exists`
+  (v2.197), so hiding it would only leave the person waiting. **Forgot your password?**
+  (`Recover`): the email, its code, the authenticator's code if one is set up, the recovery
+  key (above), then the new password; every other session ends with it, and an email says the
+  password was changed (`[auth.email.notification.password_changed]`). A new account opens
+  empty, on the setup. The `sign-in` function (a username for the one owner) is removed, with
+  the owner's account.
+- **Two-step sign-in is each person's choice** (Settings → Two-step sign-in, `TwoStepRow`):
+  Set up shows the QR code and the key and asks for the first code; Turn off asks for a code
+  too, so a session left open cannot do it alone. Once on, every sign-in asks for it
+  (`Verify`). `max_enrolled_factors = 2`.
+- **Delete account** (Danger zone, under Start over, with an account): the password, checked
+  by the `delete-account` function (the session's user from Supabase Auth, aal2 when an
+  authenticator is set up, the attempt counter, then the password), which removes the
+  person's pictures and then the account; every table's `user_id` cascades from
+  `auth.users`, so the record goes with it.
 - **There is no web app any more** (the owner, October 2026: the phone has the APK). It was
   the Vercel project `aura-kaan` (https://aura-kaan.vercel.app), built from `main` on every
   push; the project, its deployments and its settings were deleted, and `vercel.json` and
@@ -1084,9 +1148,20 @@ record in a browser).
   `apikey` alone). The settings that differ from local are `[remotes.production]` in
   `config.toml`, written with `npx supabase config push`; migrations go with
   `npx supabase db push`, and `npx supabase test db --linked` runs the RLS tests there.
-- **The owner is made from this computer** with the service key (`node scripts/owner.mjs set --env supabase/.env.owner`, `--generate` for a strong password shown once;
-  `status`, `reset-2fa` for a lost phone; `scripts/owner.mjs`, `--env supabase/.env.owner`).
-  The service key, the owner's email and username are never in the app or in git.
+- **What the app cannot do is done from this computer** with the service key
+  (`scripts/owner.mjs`, `--env supabase/.env.owner`): `set` makes an account or changes its
+  password (`--generate` for a strong one shown once; the password drawn the app's way,
+  `scripts/auth-password.mjs`, held to it by `crypto.test.ts`), `reset-2fa` removes an
+  authenticator for a lost phone, `status`; the owner's by default, anyone's with `--email`.
+  It can never open a record: a password set here leaves the record locked until the
+  recovery key is given. The service key is never in the app or in git.
+- **The emails go out through Resend** (the owner's account, October 2026):
+  `mail.auraapp.world` (bought on Namecheap; its DKIM, SPF, the bounce MX, the tracking CNAME
+  and a `_dmarc` record are in Namecheap's Advanced DNS), in Resend's EU region, sent from
+  `aura@mail.auraapp.world` (`[remotes.production.auth.email.smtp]`, 30 an hour). Supabase's
+  own server reaches only the project's team. The SMTP password is a Resend key with sending
+  access to that domain alone, in `supabase/.env.smtp` (ignored by git), loaded into the
+  environment for `config push` (`pass = "env(RESEND_API_KEY)"`).
 - **Sync** (`cloud/sync.ts`): the store is still the app's state. Changes are written a
   quarter-second after they settle, by difference, one write at a time, retried with a sticky
   notice while they fail; nothing is queued on the device, and closing the page with
@@ -1095,20 +1170,24 @@ record in a browser).
   unsent changes on top, sharing every unchanged part (`replaceEqualDeep`). Echoes of this
   device's own writes are recognised (`SentLately`). After a dropped connection, or 30 s
   hidden, the whole record is read again. **Realtime must be handed the aal2 token**
-  (`listen`): supabase-js does not do it when the code is verified, and with the aal1 one
-  the policy tells it nothing.
-- **The desktop's first sign-in** with an empty account and a record in its SQLite file
-  offers to bring it over (`MoveRecord`): every row sent, read back and counted per table;
-  the file is only read. Settings → Your data can do it later too.
+  (`listen`, and `checkCode` whenever a code is verified, in Settings too): supabase-js does
+  not do it when the code is verified, and once an authenticator is set up the aal1 token is
+  told nothing. Measured with two browsers on one account: after one set up two-step, a
+  change on either reached the other live.
+- **No move of the desktop's file into an account any more** (18 October 2026). The first
+  sign-in with an empty account used to offer the SQLite file's record (`MoveRecord`, for the
+  owner's own move); with anyone able to make an account, it would have offered one person's
+  record to whoever signed in next on that computer. An empty account opens empty.
 - **Settings, connected**: no Your data at all (the owner had it taken out, October 2026:
   the record is not on the computer any more, so a section about keeping it there, its copies
-  as files included, said nothing he wanted). **Account** signs out here or everywhere
-  (`AccountActions`), the last thing in Settings, under the Danger zone (the owner, on
-  the phone and the desktop alike); Start over clears the account, on every device. The header's cloud
-  says whether every change is saved. The SQLite copy flows, daily backups and the move of
-  a desktop file's record from Settings are the unconnected app's (the first sign-in still
-  offers the move, `MoveRecord`, while the account is empty). The free plan keeps no backups
-  of the account: `npx supabase db dump --linked --data-only` from this computer makes one.
+  as files included, said nothing he wanted). Encryption (`EncryptionRow`) and two-step
+  sign-in come before the Danger zone, which holds Start over (clears the account's record,
+  on every device) and Delete account.
+  **Account** says who is signed in and signs out here or everywhere (`AccountActions`), the
+  last thing in Settings, under the Danger zone (the owner, on the phone and the desktop
+  alike). The header's cloud says whether every change is saved. The SQLite copy flows and
+  daily backups are the unconnected app's. The free plan keeps no backups of the account:
+  `npx supabase db dump --linked --data-only` from this computer makes one.
 - The desktop's CSP allows only the project (`gkisuqxyjjuevtothxqe.supabase.co`, https and
   wss) and the local stack in `devCsp`.
 
