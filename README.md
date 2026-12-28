@@ -3,6 +3,14 @@
 A quiet app for the day: habits, meditation, study, training, food, and how the day went.
 One record, the same on your phone and your computer, behind your own account.
 
+![Today: the habits of the day, each a photograph that lights up when it is done](docs/screenshots/today.jpg)
+
+| Study                                                                          | Gym                                                                            | Meditation                                                                         |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| ![Study: the focus timer, the week and the topics](docs/screenshots/study.jpg) | ![Gym: the week, the muscles worked and the workout](docs/screenshots/gym.jpg) | ![Meditation: the timer and the last thirty days](docs/screenshots/meditation.jpg) |
+
+_Sample data._
+
 ## Where it runs
 
 | Where            | What you use                               | How it gets a new version              |

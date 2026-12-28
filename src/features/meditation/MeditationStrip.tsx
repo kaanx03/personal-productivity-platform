@@ -42,8 +42,9 @@ function MeditationStripInner({ onOpen }: { onOpen: () => void }) {
           className="fade-in absolute inset-0 -z-10 w-full h-full object-cover"
         />
       ) : null}
+      {/* Rounded itself, not only clipped: after a habit was archived, Chromium drew it square. */}
       <div
-        className="absolute inset-0 -z-10"
+        className="absolute inset-0 -z-10 rounded-[inherit]"
         aria-hidden="true"
         style={{
           background:
