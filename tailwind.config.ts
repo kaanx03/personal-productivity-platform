@@ -68,7 +68,8 @@ export default {
         // A page's name under its icon in the phone's bar: up to eight across 360px.
         tab: ['11px', { lineHeight: '13px', letterSpacing: '-0.01em', fontWeight: '500' }],
 
-        'num-3xl': ['88px', { lineHeight: '92px', letterSpacing: '-0.035em', fontWeight: '300' }],
+        // A meditation's clock: the one figure on its screen, read at a glance.
+        'num-3xl': ['60px', { lineHeight: '64px', letterSpacing: '-0.035em', fontWeight: '300' }],
         // The focus timer's countdown, which has to read from across a desk.
         'num-2xl': ['46px', { lineHeight: '50px', letterSpacing: '-0.03em', fontWeight: '300' }],
         'num-xl': ['36px', { lineHeight: '40px', letterSpacing: '-0.028em', fontWeight: '300' }],

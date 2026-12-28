@@ -8,7 +8,8 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 
 /**
  * The Android app's back button (and back gesture). Left to itself it closed the app from
- * counter on top closes (one that must be finished, the day's journal, stays), and with
+ * any screen, an open sheet included. It now does what Escape does: the sheet or the
+ * meditation on top closes (one that must be finished, the day's journal, stays), and with
  * nothing open the app goes to the background, as Android apps do, rather than quitting.
  */
 export function listenForBack(): void {
@@ -27,8 +28,8 @@ export function listenForBack(): void {
 /**
  * The app's own vibration plugin (`android/…/VibrationPlugin.java`). It plays the pattern as
  * an alarm's vibration, which Android lets through silent mode, battery saver and the
- * phone's touch vibration being off; Capacitor's Haptics was held to all three, and the
- * counter's vibration was never felt on the owner's Xiaomi (October 2026).
+ * phone's touch vibration being off; Capacitor's Haptics was held to all three, and
+ * its vibration was never felt on the owner's Xiaomi (October 2026).
  */
 const Vibration = registerPlugin<{ play(options: { pattern: number[] }): Promise<void> }>(
   'Vibration',

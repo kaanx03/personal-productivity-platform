@@ -33,10 +33,6 @@ export const en = {
   'count.set.other': '{n} sets',
   'count.session.one': '{n} session',
   'count.session.other': '{n} sessions',
-  'count.more.one': 'and {n} more',
-  'count.more.other': 'and {n} more',
-  'count.minute.one': '{n} minute',
-  'count.minute.other': '{n} minutes',
   'count.word.one': '{n} word',
   'count.word.other': '{n} words',
   'count.workout.one': '{n} workout',
@@ -46,6 +42,7 @@ export const en = {
 
   // ── Pages ──
   'nav.today': 'Today',
+  'nav.meditation': 'Meditation',
   'nav.study': 'Study',
   'nav.gym': 'Gym',
   'nav.calories': 'Calories',
@@ -146,10 +143,12 @@ export const en = {
   'link.gym': 'Gym',
   'link.journal': 'Journal',
   'link.steps': 'Gym',
+  'link.meditation': 'Meditation',
   'linkHint.focus': 'Counts your Study timer.',
   'linkHint.gym': 'Done on days you log a workout.',
   'linkHint.journal': "Done when you write in the day's journal.",
   'linkHint.steps': 'Linked to your steps on the Gym page.',
+  'linkHint.meditation': 'Counts your time on the Meditation page.',
 
   // ── Photos ──
   'category.run': 'Running',
@@ -181,6 +180,7 @@ export const en = {
   'overview.focusedToday': 'focused today',
   'overview.thisWeek': 'This week {time}',
   'overview.goalPct': "{name}: {pct}% of today's goal",
+  'overview.meditationDays': '{n} of the last 7 days',
   'overview.onTopic': 'On: {topic} · {subject}',
   'overview.noTopic': 'No topic on',
   'overview.gym': 'Gym',
@@ -213,7 +213,6 @@ export const en = {
   'rating.3': 'Okay',
   'rating.4': 'Good',
   'rating.5': 'Great',
-
 
   // ── Study ──
   'study.focusedToday': '{time} focused today',
@@ -279,7 +278,37 @@ export const en = {
   'status.doing': 'Studying',
   'status.done': 'Done',
 
-
+  // ── Meditation ──
+  'meditation.todayWord': 'today',
+  'meditation.nothingToday': 'Nothing yet today',
+  'meditation.weekAria': '{n} of the last {days} days with a meditation',
+  'meditation.none': 'none',
+  'meditation.begin': 'Begin',
+  'meditation.beginFor': 'Begin {time}',
+  'meditation.open': 'Meditation page',
+  'meditation.length': 'How long',
+  'meditation.lastDays': 'Last {n} days',
+  'meditation.total': 'In all',
+  'meditation.days': 'Days',
+  'meditation.longest': 'Longest day',
+  'meditation.correct': 'Correct meditation time',
+  'meditation.on': 'Meditation on {date}',
+  'meditation.saved': 'Meditation time saved.',
+  'meditation.end': 'End meditation',
+  'meditation.close': 'Close',
+  'meditation.bellOn': 'Bell at the start and end: on',
+  'meditation.bellOff': 'Bell at the start and end: off',
+  'meditation.vibrateOn': 'Vibrate at the start and end: on',
+  'meditation.vibrateOff': 'Vibrate at the start and end: off',
+  'meditation.of': 'of {time}',
+  'meditation.paused': 'Paused',
+  'meditation.pause': 'Pause',
+  'meditation.resume': 'Resume',
+  'meditation.kept': '{time} kept.',
+  'meditation.done.one': '{n} minute',
+  'meditation.done.other': '{n} minutes',
+  'meditation.today': '{time} today in all',
+  'meditation.again': 'Again',
 
   // ── Gym ──
   'count.exercise.one': '{n} exercise',
@@ -304,6 +333,7 @@ export const en = {
   'gym.more': '+{n} more',
   'gym.latestBest': 'Latest best',
   'gym.thisMonth': 'This month',
+  'gym.noneYet': 'None yet',
   'gym.lastMonth.one': '{n} day last month',
   'gym.lastMonth.other': '{n} days last month',
   'gym.planned': 'Planned',
@@ -520,6 +550,7 @@ export const en = {
   'weight.title': 'Weight',
   'weight.change': '{change} kg in {n} days',
   'weight.first': 'First reading. The line starts with the next one',
+  'weight.lastDays': 'Last {n} days',
   'weight.none': 'No readings yet',
   'weight.empty': 'Log your weight below to start the line.',
   'weight.update': "Update today's",
@@ -709,7 +740,7 @@ export const en = {
   'settings.lastName': 'Last name',
   'settings.sections': 'Sections',
   'settings.sectionsBody':
-    'Turn off what you do not use. Its tab, its card on Today and its reminders go with it; nothing recorded is deleted.',
+    'Turn off what you do not use. Its tab and its card on Today go with it; nothing recorded is deleted.',
   'settings.appearance': 'Appearance',
   'settings.appearanceBody':
     'Light, dark, or the same as the system. It applies to every page, the Gym included.',
@@ -791,7 +822,7 @@ export const en = {
   'settings.typeToConfirm': 'To confirm, type this in the box below:',
   'settings.confirmPhrase': 'I want to delete my data',
   'settings.confirmLabel': 'Type the sentence above to confirm',
-  'settings.startOverFailed': 'Could not save a copy first, so nothing was removed.',
+  'settings.startOverFailed': 'Could not finish, so nothing was removed. Try again.',
   'settings.cleanStart': 'A clean start.',
 
   // ── First-run setup ──
@@ -850,6 +881,7 @@ export const en = {
   'setup.sectionsTitle': 'What will you use?',
   'setup.sectionsBody':
     'Today is always there. What you pick decides what is asked next, and it can all be changed later in Settings.',
+  'section.meditation.hint': 'A quiet timer, and the minutes kept',
   'section.study.hint': "A focus timer and the day's topics",
   'section.gym.hint': 'Workouts, weight and steps',
   'section.calories.hint': 'What you eat, by food and meal, against your plan',
@@ -901,7 +933,7 @@ export const en = {
   // ── First-run welcome, before the setup ──
   'intro.title': 'A quiet place for your days.',
   'intro.body':
-    'Habits, study, training and how each day went, organised simply. All of it stays on this computer.',
+    'Habits, meditation, study, training and how each day went, organised simply. All of it stays on this computer.',
   'intro.privateTitle': 'Private',
   'intro.privateBody': 'No account and no cloud. What you record never leaves this computer.',
   'intro.offlineTitle': 'Works offline',
@@ -919,7 +951,7 @@ export const en = {
 
   // ── The welcome, when the record is kept in your account ──
   'intro.cloudBody':
-    'Habits, study, training and how each day went, organised simply, and the same on every device you sign in on.',
+    'Habits, meditation, study, training and how each day went, organised simply, and the same on every device you sign in on.',
   'intro.e2eTitle': 'End-to-end encrypted',
   'intro.e2eBody':
     'Everything you record is locked on your device before it leaves it. Only your password or your recovery key opens it. Not even we can.',

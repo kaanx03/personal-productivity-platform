@@ -19,10 +19,11 @@ import { HabitCard, type HabitCardSize } from './HabitCard';
 import { useHabitLogs, useLinkSources } from './useHabitLogs';
 
 /** The page each link opens. The journal is a sheet, not a page, so it is handled apart. */
-const LINK_VIEW: Record<Exclude<HabitLink, 'journal'>, 'study' | 'gym'> = {
+const LINK_VIEW: Record<Exclude<HabitLink, 'journal'>, 'study' | 'gym' | 'meditation'> = {
   focus: 'study',
   gym: 'gym',
   steps: 'gym',
+  meditation: 'meditation',
 };
 
 /**
@@ -53,7 +54,8 @@ function wallFor(n: number): { grid: string; size: HabitCardSize; aspect: string
  *
  * A linked habit (`domain/links.ts`) reads its value from its page: the logs here are the
  * effective ones, and its controls write to the page rather than beside it — a study
- * habit's stepper sets the day's focus time, a journal habit's button opens the journal.
+ * habit's stepper sets the day's focus time, a meditation habit's the day's meditation, a
+ * journal habit's button opens the journal.
  */
 function HabitsViewInner({
   onAdd,
@@ -74,6 +76,7 @@ function HabitsViewInner({
   const setValue = useAppStore((s) => s.setValue);
   const setFocusOn = useAppStore((s) => s.setFocusOn);
   const setSteps = useAppStore((s) => s.setSteps);
+  const setMeditation = useAppStore((s) => s.setMeditation);
   const toggleComplete = useAppStore((s) => s.toggleComplete);
 
   const t = todayFn();
@@ -107,7 +110,7 @@ function HabitsViewInner({
             {scheduled.map((habit) => {
               const link = linkOf(habit);
               const value = habitValue(logs, habit, key);
-              const factor = link === 'focus' ? focusFactor(habit) : null;
+              const factor = link === 'focus' || link === 'meditation' ? focusFactor(habit) : null;
               // A page whose section is turned off is not offered; the journal is a sheet.
               const openLink =
                 link === 'journal'
@@ -131,23 +134,20 @@ function HabitsViewInner({
                     aspect={wall.aspect}
                     value={value}
                     max={entryMax(habit)}
-                    streak={
-                        ? 0
-                        : isWeekly(habit)
-                          ? weeklyStreak(logs, habit, t)
-                          : streak(logs, habit, t)
-                    }
+                    streak={isWeekly(habit) ? weeklyStreak(logs, habit, t) : streak(logs, habit, t)}
                     weekly={isWeekly(habit)}
                     celebrating={justDone === habit.id}
                     link={link}
                     linkDone={doneByLink(habit, src, key)}
                     onOpenLink={openLink}
                     onSetValue={(next) =>
-                      // A study habit counted in time is the day's focus time, and a walk
-                      // counted in steps is the day's steps: setting either here sets it on
-                      // its page too.
+                      // A study habit counted in time is the day's focus time, a meditation
+                      // one the day's meditation, and a walk counted in steps the day's
+                      // steps: setting any of them here sets it on its page too.
                       factor
-                        ? setFocusOn(key, next / factor, habit.id)
+                        ? link === 'meditation'
+                          ? setMeditation(next / factor, key)
+                          : setFocusOn(key, next / factor, habit.id)
                         : link === 'steps'
                           ? setSteps(next, key)
                           : setValue(habit.id, key, next)
@@ -155,8 +155,7 @@ function HabitsViewInner({
                     onToggle={
                       link === 'journal' && habit.type === 'check' && openLink
                         ? openLink
-                          ? openCounter
-                          : () => toggleComplete(habit.id)
+                        : () => toggleComplete(habit.id)
                     }
                     onEdit={() => onEdit(habit)}
                   />

@@ -68,6 +68,9 @@ Spec: landscape, 3:2 or 16:9, at least 1600×900.
 | `cold.jpg`     | Cold shower         |
 | `social.jpg`   | Time with people    |
 
+The Meditation page's hero is cut from the meditation photo as well (`meditation/`, a 2.4:1
+band at 1920px), so bring that one large, with its subject near the middle.
+
 ## C. Quits
 
 One photo per kind on the Quit sheet, `quit-<kind>.jpg`, cut by `pnpm images` to 320×240

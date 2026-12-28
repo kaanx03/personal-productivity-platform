@@ -421,6 +421,7 @@ type Role = 'current' | 'left' | 'right' | 'far';
  * fades in; one swiped in is already there.
  *
  * In either place the page has the same padding inside its slot, and the slot is a layout
+ * root (`layoutRoot`): what animates its layout inside a page (the habit wall, a list's
  * rows) measures against the slot, so the slot travelling across the screen, or turning
  * from fixed to the flow, is never taken for the page's own things moving.
  */

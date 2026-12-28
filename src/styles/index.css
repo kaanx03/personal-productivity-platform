@@ -53,8 +53,9 @@
   /* What a sheet's scrim darkens the page with. Its own token, not ink: ink turns bone-white
      at night, and the scrim washed a dark page grey instead of dimming it. */
   --c-scrim: 26 24 21;
-     is white in both themes, so this is never redefined at night: `ink` there is bone-white,
-     and the button read white on white. */
+  /* Text on a white pane over a photograph — a habit's Mark done. The pane is white in both
+     themes, so this is never redefined at night: `ink` there is bone-white, and the button
+     read white on white. */
   --c-on-white: 26 24 21;
   /* Red words: the Danger zone and its first button. The fill red (`danger`) is one hex in
      both themes, and as text on the night surface it is about 3:1, so words take this one,
@@ -173,7 +174,9 @@
   }
 
   /* `!important`, deliberately. A shadow utility on a button (`shadow-raise`), an inline
-     box-shadow too, and every one of them silently replaced the halo: a keyboard audit
+     box-shadow or the night page's edge rule all set box-shadow too, and every one of them
+     silently replaced the halo: a keyboard audit found primary buttons and "Log set" with
+     no visible focus at all. */
   :focus-visible {
     outline: none;
     box-shadow: theme('boxShadow.focus') !important;
@@ -426,6 +429,27 @@
 @keyframes fadeIn {
   from {
     opacity: 0;
+  }
+}
+
+/* The breath behind a meditation's clock: in for four seconds, out for six. Scale alone, on
+   a layer of its own, so the compositor draws it with nothing else on the page at work. */
+.breathe {
+  animation: breathe 10s infinite;
+  will-change: transform;
+}
+
+@keyframes breathe {
+  0% {
+    transform: scale(0.82);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  40% {
+    transform: scale(1);
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  100% {
+    transform: scale(0.82);
   }
 }
 

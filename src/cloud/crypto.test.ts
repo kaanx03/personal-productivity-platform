@@ -6,6 +6,7 @@ import {
   newDataKey,
   newRecoveryKey,
   openRow,
+  UnknownRowError,
   openText,
   readRecoveryKey,
   recordKeys,
@@ -137,6 +138,7 @@ describe('rows', () => {
     expect(again.data).not.toBe(a.data);
     // The same key in another table is another name.
     expect(await rowId(keys, 'focus_log', { date: row.date })).not.toBe(
+      await rowId(keys, 'steps', { date: row.date }),
     );
   });
 
@@ -146,6 +148,21 @@ describe('rows', () => {
     const b = await sealRow(keys, 'habit_logs', { ...row, habit_id: 'h2' });
     await expect(openRow(keys, b.id, a.data)).rejects.toThrow();
     await expect(openRow(await recordKeys(newDataKey()), a.id, a.data)).rejects.toThrow();
+  });
+
+  it('of a page since removed are told apart from ones that do not open', async () => {
+    const keys = await recordKeys(newDataKey());
+    // As an earlier version sealed it; this one has no such table to name a row of.
+    const gone = JSON.stringify({ t: 'gone_log', r: { date: row.date, count: 1 } });
+    const old = await sealText(keys.seal, gone, 'its-name');
+    await expect(openRow(keys, 'its-name', old)).rejects.toBeInstanceOf(UnknownRowError);
+    const value = await sealRow(keys, 'meta', { key: 'gone', value: '1' });
+    await expect(openRow(keys, value.id, value.data)).rejects.toBeInstanceOf(UnknownRowError);
+    const other = await sealRow(await recordKeys(newDataKey()), 'steps', {
+      date: row.date,
+      count: 1,
+    });
+    await expect(openRow(keys, other.id, other.data)).rejects.not.toBeInstanceOf(UnknownRowError);
   });
 
   it('refuse a sealed text that was changed', async () => {

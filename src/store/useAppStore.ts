@@ -3,14 +3,7 @@ import { createJSONStorage, persist, type PersistStorage } from 'zustand/middlew
 import { withDay, type Flow, type Symptom } from '../domain/cycle';
 import { dkey, today } from '../domain/dates';
 import { isRating } from '../domain/days';
-import {
-  cleanInput,
-  reorderGroup,
-  withDayCount,
-  withDone,
-  withoutDone,
-  withWeekCount,
-import { weekStart } from '../domain/focus';
+import { cleanMeditation, effectiveMeditation, meditationOn } from '../domain/meditation';
 import { normalizePrefs } from '../domain/prefs';
 import {
   addDraftSet,
@@ -43,7 +36,6 @@ import type {
   MealSlot,
   Muscle,
   Currency,
-  Place,
   Prefs,
   Profile,
   QuitKind,
@@ -174,9 +166,6 @@ type Store = {
    */
   setFocusOn: (dateKey: string, minutes: number, habitId?: string) => void;
 
-
-  /** Today's tick taken back: its count was undone below the target. */
-
   setPrefs: (patch: Partial<Prefs>) => void;
 
   addTopic: (subject: string, name: string) => void;
@@ -201,6 +190,15 @@ type Store = {
    * (`effectiveLogs`, `effectiveSteps`), so an old entry would hold the count up on both.
    */
   setSteps: (count: number, dateKey?: string) => void;
+
+  /** Adds minutes just sat to a day (today, or the day the meditation began). */
+  logMeditation: (minutes: number, dateKey?: string) => void;
+  /**
+   * A day's meditation, set outright: a correction on its page, or a meditation habit's own
+   * stepper. Whole minutes; zero clears the day. As with steps, a timed habit's own entry
+   * for the day is cleared too, or it would hold the figure up on both.
+   */
+  setMeditation: (minutes: number, dateKey?: string) => void;
 
   /** Returns the new exercise's id, or an existing one with the same name. */
   addExercise: (name: string, muscle: Muscle) => string;
@@ -228,6 +226,7 @@ type Store = {
   /** Rates and journals a day. Writing again replaces the entry. */
   closeDay: (dateKey: string, rating: DayRating, text: string) => void;
 
+  /** The person, their sections and calorie goals — each checked as it is set. */
   setProfile: (patch: Partial<Profile>) => void;
   setSections: (patch: Partial<Sections>) => void;
   setGoals: (patch: Partial<Goals>) => void;
@@ -319,35 +318,6 @@ export const useAppStore = create<Store>()(
           });
         },
 
-          const k = dateKey ?? todayKey();
-          patch((d) => {
-          });
-        },
-
-          const clean = cleanInput(input);
-          if (!clean) return null;
-          const id = uid();
-          return id;
-        },
-
-          const clean = cleanInput(input);
-          if (!clean) return;
-        },
-
-
-
-          const d = get().data;
-        },
-
-          const d = get().data;
-        },
-
-          const d = get().data;
-        },
-
-          const d = get().data;
-        },
-
         setPrefs: (p) => patch((d) => ({ prefs: normalizePrefs({ ...d.prefs, ...p }) })),
 
         addTopic: (subject, name) => {
@@ -426,6 +396,38 @@ export const useAppStore = create<Store>()(
                 }
               : d.logs;
             return { steps: n > 0 ? { ...d.steps, [k]: n } : rest, logs };
+          });
+        },
+
+        logMeditation: (minutes, dateKey) => {
+          const n = cleanMeditation(minutes);
+          if (n <= 0) return;
+          const k = pastOrToday(dateKey);
+          const { meditation, logs, habits } = get().data;
+          // On top of what the page shows, so minutes typed on the card are not lost to it.
+          const had = meditationOn(effectiveMeditation(meditation, logs, habits), k);
+          get().setMeditation(had + n, k);
+        },
+
+        setMeditation: (minutes, dateKey) => {
+          if (!Number.isFinite(minutes)) return;
+          const k = dateKey ?? todayKey();
+          const n = cleanMeditation(minutes);
+          patch((d) => {
+            const rest = { ...d.meditation };
+            delete rest[k];
+            // Only a habit that keeps minutes: a tick made by hand says it was done, and
+            // stays whatever the figure is put to.
+            const held = d.habits.filter(
+              (h) => h.type === 'count' && linkOf(h) === 'meditation' && d.logs[k]?.[h.id],
+            );
+            const logs = held.length
+              ? {
+                  ...d.logs,
+                  [k]: { ...d.logs[k], ...Object.fromEntries(held.map((h) => [h.id, 0])) },
+                }
+              : d.logs;
+            return { meditation: n > 0 ? { ...d.meditation, [k]: n } : rest, logs };
           });
         },
 
@@ -520,7 +522,6 @@ export const useAppStore = create<Store>()(
           }),
 
         setGoals: (p) => patch((d) => ({ goals: normalizeGoals({ ...d.goals, ...p }) })),
-
 
         addQuit: (draft) => {
           const fields = quitFields(draft);

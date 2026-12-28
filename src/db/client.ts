@@ -15,6 +15,7 @@ import { t } from '../i18n';
 import { toast } from '../lib/toast';
 import { useAppStore } from '../store/useAppStore';
 import {
+  META_KEYS,
   PRIMARY_KEY,
   TABLES,
   diffRows,
@@ -109,6 +110,24 @@ export async function applyOps(ops: Op[]): Promise<void> {
     }
     await upsertMany(d, op.table, run);
   }
+}
+
+/**
+ * Empties what the app no longer reads: tables of pages since removed, and single values
+ * no longer used. Taking a page away leaves what was kept on it in the file; starting over
+ * is a promise that nothing is left, so it calls this.
+ */
+export async function clearLeftovers(): Promise<void> {
+  const d = await openDb();
+  const found = await d.select<{ name: string }[]>(
+    `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> '_sqlx_migrations'`,
+  );
+  for (const { name } of found) {
+    if ((TABLES as readonly string[]).includes(name)) continue;
+    await d.execute(`DELETE FROM "${name.replace(/"/g, '""')}"`);
+  }
+  const known = META_KEYS.map((_, i) => `$${i + 1}`).join(', ');
+  await d.execute(`DELETE FROM meta WHERE key NOT IN (${known})`, [...META_KEYS]);
 }
 
 /** Every row of a state as upserts — the first import into an empty database. */

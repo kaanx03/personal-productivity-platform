@@ -8,7 +8,6 @@ import {
   type CycleEntry,
   type CycleMap,
   type Goals,
-  type Place,
   type Profile,
   type Quit,
   type QuitKind,
@@ -52,6 +51,7 @@ export const DEFAULT_PROFILE: Profile = {
  * asks which are kept before anything else.
  */
 export const DEFAULT_SECTIONS: Sections = {
+  meditation: true,
   study: true,
   gym: true,
   calories: true,
@@ -123,13 +123,6 @@ export function normalizeGoals(raw: unknown): Goals {
 
 /** One of `CURRENCIES`; anything else is the lira, the default. */
 export const normalizeCurrency = (raw: unknown): Currency => oneOf(raw, CURRENCIES) ?? 'TRY';
-
-/**
- */
-  if (listed) return placeOfCity(listed);
-  const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 80) : '';
-  const area = typeof raw.area === 'string' ? raw.area.trim().slice(0, 120) : '';
-}
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const isDate = (v: unknown): v is string => typeof v === 'string' && DATE.test(v);

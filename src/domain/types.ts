@@ -65,6 +65,8 @@ export type LogMap = Record<string, Record<string, number>>;
 /** `focus[dateKey] = minutes`. Focus-timer time, not habit progress. */
 export type FocusMap = Record<string, number>;
 
+/** `meditation[dateKey] = minutes` sat that day. A total, not progress toward a goal. */
+export type MeditationMap = Record<string, number>;
 
 /** The four parts of a day's eating, as a food diary keeps them. */
 export const MEAL_SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
@@ -111,46 +113,6 @@ export type BurnEntry = { id: string; label: string; kcal: number };
 /** `burned[dateKey] = [...]`. */
 export type BurnMap = Record<string, BurnEntry[]>;
 
-
-  'tarawih',
-  'nafl',
-] as const;
-
-
-
-
-
-
-
-/**
- */
-  id: string;
-  /** The words, or a name for them. */
-  name: string;
-  target: number;
-  created: string;
-  /**
-   * a count for the whole week. Kept so an older record (and its column) still reads.
-   */
-  days: Weekday[];
-  /** Anything to remember while saying it; empty when none. */
-  note: string;
-};
-
-/**
- * ticked once its count is met, so it is plain which are said. Only one day is ever held;
- * the next day starts with none, and no earlier day is kept.
- */
-
-/**
- * is a number said over the week, on any days, not a daily one on chosen days. `week` is
- * the Monday it began; only this week is ever held, so no earlier week can be read back.
- */
-
-/**
- * carries on from there next time rather than starting again (October 2026, the owner's
- */
-
 /** Light, dark, or whatever the system is set to. */
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -160,7 +122,12 @@ export type ThemeMode = 'light' | 'dark' | 'system';
  * start on this version brings what a device had over (`withDevicePrefs`).
  */
 export type Prefs = {
+  /** A vibration as a meditation begins and ends, where the device can. */
   haptics: boolean;
+  /** A soft bell as a meditation begins and ends. */
+  bell: boolean;
+  /** How long the next meditation is, in minutes, as last chosen. */
+  meditationMinutes: number;
   theme: ThemeMode;
   /** The focus timer's phases. */
   timer: TimerSettings;
@@ -251,12 +218,6 @@ export type LiftMap = Record<string, LiftEntry[]>;
 
 export type DayRating = 1 | 2 | 3 | 4 | 5;
 
-
-
-/**
- */
-};
-
 /** How the day went, 1–5, and the journal written when it was closed. */
 export type DayEntry = { rating: DayRating; text: string; closedAt: number };
 
@@ -290,22 +251,17 @@ export type Profile = {
 };
 
 /** The parts of the app a person uses. Today is always there; the rest can be turned off. */
+export const SECTIONS = [
+  'meditation',
+  'study',
+  'gym',
+  'calories',
+  'mood',
+  'cycle',
+  'quit',
+] as const;
 export type Section = (typeof SECTIONS)[number];
 export type Sections = Record<Section, boolean>;
-
-/**
- * id. The name and the line under it are kept with it, so the strip can print the place
- * without the full list of places loaded. Coordinates and a time zone are known only for
- * machine's clock — the place picked is where you are — and nothing can be computed offline.
- */
-export type Place = {
-  name: string;
-  /** Where it is, in one line: "İstanbul · Türkiye", "Poland". */
-  area: string;
-  lat?: number;
-  lng?: number;
-  zone?: string;
-};
 
 /** Calories to eat and to burn in a day — goals to reach, never netted against each other. */
 export type Goals = { eat: number; burn: number };
@@ -392,8 +348,6 @@ export type AppState = {
   profile: Profile;
   sections: Sections;
   goals: Goals;
-  /**
-   */
   cycle: CycleMap;
   quits: Quit[];
   quitResets: QuitReset[];
@@ -401,6 +355,8 @@ export type AppState = {
   currency: Currency;
   /** September 2026, additive: steps walked, one count a day (shown on Gym). */
   steps: StepsMap;
+  /** December 2026, additive: minutes meditated, one total a day. */
+  meditation: MeditationMap;
   /** October 2026, additive: choices kept with the record rather than on one device. */
   prefs: Prefs;
 };

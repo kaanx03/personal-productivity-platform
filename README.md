@@ -1,5 +1,8 @@
 # Aura
 
+A quiet app for the day: habits, meditation, study, training, food, and how the day went.
+One record, the same on your phone and your computer, behind your own account.
+
 ## Where it runs
 
 | Where            | What you use                               | How it gets a new version              |
@@ -26,10 +29,24 @@ ticked, saving, or struck through while a change is waiting (it keeps trying).
 within a second or two. After a lost connection, or after the app has been in the
 background for half a minute, the whole record is read again.
 
+**The pages.** Today (the date, the meditation strip, the habit wall), Meditation (a timer
+and the last 30 days), Study (focus timer and topics), Gym (workouts, progress, the muscles
+worked, weight and steps), Calories (a food diary), Mood (day ratings and the journal), and,
+if you turn them on, Cycle and Quit. Settings holds what is about the whole app; each page's
+own settings are on that page.
+
 **Things that fill themselves.** A habit with the Studying picture counts the Study timer, one
 with the Strength picture counts workouts, one with the Journalling picture counts the
-journal, and any habit counted in steps is the same number as the Gym page's steps (the
-Walking picture sets that up). A page and its habit always move together.
+journal, one with the Meditation picture counts the Meditation page's minutes, and any habit
+counted in steps is the same number as the Gym page's steps (the Walking picture sets that
+up). A page and its habit always move together.
+
+**Meditation.** Pick a length (5 to 30 minutes) and press Begin, on Today or on the page: one
+quiet screen with the time left and a slow breath to follow. A soft bell and a vibration mark
+the beginning and the end, so your eyes can stay closed; each can be switched off there. End
+early and the whole minutes you sat are kept. A day sat without the timer can be typed in
+afterwards, for any of the last seven days. On Android the vibration is played as an alarm's,
+so it is felt with the phone on silent too.
 
 **Midnight.** Each page starts the new day. Nothing is deleted: yesterday stays in your
 history. If yesterday was not rated, Aura asks when you open it.
@@ -64,6 +81,11 @@ the background, so a swipe is instant.
 - **No links by email.** Every email Aura sends carries a code to type into the app, never a
   link, and the account's settings name no address on the open web, so no website can be
   handed your session.
+- **The Android app** keeps its data out of Android's backups, and its web view cannot be
+  inspected from a computer. Like the desktop app, it carries a content security policy: the
+  page may talk only to your account and Open Food Facts.
+- **What leaves your devices** besides the record: the words you type in the food search for
+  a packaged product (to Open Food Facts). Nothing else.
 
 ## Install
 
@@ -72,6 +94,12 @@ you opened it with (Files, Drive or Chrome) if asked. Google Play Protect may wa
 unknown developer: choose **Install anyway**. Sign in once. To update, install the new APK
 over the old one; you stay signed in. Aura runs inside Android's own web view, so keep
 **Android System WebView** up to date from the Play Store: an old one is noticeably slower.
+
+**Windows.** Run `Aura_<version>_x64-setup.exe`. It installs for your Windows user only, with
+no administrator rights. The installer is not signed, so SmartScreen may warn: choose **More
+info**, then **Run anyway**. Closing the window keeps Aura in the tray; to leave
+completely, right-click the tray icon and choose **Quit**. To update, quit it from the tray
+and run the new installer.
 
 ## Keeping it safe
 

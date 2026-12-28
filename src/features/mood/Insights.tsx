@@ -5,9 +5,10 @@ import { bestWeekday, insights, type Insight } from '../../domain/insights';
 import { useI18n } from '../../i18n';
 import { stagger } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
-import { useHabitLogs } from '../habits/useHabitLogs';
+import { useHabitLogs, useMeditationMinutes } from '../habits/useHabitLogs';
 
 /**
+ * What goes with a good day, from the last ninety: training, focus, meditation, the
  * habits. Ink, not the ramp — these are comparisons between averages, not progress toward
  * anything — and worded as what went together, never as a cause.
  */
@@ -16,9 +17,11 @@ function InsightsInner() {
   const habits = useAppStore((s) => s.data.habits);
   const focus = useAppStore((s) => s.data.focus);
   const workouts = useAppStore((s) => s.data.workouts);
+  const meditation = useMeditationMinutes();
   const logs = useHabitLogs();
   const tx = useI18n();
   const t = todayFn();
+  const items = insights({ days, habits, logs, focus, workouts, meditation }, t);
   const best = bestWeekday(days, t);
 
   return (

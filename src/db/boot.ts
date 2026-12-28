@@ -14,7 +14,10 @@ import { isEmpty, metaValue, rowsToState } from './rows';
 const LEGACY_KEY = 'aura.data';
 const LEGACY_BACKUP_KEY = 'aura.data.backup';
 
+/** The name and calorie goals as earlier versions kept them, on this device. */
 function legacyPrefs(): LegacyPrefs {
+  const { eatTarget, burnTarget } = useDailyPref.getState().pref;
+  return { name: useProfile.getState().profile.name, eat: eatTarget, burn: burnTarget };
 }
 
 /** The record saved in `localStorage` by earlier versions, if there is one. */
@@ -88,9 +91,9 @@ export async function boot(): Promise<void> {
 }
 
 /**
- * The choices this device kept for itself (the theme, the timer, the Study picture, the
- * reminders) moved into the record in October 2026: whatever the record does not have yet
- * is taken from the device, which then forgets them.
+ * The choices this device kept for itself (the theme, the timer, the Study picture) moved
+ * into the record in October 2026: whatever the record does not have yet is taken from the
+ * device, which then forgets them.
  */
 function withOwnChoices(state: AppState, stored: unknown): AppState {
   const device = takeDevicePrefs();

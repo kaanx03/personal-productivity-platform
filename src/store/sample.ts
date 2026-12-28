@@ -1,5 +1,6 @@
 import { isCloud } from '../cloud/config';
-import { exportRecord } from '../db/client';
+import { forgetLeftovers } from '../cloud/sync';
+import { clearLeftovers, exportRecord } from '../db/client';
 import { isBlankRecord } from '../domain/record';
 import { isTauri } from '../lib/platform';
 import { useProfile } from '../lib/profilePref';
@@ -68,14 +69,22 @@ function forgetLocalCopies(): void {
 
 /**
  * Starts over: everything recorded is removed — with the person, so the first-run questions
- * are asked again — and so are the plain-text copies outside the database. In the desktop
- * app a copy is exported to `Documents\Aura` first, and if that fails nothing is removed.
+ * are asked again — and so are the plain-text copies outside the database, and whatever is
+ * still kept of pages the app no longer has. In the desktop app a copy is exported to
+ * `Documents\Aura` first. If either fails, the record is left as it is.
  */
 export async function startOver(): Promise<boolean> {
   // A blank record has nothing to lose, and a copy of it would only sit in the list as a
   // trap (see `isBlankRecord`).
   const blank = isBlankRecord(useAppStore.getState().data);
   if (isTauri() && !isCloud() && !blank && !(await exportRecord())) return false;
+  try {
+    if (isCloud()) await forgetLeftovers();
+    else if (isTauri()) await clearLeftovers();
+  } catch (e) {
+    console.error('Aura: could not start over', e);
+    return false;
+  }
   useAppStore.getState().wipe();
   forgetLocalCopies();
   // The name kept before it moved into the record, so it is not brought back on the next start.

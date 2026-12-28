@@ -5,7 +5,7 @@ import type { View } from '../../app/nav';
 import { cycleNow, predictedDays } from '../../domain/cycle';
 import { WEEK, addDays, dkey, pkey, today as todayFn } from '../../domain/dates';
 import { isEvening, ratingColor, ratingSeries, ratingStats } from '../../domain/days';
-import { focusOn, focusTotal, focusWeek } from '../../domain/focus';
+import { focusOn, focusTotal, focusWeek, type FocusDay } from '../../domain/focus';
 import { habitValue } from '../../domain/habits';
 import { habitsLinkedTo, plannedPerWeek, plannedWeekdays } from '../../domain/links';
 import {
@@ -17,6 +17,7 @@ import {
   workoutVolume,
   workoutsOn,
 } from '../../domain/gym';
+import { meditationDays, meditationOn } from '../../domain/meditation';
 import {
   kcalGoal,
   latestWeight,
@@ -30,7 +31,7 @@ import { dueOn } from '../../domain/weekly';
 import { smooth, stagger } from '../../lib/motion';
 import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
-import { useHabitLogs, useSteps } from './useHabitLogs';
+import { useHabitLogs, useMeditationMinutes, useSteps } from './useHabitLogs';
 
 /**
  * The rest of the day, one card per page, under the habits.
@@ -40,11 +41,16 @@ import { useHabitLogs, useSteps } from './useHabitLogs';
  * only says where things stand.
  *
  * Colour keeps its one meaning. The mood squares wear the rating's colours with the number
+ * in them; meditation, focus, training and calories are totals and records, so they are ink.
  */
 function OverviewInner({ onNavigate }: { onNavigate: (view: View) => void }) {
   const sections = useAppStore((s) => s.data.sections);
   // One card per page in use; steps live on Gym, so they go with it.
   const cards = [
+    sections.meditation &&
+      ((i: number) => (
+        <MeditationReport key="meditation" index={i} onOpen={() => onNavigate('meditation')} />
+      )),
     sections.study &&
       ((i: number) => <StudyReport key="study" index={i} onOpen={() => onNavigate('study')} />),
     sections.gym &&
@@ -77,6 +83,7 @@ function OverviewInner({ onNavigate }: { onNavigate: (view: View) => void }) {
 /**
  * One report card. The whole card is the button — a small arrow in a corner is a 24px
  * target on a 300px surface — and its text is its accessible name, so a screen reader
+ * hears the figures, not just "Study".
  */
 function Report({
   index,
@@ -128,71 +135,55 @@ function Foot({ children }: { children: React.ReactNode }) {
   return <span className="mt-auto pt-4 block text-meta text-ink-3 space-y-0.5">{children}</span>;
 }
 
-  const key = dkey(day);
+/** Minutes sat today and the week behind them: a log, so ink, and no streak. */
+function MeditationReport({ index, onOpen }: { index: number; onOpen: () => void }) {
+  const minutes = useMeditationMinutes();
+  const t = todayFn();
+  const week = focusWeek(minutes, t);
   const tx = useI18n();
+  const last = meditationDays(minutes, t, 7);
 
   return (
-      <span className="mt-4 grid grid-cols-5 gap-1.5 w-full">
-          <span key={p} className="min-w-0">
-            <span
-              className={`block h-1.5 rounded-full ${marked.has(p) ? 'bg-ink' : 'bg-surface-sunken'}`}
-            />
-            <span
-              className={`mt-1.5 block truncate font-ui text-meta ${
-                marked.has(p) ? 'text-ink' : 'text-ink-3'
-              }`}
-            >
-            </span>
-          </span>
-        ))}
-      </span>
+    <Report index={index} icon="self_improvement" title={tx.t('nav.meditation')} onOpen={onOpen}>
+      <Figure
+        value={tx.duration(meditationOn(minutes, dkey(t)))}
+        unit={tx.t('meditation.todayWord')}
+      />
+      <WeekBars week={week} peak={20} />
       <Foot>
         <span className="block">
-          {next
-                time: clockAt(next.at),
-              })
+          {tx.t('overview.thisWeek', { time: tx.duration(focusTotal(week)) })}
+        </span>
+        <span className="block">
+          {tx.t('overview.meditationDays', { n: last.filter((d) => d.minutes > 0).length })}
         </span>
       </Foot>
     </Report>
   );
 }
 
-/**
- * figure of what was said is reported.
- */
-  const period = periodAt(times, hoursOf(new Date(now)));
-  const week = thisWeekKey();
-  // Three names keep the card the height of its neighbours; the rest are counted below.
-  const shown = list.slice(0, 3);
+/** A week of minutes as seven bars, Monday first. Ink, not the ramp: time is a total. */
+function WeekBars({ week, peak }: { week: readonly FocusDay[]; peak: number }) {
   const tx = useI18n();
-
+  const top = Math.max(peak, ...week.map((d) => d.minutes));
   return (
-      {list.length ? (
-        <>
-          <Figure
-            value={
-              forNow.length && period
-                : tx.t('common.today')
-            }
-          />
-          <span className="mt-4 block w-full space-y-2">
-            {shown.map((d) => (
-              <span key={d.id} className="flex items-baseline justify-between gap-3">
-                <span className="text-body-sm text-ink truncate">{d.name}</span>
-                <span className="shrink-0 figure text-num-sm text-ink-3">
-                </span>
-              </span>
-            ))}
+    <span className="mt-4 grid grid-cols-7 gap-1.5 w-full" aria-hidden="true">
+      {week.map((d, i) => (
+        <span key={d.key} className="flex flex-col items-center gap-1">
+          <span className="relative block w-full h-10 rounded-sm bg-surface-sunken overflow-hidden">
+            <motion.span
+              className={`absolute inset-x-0 bottom-0 block ${d.current ? 'bg-ink' : 'bg-ink-3'}`}
+              initial={{ height: 0 }}
+              animate={{ height: `${(d.minutes / top) * 100}%` }}
+              transition={smooth}
+            />
           </span>
-          {list.length > shown.length ? (
-            <Foot>{tx.tn('count.more', list.length - shown.length)}</Foot>
-          ) : null}
-        </>
-      ) : (
-        <>
-        </>
-      )}
-    </Report>
+          <span className={`font-ui text-label ${d.current ? 'text-ink' : 'text-ink-3'}`}>
+            {tx.day(WEEK[i], 'min')}
+          </span>
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -202,7 +193,6 @@ function StudyReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   const activeId = useAppStore((s) => s.data.activeTopic);
   const t = todayFn();
   const week = focusWeek(focus, t);
-  const peak = Math.max(60, ...week.map((d) => d.minutes));
   const active = topics.find((x) => x.id === activeId);
   // The first study habit due today, if any — its goal is the line that matters most here.
   const habits = useAppStore((s) => s.data.habits);
@@ -214,24 +204,7 @@ function StudyReport({ index, onOpen }: { index: number; onOpen: () => void }) {
   return (
     <Report index={index} icon="menu_book" title={tx.t('overview.study')} onOpen={onOpen}>
       <Figure value={tx.duration(focusOn(focus, dkey(t)))} unit={tx.t('overview.focusedToday')} />
-      {/* The week as seven bars, Monday first. Ink, not the ramp: focus time is a total. */}
-      <span className="mt-4 grid grid-cols-7 gap-1.5 w-full" aria-hidden="true">
-        {week.map((d, i) => (
-          <span key={d.key} className="flex flex-col items-center gap-1">
-            <span className="relative block w-full h-10 rounded-sm bg-surface-sunken overflow-hidden">
-              <motion.span
-                className={`absolute inset-x-0 bottom-0 block ${d.current ? 'bg-ink' : 'bg-ink-3'}`}
-                initial={{ height: 0 }}
-                animate={{ height: `${(d.minutes / peak) * 100}%` }}
-                transition={smooth}
-              />
-            </span>
-            <span className={`font-ui text-label ${d.current ? 'text-ink' : 'text-ink-3'}`}>
-              {tx.day(WEEK[i], 'min')}
-            </span>
-          </span>
-        ))}
-      </span>
+      <WeekBars week={week} peak={60} />
       <Foot>
         <span className="block">
           {tx.t('overview.thisWeek', { time: tx.duration(focusTotal(week)) })}

@@ -1,9 +1,14 @@
 # CLAUDE.md — Aura
 
+A habit tracker, and the rest of the day around it: meditation, study, training, and
+how the day went. Desktop, local-only, Today and the sections kept as tabs in the header.
+
 ## Scope
 
 | Page / panel                | Does                                                                               |
 | --------------------------- | ---------------------------------------------------------------------------------- |
+| **Today**                   | The date, the close-the-day card, the meditation strip, the habits, a report per page. |
+| **Meditation**              | How long, Begin (a full-screen timer), the last thirty days, a day put right.      |
 | **Study**                   | The focus timer, its week, the day's topics; a picture behind it all, if wanted.   |
 | **Gym**                     | Today's workout (entered, then saved), progress, weight and steps.                 |
 | **Calories** (if kept)      | A food diary: meals, foods searched and weighed, protein/carbs/fat, the week.      |
@@ -17,6 +22,15 @@
 | _Journal_ (panel)           | Rating, and words if wanted. Yesterday's, if left open, cannot be dismissed.       |
 | _Add exercise_ (panel)      | Search + muscle filter; tick to add to the day; create your own inline.            |
 | _Settings_ (panel)          | Only the whole app's: name and plan, sections, look, your data, danger zone.       |
+| _A page's settings_ (panel) | Each on its page: Calories Goal, Timer settings, Background, archived habits.      |
+| _Setup_ (full window)       | First run: welcome, name, sections, then goal, body, activity, then plan.          |
+
+Today, in the order it is lived: `DayHeader → CloseDayCard (from 20:00) → MeditationStrip →
+HabitsView → Overview`. The timer moved to Study, weight and steps to Gym and calories to
+their own page — Today is what
+you open the app for in the morning. `Overview` sits under the habits: a report card per page in
+use (meditation, study, gym, steps, calories, mood, cycle), each a figure, its week and a
+line of what is next; the whole card opens its page, and nothing on it is edited.
 
 **The wall's shape follows the count** (`wallFor` in `HabitsView`): one habit is a single
 large card centred at up to 880px (16:9), two split the width (3:2), three stand side by
@@ -39,7 +53,26 @@ Deep work stays manual, at the owner's request, since deep work is not always st
 | Strength    | check, or `sets` / `workouts`                  | saved workouts that day, plus today's open draft |
 |             |                                                | once it has a set ("entered" is what counts)     |
 | Journalling | check, or `words`                              | the day's journal written, or its word count     |
+| Meditation  | check, or `time` / typed minutes / typed hours | the day's meditation (a check: any of it)        |
 | any photo   | counted in `steps`                             | the day's steps (Gym), whatever the photo        |
+
+`effectiveLogs` folds the page values into the logs as a **view** — the stored logs are
+untouched — taking the **larger** of manual and page per day, never the sum: before a habit
+was linked, its manual entries and the timer often recorded the same hour. Everything that
+shows a habit's value, done state or streak reads `useHabitLogs()`, not `data.logs`. On the
+card there is **no tag naming the page** — one sat beside the streak and ran into the stamp,
+and the owner had it removed. A Study-linked stepper **sets the day's focus time**
+(`setFocusOn`), and a steps-linked one **sets the day's steps** (`setSteps`), so the card
+and its page move together. **A typed value may pass the target** (`entryMax` in `links.ts`:
+a day of focus for a study habit, else 100,000): the stepper once stopped at the target, so
+12,345 steps typed on a 10,000 goal were kept as 10,000, on the Gym page too. Pressing +
+still ends at the target, where the card is done. A goal the page reached shows
+"Open Study/Gym/Journal" instead of Undo (Undo cannot un-log a workout); a journal habit's
+button is "Write journal". `useLinkedCompletion` (in `App`) raises the stamp — and, off
+Today, a toast — when a page finishes one. The form says a habit will link on the preview
+photo, not as a new line, so picking a picture never moves the fields. The Study page shows
+its linked goals under the headline (ramp bar: progress toward a target); the Gym hero
+counts "of N planned days" from the gym habits' days.
 
 **"Times a week, any days"** (`Habit.perWeek`, 1–6; `domain/weekly.ts`, kept apart from the
 ported `habits.ts`): the form's Days field offers On set days · Times a week. A weekly
@@ -60,6 +93,22 @@ until that day came. A habit always has at least one day (the form requires it).
 **Last 7 days**: press a day to mark or unmark it; a day its page filled is shown done and
 locked ("From Gym").
 
+**Insights** (`domain/insights.ts`, `features/mood/Insights`, on Mood): over the last 90
+days, the average rating of days with vs without training, 2h+ focus, meditation,
+most habits done, and each habit — kept only with at least 3 days on each side and a
+difference of 0.3 or more, identical splits said once, the largest four shown, plus the
+best weekday when it stands out. Ink, not the ramp, and worded as what went together,
+never as a cause.
+
+**The owner reversed the single-screen rule in September 2026**, and brought back the 1–5
+day rating and the journal, in new forms: the rating wears the ramp's five colours, and a
+day left open is asked for on start (see _The day's close_ below). Pages are header tabs, not a sidebar.
+
+**The owner replaced a section with Meditation in December 2026**: the page that stood
+second in the header, everything that hung off it, its city, its reminders and its
+notifications are gone, code, assets and text alike. Do not bring any of it back. What
+an older account holds of it is in _Data model_.
+
 **Still removed — do not reintroduce:** cravings and seals (milestone badges) from the old
 quitting feature (its currency came back, as a choice on the Quit sheet, at the owner's
 request), the Progress/calendar screen, the sidebar, and the separate Habits management
@@ -76,6 +125,24 @@ authenticator code each person's choice. What follows about "no accounts, no ser
 "the owner alone" describes the app before that, which is still what runs when the app is
 built without its Supabase settings.
 
+**A personal app, used by the owner alone** (September 2026): no accounts, no server,
+nothing of the record leaves the computer. One request goes out, and it carries none of
+it: from October 2026, the words typed into the food search, to Open Food Facts for packaged products (see
+_The Calories page_; the owner chose it over a list kept in the app alone). The plan being built, in phases: the record holds the
+person and their sections (done), a first-run setup that builds a
+calorie plan and suggests habits (done), a Cycle page for women (done), and the Quit tab (done) — then one
+package for the owner's own use (there is no distribution). Pages are **sections** a person keeps on or off (`data.sections`): Today always,
+then Meditation, Study, Gym, Calories, Mood, Cycle, Quit. A section turned off takes
+its tab and its Today card with it; nothing recorded is deleted.
+
+**Each page's settings are on that page** (the owner, October 2026; the Study background
+was the first). Settings, from the header, holds only what is about the whole app: the
+person and the plan, the sections, the look, the record, the danger zone. The rest opens
+from the page it belongs to, in a sheet laid out as Settings is (`SettingRow`): **Goal** on the Calories hero
+(the day's calories and the grams they split into), **Timer settings** and **Background**
+under the timer, and the archived habits under the wall on Today. A new page setting goes
+on its page, not into Settings. The Quit sheet's currency was already there.
+
 **Desktop widgets were removed at the owner's request (September 2026)** — the widget
 windows, their tray submenu, the cross-window events and the widget capability are gone,
 and `main.tsx` clears the leftover `aura.widgets` / `aura.widget.pos.*` keys once. Do not
@@ -87,6 +154,11 @@ bring them back without asking.
    picture. While the goal is open the image is dimmed and desaturated with the numbers
    over it; finishing restores it in full and presses a stamp across the card. That single
    transition is the payoff, so nothing else on the screen is allowed to compete with it.
+2. **Colour means one thing: progress.** The interface is achromatic — warm paper, warm
+   ink, and a near-black for actions. The only palette is a five-step ramp (red → deep
+   green) keyed to how close something is to its goal: a habit, a
+   subject's topics — and, at a different scale, how good a day was. Because the UI adds
+   no hue of its own, a glance at a screen is a glance at progress.
 3. **No browser defaults.** Native number spinners are off globally; values change through
    `Stepper`, which holds to repeat and accepts typing. Focus is a halo, never an outline.
 
@@ -101,7 +173,6 @@ bring them back without asking.
 | State           | Zustand                                                                   |
 | Animation       | Motion (`motion/react`) — springs and layout animation                    |
 | Database        | SQLite via `@tauri-apps/plugin-sql` + SQL migration files (`src-tauri`)   |
-| Notifications   | `tauri-plugin-notification` (approved September 2026)                     |
 | Tray            | Tauri's own `tray-icon` feature — no extra crate                          |
 | Single instance | `tauri-plugin-single-instance` (approved September 2026)                  |
 | Cloud           | Supabase (Postgres + RLS, Auth with TOTP, Realtime, Edge Functions) via `@supabase/supabase-js` (approved October 2026); the CLI through `npx supabase` |
@@ -124,12 +195,15 @@ src/
 ├─ app/                 # App.tsx (view + sheet state, theme), Header (tabs), BottomNav (a phone's pages),
 │                       #   SaveStatus (the cloud in the header), nav.ts, useTray
 ├─ components/ui/       # Button, Field (+TextArea), Select, Stepper, Panel, SettingRow, TrendChart, AnimatedNumber, AutoHeight, Toast, Icon,
+│                       #   focusTrap (Tab kept inside the dialog on top: a sheet, a meditation)
 ├─ features/
 │  ├─ auth/             # CloudGate (sign-in → code → record → App), SignIn, TwoFactor
 │  │                    #   (Enroll, Verify), SignUp, EmailCode (the emailed code), Recover
 │  │                    #   (Forgot, NewPassword), Vault (the recovery key shown, unlock), AuthShell
 │  ├─ habits/           # TodayPage, DayHeader, HabitsView (the wall), HabitCard, HabitPanel, Overview,
 │  │                    #   ArchivedPanel, useHabitLogs (effective logs), useLinkedCompletion
+│  ├─ meditation/       # MeditationStrip (on Today), MeditationPage, MeditationSession (the full-screen
+│  │                    #   timer), session (the sitting, in memory, above the pages)
 │  ├─ focus/            # StudyPage = FocusTimer + FocusWeek + Topics + StudyGoals; timerStore (the
 │  │                    #   session, above the pages), useFocusTimer + useTimerEngine, FocusChip,
 │  │                    #   TimerPanel, BackgroundPanel (StudyBackdrop and the sheet), useStudyPicture
@@ -152,6 +226,7 @@ src/
 │  ├─ duration.ts       # the `time` unit: minutes in, `1h 30m` out
 │  ├─ pomodoro.ts       # phases, clock, nextPhase, settings clamping
 │  ├─ focus.ts          # the focus week: weekStart, focusWeek, totals
+│  ├─ meditation.ts     # minutes a day: lengths, effectiveMeditation, meditationDays, stats; the sitting
 │  ├─ nutrition.ts      # day totals (kcal and macros), kcalGoal, the kcal week, weight series
 │  ├─ food.ts           # foods: the kept list's rows, searchFoods, foodFromOff, amountOf, slotAt, recentEntries
 │  ├─ micros.ts         # vitamins and minerals: MICROS (units, daily values), from the file or OFF, microsFor
@@ -168,6 +243,7 @@ src/
 │  ├─ chart.ts          # smooth path + gridline scale, for the hand-drawn area chart
 │  ├─ contrast.ts       # WCAG luminance and contrast — the palette is tested against it
 │  ├─ format.ts         # num, money, pct, decimalsForStep, numberDraft / numberFrom (typed numbers)
+│  ├─ profile.ts        # the person, sections, goals, cycle, quits — defaults, limits, read back safely
 │  ├─ plan.ts           # the calorie plan: Mifflin–St Jeor, activity factors, eat by goal, macroTargets, pace
 │  ├─ presets.ts        # the habits the setup suggests, and which to offer and tick
 │  ├─ picture.ts        # a picture someone adds: fitWithin (the size kept), coverCrop (the thumb)
@@ -183,10 +259,12 @@ src/
 │                       #   normalize (a record read back made whole; the db and cloud code import it,
 │                       #   not the store)
 ├─ i18n/                # en.ts (every string), index.ts (useI18n, i18n, t, tn), i18n.test.ts
+├─ lib/                 # platform.ts (every Tauri call), motion.ts, bell (a meditation's, made in Web Audio),
 │                       #   openFoodFacts (packaged foods, searched online, spaced out),
 │                       #   ownBackgrounds (Study pictures one adds: the account's bucket, or IndexedDB),
 │                       #   deviceStore (one device's small things: storage, or memory with an account),
 │                       #   devicePrefs (old device choices, read once), usePhone (below `md`),
+│                       #   timerPref, studyBgPref, themePref (views over `prefs`), useMinute, toast,
 │                       #   haptics (a vibration, the browser's or the phone's), android (every Capacitor call),
 │                       #   loadOnce (a chunk read once, and read again if it failed)
 └─ styles/              # index.css (system), fonts.css (GT Standard faces), tokens.test.ts
@@ -194,6 +272,9 @@ src/
 
 ## Rules
 
+1. **Scope is Today plus the sections** — Meditation, Study, Gym, Calories, Mood, Cycle, Quit — as header tabs (`navFor(sections)`), plus panels. A
+   page beyond these needs a conversation first. Navigation is state in `App`, not a
+   router (no dependency for it).
 2. **UI language is English**, short and plain. No decorative labels, no needless
    subtitles, no quotes. No interface text is written in a component — it is a key in
    `src/i18n/en.ts` (see _Interface text_).
@@ -227,6 +308,11 @@ src/
     slide jumped to the new place, swung back toward the old one and sprang forward again
     (the workout templates did this). Motion animates a wrapper; `.pressable` stays on the
     button inside.
+12. **`backdrop-filter` only on a few small, still elements — never on anything sticky or
+    full-width.** It was once on the header, the panel scrim, every stepper button and
+    every card's edit button: about fourteen layers, one of them a sticky 12px blur
+    re-blurring the page on every scroll frame. That measured **119 ms average frame time,
+    380 ms at worst, 6 dropped**; removing it gave 7 ms and none dropped. The rule is about sticky and full-viewport, not about the property.
 13. **Animate only transform and opacity on a big surface — and not `scale` on one that
     clips.** The panel is rounded, `overflow-hidden`, and carries an 80px-blur shadow;
     scaling it made the compositor re-rasterize the clip and the shadow every step. Cold
@@ -260,6 +346,12 @@ src/
 
 ## Design checks
 
+A full audit of every page (sample and empty data, at 1440, 1024 and 768 wide) against
+WCAG 2.2 AA and the usual heuristics found secondary text failing contrast everywhere,
+keyboard focus invisible on primary buttons, a 23px target, a grid
+clipped at 768px, inconsistent card radii, and one-press deletes. All fixed; these are the
+rules that keep them fixed:
+
 - **Contrast is tested.** `styles/tokens.test.ts` reads the neutrals from `index.css` and
   fails if any text token (`ink` … `ink-4`) drops under 4.5:1 on `canvas`, `surface` or
   `surface-sunken`, in either theme, or if a ramp step's `on` colour does. Change a grey,
@@ -274,9 +366,10 @@ src/
 - **One `h1` per page**; cards take `title-md`, sections `title-lg`.
 - **Cards are `rounded-md` with `p-6 md:p-7`**; heroes are `rounded-lg`. Grid gaps are
   `gap-5`, page sections `space-y-section`.
+- **Nothing scrolls sideways at 768px.** A wide grid shows fewer columns instead.
 - **A box that scrolls inside a card shows that it does** (`.scroll-inset`: a slim rail and
   thumb, clipped inside a transparent border so they sit on any card, the gutter kept so
-  rows never move). The meal lists, the set tables, Records, the past cycles, the lift
+  rows never move). The meal lists, the set tables, the past cycles, the lift
   sessions and the copies all wear it. They used `no-scrollbar` or the page's own bar;
   hidden, the owner asked how anyone would know a fifth food was there. A strip that
   scrolls sideways (the tabs, the lift pills) keeps `no-scrollbar`. Playwright's headless
@@ -312,6 +405,18 @@ size and a name, checks overflow and headings, and tabs through each page for fo
 
 `tailwind.config.ts` is the single source. Do not hard-code a colour, size, radius, or
 duration that is not in it.
+
+Every neutral (canvas, surfaces, ink, action, `on-action`) is a CSS variable holding an
+RGB triplet, defined in `index.css` and read as `rgb(var(--c-…) / <alpha-value>)` (the
+four surfaces times `--a-surface` as well, which only `.glass` sets: the Study page over its
+picture). That is
+what dark mode is: `App` sets `data-theme="night"` on `<html>`, and the same components —
+cards, steppers, sheets, the header — invert with it.
+So: text on `bg-action` is `text-on-action`, never `text-white`; an SVG fill that should
+follow ink uses `style={{ stopColor: 'rgb(var(--c-ink))' }}`. A white pane over a photograph
+— a habit's Mark done — is white in both themes, so its text is
+`text-on-white` (defined once, never redefined at night), not `text-ink`: at night ink is
+bone-white, and Mark done read white on white.
 
 ### Typography — GT Standard
 
@@ -350,6 +455,22 @@ for Turkish, left with it.
 - `action` is near-black and is the only thing that says "press this". **Never add an
   accent hue.**
 - `danger` is the single red, for destructive actions only.
+- **`scale.0`–`scale.5`** is the ramp, defined in `domain/scale.ts`. `bandOf(ratio)` maps
+  progress to a band: 0 is untouched, 5 is only ever a finished goal. It colours the habit
+  bars, the day header and a subject's completion bar — each is progress toward a count or
+  a set.  The day rating (1–5) wears `scale.1`–`scale.5` and
+  always carries its word (`rating.1`–`rating.5`). Everything else is ink on purpose: the focus
+  timer and its week, the weight, steps and calories cards, meditation, lift progress. Those are totals, records and effort, not progress toward a goal,
+  and lending them the ramp would make its one sentence untrue. A heavier bench is a
+  signed number (`+12.5 kg`), not a green one. Step 1 was deepened to `#c4473f` so white
+  text on it clears 4.5:1, and step 4 takes dark text — white on that green was 3:1.
+  **One exception, the owner's call:** in `RatingPicker`, in the mood week on Today, and
+  on a journal entry on Mood (the word alone there: "2 Poor" said it twice),
+  a rating's number (and the picker's word) is always white, on every colour, with a soft
+  text shadow — dark text on some and white on others read as inconsistent. White on the
+  orange and yellow steps is under 3:1 on its own; the shadow is what carries it. The mood
+  week's numbers stay their small size: enlarging them to pass as large text was tried and
+  the owner rejected it outright. Everywhere else the `on` colours still apply.
 - **Night** (`data-theme="night"`) is the same warm neutrals inverted. Still achromatic. The
   Gym page was night-dark in either mode until September 2026; the owner wanted it to
   follow the mode, so no page has a theme of its own any more (its hero is a photograph
@@ -463,6 +584,31 @@ cut and show as words; they are `history` and `mobile_vibrate`.
 
 ## Photography
 
+- Sources live in `images/`, are never shipped, and are matched to categories by file name
+  (aliases in `scripts/optimize-images.ps1`). `pnpm images` downscales and compresses them
+  into `src/assets/backgrounds/`, in four sizes: `heroes/` at 1920, `categories/` at 1000
+  for the cards, `thumbs/` at 128 for the picker, and `strips/` — the heroes cut to an 8:1
+  band for the strip on Today, since it is never taller than ~180px and the full 3:2 frame
+  would decode several times the pixels it draws. `-Aspect` crops a band rather than
+  squashing, and `$StripFocus` says where in each frame to take it from: the night photo's
+  peaks sit in its lower third, so a centre crop left them jammed against the bottom edge.
+  The crop is deliberately no tighter than 5:1 — crop harder and `object-cover` trims the
+  sides again at render time, with nothing left either side of the subject to give. A fifth
+  set, `quits/`, is the Quit sheet's photos (`images/quit-<kind>.jpg`) at 320px cut to 4:3
+  (`$QuitFocus` says where a tall one's subject is), and `quit-cards/`, the same at 960px
+  for the back of a card on the Quit page. Then the Study page's backgrounds:
+  every `images/study-<n>` becomes `study/` at up to 1920px (a frame taller than square
+  would be cut to one; a wide one is kept whole, since the page is never taller than it is
+  wide) and `study-thumbs/` at 360px, 4:3, for the picker. **The script turns a picture the
+  way its EXIF says** (System.Drawing does not, a browser does): four of the backgrounds
+  were landscape frames stored on their side, and came out cut and sideways. A JPEG kept at
+  its own size and frame, and not turned, is copied rather than encoded again when encoding
+  would only make it larger.
+  The script takes `-SourceDir` and
+  `-OutDir`; `$PSScriptRoot` is empty when pnpm invokes it, so pass them if it fails.
+- Every key in `CATEGORIES` has an image; a missing one falls back to `default`, as does a
+  category an older record holds and the app no longer has.
+  The habit form's picture grid is five across on a phone and eight from `sm`, and offers the pictures that tie a habit to something first (`TIED`: studying, strength, walking, journal, meditation), then the rest. **Picking the walking picture makes the habit a count in `steps`** (target 10,000; the owner, October 2026), which is what links it to the Gym's steps, and the preview says so ("Linked to your steps on the Gym page"). Only the press does it: opening a habit leaves its unit alone.
 - **The welcome** (`Intro`) has one photograph, optional: `images/welcome.jpg` (or
   `intro`/`cover`) becomes `welcome/` at 1920. It fills the left half of the window at full
   height, so it is cropped to a portrait-ish frame: a subject in the middle third survives.
@@ -470,9 +616,38 @@ cut and show as words; they are `history` and `mobile_vibrate`.
   `72% 60%` so the cabin stays in frame (`welcomePhoto`). No text is set over it.
 - Legibility is non-negotiable: each card photo sits under an upward scrim and is
   desaturated while the goal is open. Text on a card must clear 4.5:1 — check it.
+- The time-of-day photographs appear behind the meditation strip on Today and follow the
+  clock (`stripImage(timeOfDay(now))`). The Meditation hero is the meditation habit's own
+  photo, in colour, cut to a 2.4:1 band at 1920 (`meditation/`, `meditationHero`), under a
+  scrim darker on the left where the words are; the hero is at least 320px tall from `md`,
+  or the sitting figure loses its head. The Gym hero uses the strength photo in black and white. **The Calories
+  hero is in colour, with a photograph of its own** (`images/calories.jpeg`, a table from
+  above, the owner's pick; `calories/` at 1920 cut to a 2.4:1 band a little below the
+  middle, `caloriesHero`, falling back to the nutrition photo, which a food habit's card
+  keeps). It was the nutrition photo in grey, so darkened the owner found the page without
+  a colour anywhere; its scrim now runs from 74% on the left, where the words are, to 30%
+  on the right, and every word still clears 4.5:1 (lowest 6.0).
 - See [images/README.md](images/README.md) for the category list and the style brief.
 
 ## Data model
+
+The schema is `src-tauri/migrations/0001_init.sql`, one table per kind of entry: `habits`
+(with `per_week`, `archived`, `sort`), `habit_logs`, `focus_log`, `topics`, `meals`, `burns`, `weights`, `exercises`,
+`programs`, `workouts` (exercises as JSON), `days`, and `meta`
+for the single values (since, activeTopic, workoutDraft, sample). Lists that keep an order
+carry `sort`. A new column or table is a new numbered migration, never an edit to 0001.
+`0002_personal.sql` adds `cycle_log`, `quits` and `quit_resets`; the person (`profile`),
+`sections` and `goals` are `meta` rows. `0003_steps.sql` adds `steps` (one count a
+day); `0004_quit_kind.sql` a quit's `kind`; `0005_meal_details.sql` a meal entry's
+`protein`, `fat`, `carbs`, `grams`, `portion`, `food` and `slot` (October 2026; each its
+own migration, so one that has run is never edited to add the next); `0006_meditation.sql`
+`meditation_log` (one total a day). **0001 to 0006 were rewritten once, in December 2026**, at
+the owner's word, when no file was left to open: a migration that has run is checked by its
+hash, so an `aura.db` from before then does not open (a saved copy still can, through Go back
+to a copy, which runs none), and it is not to be done again. The two Supabase migrations that say `select 1` are kept for their version numbers,
+which the project has on record. The `prefs` meta row holds the choices that follow the person. **A file that has run a migration cannot be
+opened by a build that does not know it** (sqlx `VersionMissing`): never run an older
+installer over a newer record — which is why development has its own identifier.
 
 **The record is a SQLite file** — `aura.db` in the app's config folder (on Windows
 `%APPDATA%\com.aura.desktop`), not the WebView's `localStorage`, which a cleared cache or a
@@ -499,7 +674,7 @@ into the program.
   deleting it.
 - **One writer.** Only the main window writes the database, and only one copy of the app
   runs (`tauri-plugin-single-instance`: a second launch shows the first one's window).
-  There is one window; its capability (`capabilities/main.json`) is SQL, notifications and
+  There is one window; its capability (`capabilities/main.json`) is SQL and
   the core defaults.
 - **Backups**: once a day — checked on start and then hourly, since the app lives in the
   tray for days — the WAL is checkpointed and `backup_db` (a Rust command, std only)
@@ -573,10 +748,25 @@ into the program.
 `normalizeState` fills every missing field on read — from a database written by an older
 version as much as from an old save. A fresh install starts empty.
 
+Added after `v: 3`, all additive: `burned`, `topics`,
+`activeTopic`, `exercises` (seeded from `EXERCISE_LIBRARY`; an older list gets new library
+entries through `mergeLibrary`), `programs` (saved plans: a name and an exercise list),
+`workouts` (`[{ id, date, name, exercises: [{ exerciseId, sets: [{ kg, reps }] }], savedAt }]`),
+`workoutDraft` (the workout being entered, or null), `days`
+(`days[dateKey] = { rating 1–5, text, closedAt }`) and `since` (the first day the app ran).
+
 `lifts` is **no longer stored**. It was `lifts[dateKey] = [{ exerciseId, sets, reps, kg }]`,
 written set by set; `normalizeState` turns an old save's `lifts` into one saved workout per
 day (`workoutsFromLifts`). The `LiftMap` shape lives on as a view — `liftsOf(workouts)` —
 because progress, the week and the hero all read it.
+
+`perWeek` and `archived` on a habit were added in September 2026, both additive.
+
+**What an account from before holds of the section Meditation replaced** is neither read nor
+written, and not deleted by itself: its rows open to a table the app does not know
+(`UnknownRowError`, `isKnownRow`), are set aside by name and left where they are. **Start over removes them** with everything
+else (`clearLeftovers` in `db/client.ts`, `forgetLeftovers` in `cloud/sync.ts`), and
+removes nothing at all if that fails.
 
 `step` is how much one press adds when logging, and it comes from the unit preset in
 `domain/units.ts` — **the form never asks for it.** A field called "Step" sitting under a
@@ -587,6 +777,30 @@ by 1.
 displayed through `formatDuration` — `45m`, `1h 30m`, `6h` — including inside `Stepper`,
 which takes a `format` for the display and an `editUnit` (`min`) for the raw field.
 Anything comparing against it goes through `isTimeUnit`, which is case-insensitive.
+
+`focus[dateKey] = minutes`, `meals[dateKey] = [{id,
+label, kcal}]` and `weights[dateKey] = kg` were all added after `v: 3` shipped. Each is
+additive, so the version has not moved — a backup written without one reads back empty
+rather than failing.
+
+**What is personal is in the record; what is about this machine is not.** The person
+(`profile`: first and last name, and from the setup sex, birth year, height, activity,
+goal, target weight, `setupDone`), the `sections` in use and the calorie `goals`
+are in `AppState`, checked by `domain/profile.ts` on every read and set, so
+a backup or an exported copy carries all of it. They used to be device preferences
+(`lib/profilePref.ts`, `lib/dailyPref.ts`); the first start on this version brings them over
+where the record has none (`store/legacyPrefs.ts`), and those modules now only serve that.
+The "welcome seen" flag went with the Welcome sheet; `profile.setupDone` is what is asked.
+The phase lengths, the theme, the Study picture, and a meditation's length, bell and
+vibration are **in the record too** (`prefs`, October 2026, `domain/prefs.ts`):
+they were each device's own, in `localStorage`; the first start on this version takes what
+a device had where the record has nothing (`withDevicePrefs`, `lib/devicePrefs.ts`) and
+removes it from the device. `lib/themePref`, `timerPref` and `studyBgPref`
+keep their old shape as views over the record.
+
+**Meditation, calories, weight and lifts are logs, not habits.** No ramp, no
+streak, no colour, and nothing turns red when a target is passed — going over is
+information, and the judgement is the user's.
 
 **Calories have one goal, to eat** (`goals.eat`), set by the plan and by Goal on the
 Calories hero (`CalorieGoalPanel`), split
@@ -687,10 +901,36 @@ meal cards, totals, removals and the food sheet (titled with the day) are that d
 (`addMeal`/`removeMeal` take a `dateKey`; never a day still to come). The page is on today
 again at midnight, as every page is.
 
+**Midnight.** Nothing is ever wiped: every log is keyed by date, so a new day simply starts
+empty and yesterday stays under its own key. What has to happen at midnight is that the UI
+notices — `App` keys the page on `view:dayKey` (`dayKey` ticks every minute), so the page
+remounts when the date rolls over and the habit wall and every "today" figure
+start the new day. The focus timer and a meditation are not in any page's state (see
+_Study_, _Meditation_), so either carries on across midnight. Topics do not turn over (they stay
+until removed), a quit counts one more day, and an open workout keeps its own date (the
+editor names the day when it is not today; saved, it goes to that day). Checked October
+2026 on a running browser clock set just past twelve: every tab opens on the new day,
+yesterday's meals and rating are kept, and an unrated yesterday is asked for.
+(Playwright's `clock.fastForward` across midnight left the page transition half done; that
+is the fake clock firing every timer at once, not the app: use `setSystemTime` and let the
+minute check run.)
+
 **Name and greeting.** The first name (`profile.firstName`, used as typed, max 40) turns
 Today's eyebrow into "Good morning, Kaan · Monday, 28 September" (`dayPart` in `domain/dates.ts`: morning
 5–12, afternoon 12–17, evening otherwise — "good night" is a goodbye; the words are
 `greet.*`). The name is asked by the first-run setup and can be changed in Settings.
+
+**The first-run setup** (`features/setup/SetupFlow`, September 2026; it replaced the
+Welcome sheet). A full window in place of the pages — no router — while
+`profile.setupDone` is false: on a fresh install, after Start over, and once on a record
+from before it (the name comes filled in). One question a step, and **nothing asked that
+the answers make pointless** — in the owner's order (September 2026): name (under the
+welcome), then **what will be used** (the sections), and from those: the **goal** only with
+Gym or Calories — lose · stay · build muscle, and "none of these" only for the Gym alone,
+since the Calories page is planned from a goal — then, for a goal about weight, the
+**body** (sex, age, height) and the **activity** (five levels); then the plan and the suggested habits (without a weight goal,
+just the habits). `stepsFor` makes the list from the answers; only later steps come or go,
+so the step on screen never moves. There is no Skip.
 
 - **The welcome comes first** (`features/setup/Intro`, the owner's request, October 2026),
   on the first run only, outside the step count: what Aura is and the promise it keeps.
@@ -698,6 +938,15 @@ Today's eyebrow into "Good morning, Kaan · Monday, 28 September" (`dayPart` in 
   for your days."), a line, three points (Private · Works offline · Yours to keep) and
   Get started, which cross-fades into the name step. The words rise in one after another;
   the photograph only fades (rule 13). Changing details from Settings never shows it.
+- **Nothing appears or vanishes in one frame.** Under a weight goal the goal step folds open
+  (`Reveal`: height and opacity on `smooth`, in and out) the weight now, and — to lose or
+  to build — the target and the weeks, which fade in and out where they stand when the
+  goal changes. The step count follows the answers the same way (`Progress`): each segment
+  is keyed on its step, one that comes grows in where it belongs (`flexGrow` and its margin)
+  and one that goes shrinks away, and "Step 2 of 5" rolls to its new figure. Back never loses an
+  answer, and **nothing is written until the last step**: the person, the calorie goals from
+  the plan, the sections, the weight as today's reading (only if it is new) and the
+  habits left ticked. Yesterday's required journal waits until the setup is through.
 
 - **The plan** (`domain/plan.ts`, pure, tested): Mifflin–St Jeor at rest, times the usual
   activity factor (1.2 … 1.9) for the day; eat 500 under it to lose (never under the
@@ -742,7 +991,10 @@ second typeface they needed. No library:
   backslash in `Documents\\Aura`.
 - In a component, `const tx = useI18n()` — `t`, `tn` (counted), `num`, `fixed`, `duration`,
   `longDate`, `shortDate`, `monthYear`, `day` (a weekday by `getDay()`). Outside React
-  (toasts, reminders), `i18n()` or `t()`.
+  (toasts), `i18n()` or `t()`.
+- **The domain formats, it does not word.** Sentences live in `en.ts`; the domain returns
+  facts (`dayPart`, bands, ids) and the formatting helpers. An insight's
+  `what` is the one phrase the domain words itself.
 - **What is recorded stays as typed** — habit, topic and exercise names, units, the
   sample data. A leftover `aura.lang` preference is cleared once on start (`main.tsx`).
 - **No em dash (—) in anything the interface shows** (the owner's call, October 2026):
@@ -860,8 +1112,38 @@ list every lift down the left side, so each new exercise made the card a row tal
 Changes are first-to-latest. A single session or a single weigh-in is drawn as a point
 with its value, never an empty box.
 
-- **Today's overview card** says what to say now (or today's), with no figure of what was
-  said.
+**Meditation** (`domain/meditation.ts`, `features/meditation`, December 2026). Minutes sat,
+one total a day (`meditation[dateKey]`, `meditation_log`). A log like focus time: ink, no
+streak, no goal, nothing that turns red.
+
+- **The strip on Today** (`MeditationStrip`): what was sat today, the last seven days as a
+  line of dashes, **Begin** for the length last chosen, and an arrow to the page.
+- **The page**: a photo hero with today's figure, the length (5, 10, 15, 20 or 30 minutes,
+  `MEDITATION_LENGTHS`, kept in `prefs.meditationMinutes`) and Begin; then the last thirty
+  days: the minutes in all, the days with any, the longest day, and a bar a day. The pencil,
+  or a press on one of the last seven bars, puts a day right (`DayCorrection`, five minutes
+  a press), for a sitting without the timer.
+- **The meditation itself** (`MeditationSession`, portalled, over everything but toasts):
+  the time left in a ring that closes, and behind it a disc that swells for four seconds
+  and settles for six (`.breathe`, a CSS loop of `scale` alone, held still while paused).
+  Pause, a cross to leave, and two switches: the bell and the vibration. The screen is kept
+  awake (Wake Lock). The sitting holds a deadline, not a counter, as the focus timer does,
+  and lives above the pages (`session.ts`, zustand in memory). **Leaving early keeps the
+  whole minutes sat** and says so; running out rings, vibrates, and shows what was sat with
+  Again and Close. Its minutes go to the day it began. While it fades out it shows the
+  sitting it had (`kept` in `Screen`) and takes no press: read straight from the store, a
+  tap during the fade once took a page down.
+- **The bell** (`lib/bell.ts`) is made in Web Audio, four sine partials, no sound file. The
+  first ring must come from a press (Begin); the audio is suspended once it has died away.
+  The **vibration** (`lib/haptics.ts`, `prefs.haptics`) is 35 ms at the start and three
+  pulses at the end; 8 ms was never felt on the owner's Xiaomi. Each switch gives one at
+  once as it is turned on.
+- **A meditation habit** (the Meditation photo) fills from the page (`links.ts`), and its
+  stepper sets the day's minutes. **Both ways, always**, as steps are: the page, the strip
+  and the report read `useMeditationMinutes()`, the minutes with a timed habit's own entry
+  folded in where larger (`effectiveMeditation`), and `setMeditation` clears that entry for
+  the day. A habit only ticked by hand says it was done, not for how long, so it adds no
+  minutes and its tick stays.
 
 **Cycle** (`domain/cycle.ts`, `features/cycle`, September 2026). A section like the others,
 off by default: picked in the setup with the others (a man choosing it has it turned off
@@ -936,8 +1218,16 @@ reminder or a toast off its page; a person meets it when they go looking.
 - Ink throughout: a run of days is a record, not progress toward a goal, and there are no
   milestones to chase. The sample has two quits, one on its third try.
 
+**The window.** 1280×840 with `preventOverflow`: at 150% on a 1080p laptop the work area is
+about 1280×672, and centring the full height put the title bar above the screen. The CSP is
+set (`tauri.conf.json`, with a looser `devCsp` for Vite); nothing is loaded from outside the
+bundle, and `connect-src` allows one host, Open Food Facts'
+(the food search) — a new external source means changing it. `img-src` allows `blob:`
+for the Study backgrounds a person adds (made on this machine). In the installed app the WebView's own
+context menu (outside text fields) and F5 / Ctrl+R are off (`main.tsx`).
+
 **Tray.** Closing the main window hides it; the app stays in the tray (Open Aura ·
-Quit), so the reminders keep working. Quit asks the page to write what is
+Quit), so a focus session keeps running. Quit asks the page to write what is
 pending, then exits (Rust exits anyway after 1.5 s).
 
 **Study.** The topic marked **Studying** is the one focus time goes to (`activeTopic`);
@@ -1190,6 +1480,17 @@ record in a browser).
   `npx supabase db dump --linked --data-only` from this computer makes one.
 - The desktop's CSP allows only the project (`gkisuqxyjjuevtothxqe.supabase.co`, https and
   wss) and the local stack in `devCsp`.
+- **Nothing of the record stays on the device** (the brief's rule; October 2026). The session
+  (`aura.session`) is the one key in the browser's storage, and the record's data key the one
+  thing in IndexedDB (`aura-keys`, until signing out). The choices are in the record
+  (`prefs`). What belongs to one device goes through `lib/deviceStore`: the browser's
+  storage without an account, **memory only** with one: a journal entry being typed, the focus timer's
+  running session (closing the page mid-focus asks first). `clearLeftBehind` removes what
+  earlier versions left in storage once the record opens from the account. The pictures of
+  one's own are in the private `pictures` bucket (`cloud/pictures.ts`; each person's own
+  folder, behind `mfa_ok()`, sealed, 4 MB; pgTAP holds it), only their thumbs fetched for the picker; a device's
+  old IndexedDB ones are sent up once and the database removed. Every request to the
+  project is `cache: 'no-store'`. No service worker: nothing is kept for offline.
 
 ## Phones
 
@@ -1222,6 +1523,9 @@ app, see below); everything here is **below `md` only**, so the desktop window i
   changed with each swipe re-rendered the whole Gym as the swipe ended. The Study page's
   picture goes under it while it waits beside (`StudyPictureLayer`). Measured at a sixth of
   the speed: no frame of a drag over 30 ms.
+- **Nothing on a page moves because of a swipe** (the owner, October 2026: text dropped a
+  line and came back, cards grew and shrank, rows slid in, after every swipe).
+  What it took, and must stay:
   - **The track clips across** (`overflow-x: clip`). The page pulled aside reached past the
     screen; the browser widened its layout to hold it (390 to 421), and the pages fixed
     beside it were laid out again at that width while the finger moved, then went back.
@@ -1259,6 +1563,11 @@ app, see below); everything here is **below `md` only**, so the desktop window i
     the page (`touch-action: pan-y` and the listeners go on `main`): a short page (Quit with
     one card) left most of the screen empty, and a swipe begun there did nothing. In a
     browser that same swipe was also Chrome's own "back", which reloaded the app.
+  - **Only a real sideways strip stops a swipe**: one that overflows across by more than
+    12 px (the lift pills, a wide set table). The meal lists overflowed by 6 px, so a swipe
+    begun on one never left the Calories page; `.scroll-inset` boxes are now
+    `overflow-x: hidden`. A control that is held or dragged (`touch-none`) still keeps a
+    swipe for itself.
   - Checked on all eight pages, each swiped into from both sides, built ahead and not, at
     full speed and a sixth of it: nothing on any page moves against its own page, during
     the drag or after it lands (a scratch Playwright script, positions taken relative to
@@ -1273,10 +1582,17 @@ app, see below); everything here is **below `md` only**, so the desktop window i
   `IconButton` at `sm`, the stepper's ±, the food remove). A control shown only on hover
   (a habit card's ⋯, a food's ×, a topic's Remove) is always shown where there is no hover
   (`[@media(hover:none)]:opacity-100`).
+- **Shapes made for a phone**: the habit wall is two to a row, 3:4 cards at `xs` (a smaller
+  figure, no percentage, the stepper without its unit, a two-thirds stamp at the top left
+  clear of the ⋯), one 16:10 card when only one is due; the meditation strip puts
+  its seven dashes on a line of their own; the Mood
+  chart labels fewer dates and never one into "Today", and a tap names a day as hover does.
 - **Less on a phone** (the owner, October 2026; each below `md` only, through `usePhone`):
   - Today: **no Overview** (the report cards; the bar at the foot reaches every page), and
     under the wall neither **Not today** nor the "archived habits" link: a habit not due
     today, or archived, is reached from the desktop.
+  - Meditation: the lengths and Begin each take the hero's width, and the month's three
+    figures are `num-md`.
   - Study: the week's three figures at `num-md` on one line, "Per day" for "Daily
     average" (it broke over two lines and the boxes stood taller than their figures). **No
     headline**: neither the "Study" eyebrow nor "Nothing focused yet today" / "2h focused
@@ -1316,6 +1632,9 @@ rules (below `md`, `usePhone`). `pnpm android` (`scripts/android.ps1`) builds it
 and writes `android/Aura_<version>.apk`; changes to the app reach the phone only with a new
 APK, installed over the old one.
 
+- **Its origin is `https://localhost`** (Capacitor's default), and the sign-in function
+  accept it: `ALLOWED_ORIGINS` on the real project lists it with the desktop's. Supabase's
+  own API and Open Food Facts answer any origin.
 - **Signed with a key of its own**, made by the first `pnpm android` in `android-signing/`
   (a PKCS12 store and its passwords, never in git). An update must be signed
   with the same key: keep a copy of that folder. Lost, the next APK is signed afresh and
@@ -1324,6 +1643,9 @@ APK, installed over the old one.
 - **Nothing of it leaves the phone**: `allowBackup` is off and the data extraction rules
   exclude everything (the session lives in the WebView's storage); the release build's
   WebView cannot be inspected from a computer; no plain http.
+- **The back button** (`lib/android.ts`, the one place Capacitor's App is called) does
+  what Escape does: the sheet or the meditation on top closes, one that must be finished
+  stays, and with nothing open the app goes to the background instead of quitting.
 - **Vibration** is the app's own plugin (`android/…/VibrationPlugin.java`, registered in
   `MainActivity`; `vibrateNative` in `lib/android.ts`, through `lib/haptics.ts`), playing
   the pattern as one waveform **as an alarm's vibration** (`USAGE_ALARM`: `VibrationAttributes`
@@ -1331,7 +1653,7 @@ APK, installed over the old one.
   Capacitor's Haptics vibrated without saying what for, and Android takes a short vibration
   like that for touch feedback: nothing was felt with the phone's touch vibration off, in
   battery saver, or on the owner's Xiaomi on silent (October 2026). An alarm's is let through
-  all three, and the counter's own switch is how it is turned off. `@capacitor/haptics` was
+  all three, and its own switch is how it is turned off. `@capacitor/haptics` was
   removed; the app's manifest asks for `VIBRATE` itself.
 - **Its look**: the launcher icons and the launch screen are the mark (`pnpm
   android-icons`, `scripts/android-icons.ps1`): a white dot on the ink, an adaptive icon
@@ -1412,6 +1734,14 @@ the network faked, everything else real), the desktop writer's batching
 (`db/client.test.ts`) and the focus timer's store (`features/focus/timerStore.test.ts`)
 are covered as well.
 
+**The Android build carries a Content-Security-Policy** (`androidCsp` in `vite.config.ts`):
+a production build that Tauri is not making (no `TAURI_ENV_PLATFORM`) gets a `<meta>` that
+lets data go only to the account (its https and wss origins, from `VITE_SUPABASE_URL`),
+and Open Food Facts. Inline scripts are allowed, since an older WebView
+gets Capacitor's bridge as one; inline styles are Motion's. A new external source means
+changing it here as well as in `tauri.conf.json`.
+The installer is unsigned: SmartScreen asks once (More info → Run anyway).
+
 The app mark is the header's dot on the `action` ink — `scripts/make-icon.ps1` draws it for
 the binary, `public/icon.svg` is the same mark for the browser tab. The window icon comes
 from the **compiled executable**, and `tauri_build::build()` replaces cargo's default
@@ -1421,5 +1751,21 @@ just keeps the Tauri logo. After `pnpm icon`, confirm the binary actually took i
 than trusting the PNGs on disk.
 
 ## Phases
+
+Phase 0 setup ✅ · Phase 1 domain ✅ · Phase 2 UI ✅ (+ pages) · Phase 3 SQLite ✅ ·
+Phase 4 backup ✅ (daily copies; no export UI) · Phase 5 desktop features — tray ✅
+(desktop widgets and notifications built, then removed); launch at login and shortcuts still to come · Phase 6 polish ·
+Phase 7 packaging — a per-user NSIS installer (`pnpm package`) ✅; code signing and
+auto-update still to come.
+
+**Cloud** (October 2026): 1 Supabase schema, RLS, sign-in with TOTP, sync, the desktop's
+move ✅ (tested locally) · 2 a section since replaced ·
+3 mobile-first and a PWA; the choices
+and pictures in the account, nothing else kept on a device ✅ · 4 Vercel, headers, docs, the
+real project ✅ · 5 the Android app ✅, and the web app on Vercel taken down (October 2026) ·
+6 open sign-up (email codes through Resend, two-step optional, Delete account) and the
+record end-to-end encrypted ✅ (19 October 2026: the real project emptied at the owner's
+word, both migrations, the settings and `delete-account` pushed, `sign-in` deleted, pgTAP
+43/43 against it; desktop and Android 0.4.0).
 
 This file is current; the original plan and prototype are in git history only.

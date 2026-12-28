@@ -25,8 +25,10 @@ import { useHabitLogs, useLinkSources } from './useHabitLogs';
 
 /**
  * The pictures in the order the sheet offers them: first the ones that tie a habit to
+ * something (the Study timer, a workout, the day's steps, the journal, meditation),
  * then the rest as `CATEGORIES` lists them (the owner's request, October 2026).
  */
+const TIED: readonly HabitCategory[] = ['studying', 'strength', 'steps', 'journal', 'meditate'];
 
 /** What the walking picture sets: a count in steps, which is what links a habit to them. */
 const STEPS_PRESET = UNIT_PRESETS.find((p) => p.unit === 'steps')!;
@@ -164,10 +166,13 @@ export function HabitPanel({
               background: 'linear-gradient(to top, rgba(10,11,14,0.88) 0%, rgba(10,11,14,0.2) 70%)',
             }}
           />
+          {link ? (
             <p
               className="absolute top-3 left-3 max-w-[calc(100%-24px)] flex items-center gap-1.5 rounded-full px-2.5 py-1 font-ui text-meta text-white"
               style={{ background: 'rgba(10,11,14,0.62)' }}
             >
+              <Icon name={LINK_ICON[link]} className="text-[14px]" />
+              <span className="truncate">{t(`linkHint.${link}`)}</span>
             </p>
           ) : null}
           <p className="absolute bottom-4 left-4 right-4 font-sans text-title-sm text-white truncate">
@@ -177,7 +182,7 @@ export function HabitPanel({
 
         <Field label={t('habit.picture')}>
           {() => (
-            // Fifteen pictures: two rows of eight in the sheet, three of five on a phone.
+            // Fourteen pictures: two rows of eight in the sheet, three of five on a phone.
             <div className="grid grid-cols-5 sm:grid-cols-8 gap-1.5">
               {PICTURES.map((c) => {
                 const img = categoryThumb(c);

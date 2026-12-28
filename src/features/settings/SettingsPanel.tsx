@@ -25,6 +25,7 @@ const cloudOn = isCloud();
 
 /** The sections Settings can turn off, in header order. */
 const SECTION_CHOICES: { section: Section; label: MessageKey }[] = [
+  { section: 'meditation', label: 'nav.meditation' },
   { section: 'study', label: 'nav.study' },
   { section: 'gym', label: 'nav.gym' },
   { section: 'calories', label: 'nav.calories' },
@@ -55,6 +56,8 @@ function detailsLine(p: Profile, tx: I18n): string {
  * "no cards": its three actions are wide rows, the easiest thing here to find and press.
  *
  * **Only what is about the whole app** (the owner, October 2026): the person, the sections,
+ * the look, and the record. Each page's own settings are on that page: how long to
+ * sit on Meditation, the calorie goal on Calories, the timer and the Study background
  * on Study, the archived habits under the wall on Today.
  */
 export function SettingsPanel({

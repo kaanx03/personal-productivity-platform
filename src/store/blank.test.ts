@@ -17,6 +17,7 @@ describe('isBlankRecord', () => {
   // A record from before the setup existed has no setup and maybe no name, but its logs.
   it('anything entered on a page is not', () => {
     const s = emptyState();
+    expect(isBlankRecord({ ...s, meditation: { '2026-10-05': 10 } })).toBe(false);
     expect(isBlankRecord({ ...s, steps: { '2026-10-05': 4000 } })).toBe(false);
     expect(isBlankRecord({ ...s, weights: { '2026-10-05': 75 } })).toBe(false);
   });

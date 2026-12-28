@@ -1,9 +1,11 @@
 import { addDays, dkey } from './dates';
 import { dayRatio, isDone, isScheduled } from './habits';
+import type { DayMap, FocusMap, Habit, LogMap, MeditationMap, Workout } from './types';
 
 /**
  * What goes with a good day.
  *
+ * For each thing the app records — training, focus time, meditation, the habits —
  * the rated days are split into those with it and those without, and the two averages
  * compared. Only differences with enough days on both sides are kept, and only ones large
  * enough to mean something; the rest is noise, and saying nothing beats saying something
@@ -31,6 +33,7 @@ export type InsightInput = {
   logs: LogMap;
   focus: FocusMap;
   workouts: readonly Workout[];
+  meditation: MeditationMap;
 };
 
 /** Days needed on each side before a comparison is worth stating. */
@@ -67,6 +70,7 @@ export function insights(input: InsightInput, today: Date, window = 90, limit = 
   if (rated.length < MIN_DAYS * 2) return [];
 
   const trained = new Set(input.workouts.map((w) => w.date));
+  const active = input.habits.filter((h) => !h.archived);
   const factors: Factor[] = [
     { id: 'trained', what: 'you trained', has: (k) => trained.has(k) },
     {
@@ -75,6 +79,9 @@ export function insights(input: InsightInput, today: Date, window = 90, limit = 
       has: (k) => (input.focus[k] ?? 0) >= FOCUS_DAY_MINUTES,
     },
     {
+      id: 'meditated',
+      what: 'you meditated',
+      has: (k) => (input.meditation[k] ?? 0) >= 1,
     },
     {
       id: 'habits',

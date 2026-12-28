@@ -15,6 +15,7 @@ import { navFor, type View } from './nav';
  * The pill is one box the width of a page's slot, moved along the bar by a transform. It was
  * a shared `layoutId`, and a layout animation has Motion measure every layout element on the
  * screen: each change of page measured the page arriving, which on a slow phone was a fifth
+ * of a second of the change (at a sixth of the speed, October 2026). A
  * transform measures nothing.
  */
 export function BottomNav({ view, onNavigate }: { view: View; onNavigate: (v: View) => void }) {

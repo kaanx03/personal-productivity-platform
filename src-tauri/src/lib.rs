@@ -47,6 +47,12 @@ fn migrations() -> Vec<Migration> {
             sql: include_str!("../migrations/0005_meal_details.sql"),
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 6,
+            description: "meditation",
+            sql: include_str!("../migrations/0006_meditation.sql"),
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
@@ -322,15 +328,14 @@ pub fn run() {
     tauri::Builder::default()
         // First, so a second launch never gets as far as opening the database. Opening Aura
         // from the Start menu while it sits in the tray used to start a second copy: two
-        // writers on one file, two timers crediting one session, every reminder twice. Now
-        // the second launch just brings the first one's window back.
+        // writers on one file, two timers crediting one session. Now the second launch just
+        // brings the first one's window back.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(
             tauri_plugin_sql::Builder::default()
                 .add_migrations(&format!("sqlite:{DB_FILE}"), migrations())
                 .build(),
         )
-        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             data_dir,
             backup_db,
@@ -383,7 +388,8 @@ pub fn run() {
             tray.build(app)?;
             Ok(())
         })
-        // reminders keep working. Quit is in the tray menu.
+        // Closing the main window hides it: the app stays in the tray, so a focus session
+        // under way still ends on time. Quit is in the tray menu.
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {

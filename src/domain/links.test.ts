@@ -58,6 +58,7 @@ const src = (over: Partial<LinkSources> = {}): LinkSources => ({
   workoutDraft: null,
   days: {},
   steps: {},
+  meditation: {},
   ...over,
 });
 
@@ -193,6 +194,22 @@ describe('linkedValue', () => {
     expect(linkOf(habit({ category: 'steps', type: 'check', unit: '' }))).toBeNull();
   });
 
+  it('reads the minutes meditated for the meditation photo', () => {
+    const sit = habit({ category: 'meditate', unit: 'time', target: 10 });
+    expect(linkOf(sit)).toBe('meditation');
+    expect(linkedValue(sit, src({ meditation: { [D]: 12 } }), D)).toBe(12);
+    expect(linkedValue(sit, src({ focus: { [D]: 90 } }), D)).toBe(0);
+    expect(entryMax(sit)).toBe(1440);
+    // To tick off: done on a day with any of it.
+    const tick = habit({ category: 'meditate', type: 'check' });
+    expect(linkedValue(tick, src({ meditation: { [D]: 5 } }), D)).toBe(1);
+    expect(doneByLink(tick, src(), D)).toBe(false);
+    // Counted in something a timer cannot give, it stays manual.
+    expect(linkOf(habit({ category: 'meditate', unit: 'breaths' }))).toBeNull();
+    const logs = effectiveLogs({}, [sit], src({ meditation: { [D]: 10 } }));
+    expect(isDone(logs, sit, D)).toBe(true);
+  });
+
   it('is zero for a manual habit', () => {
     expect(linkedValue(habit({ category: 'reading' }), src({ focus: { [D]: 90 } }), D)).toBe(0);
   });
@@ -254,6 +271,8 @@ describe('doneByLink', () => {
 });
 
 describe('reading', () => {
+  it('stays manual, whatever it is counted in', () => {
+    expect(linkOf(habit({ category: 'reading', type: 'check' }))).toBeNull();
     expect(linkOf(habit({ category: 'reading', unit: 'pages' }))).toBeNull();
   });
 });

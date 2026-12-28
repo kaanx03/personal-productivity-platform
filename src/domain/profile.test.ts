@@ -66,7 +66,9 @@ describe('normalizeSections', () => {
   });
 
   it('keeps each choice and fills what is missing', () => {
+    expect(normalizeSections({ meditation: false, cycle: true, quit: 'yes' })).toEqual({
       ...DEFAULT_SECTIONS,
+      meditation: false,
       cycle: true,
     });
   });
@@ -80,22 +82,11 @@ describe('normalizeSections and the Calories page', () => {
   });
 });
 
+describe('normalizeGoals', () => {
   it('clamps the calorie goals and falls back to the defaults', () => {
     expect(normalizeGoals({ eat: 50, burn: 99999 })).toEqual({ eat: 800, burn: 3000 });
     expect(normalizeGoals({ eat: 1849.6 })).toEqual({ eat: 1850, burn: DEFAULT_GOALS.burn });
     expect(normalizeGoals(null)).toEqual(DEFAULT_GOALS);
-  });
-
-    });
-  });
-
-    expect(
-    ).toEqual({
-      name: 'Çan',
-      area: 'Çanakkale · Türkiye',
-    });
-      lat: 52.2297,
-    });
   });
 });
 

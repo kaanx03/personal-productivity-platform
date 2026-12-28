@@ -20,7 +20,7 @@ export type { TimerStatus };
  * render now waits for the moment the countdown's second turns (`clock` rounds up, so that
  * is when the time left crosses a whole second), which is once a second and never late.
  */
-function useNow(endsAt: number | null): number {
+export function useNow(endsAt: number | null): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (endsAt === null) return;

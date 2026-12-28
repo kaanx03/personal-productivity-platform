@@ -15,6 +15,7 @@ function base(): InsightInput {
     days[key(i)] = { rating: gym ? 5 : 3, text: '', closedAt: 0 };
     if (gym) workouts.push({ id: `w${i}`, date: key(i), name: 'Push', exercises: [], savedAt: 0 });
   }
+  return { days, habits: [], logs: {}, focus: {}, workouts, meditation: {} };
 }
 
 describe('insights', () => {
@@ -32,6 +33,14 @@ describe('insights', () => {
     expect(first.diff).toBe(2);
     expect(first.withDays).toBe(10);
     expect(first.withoutDays).toBe(10);
+  });
+
+  it('weighs the days meditated against the rest', () => {
+    const input = base();
+    input.workouts = [];
+    for (let i = 0; i < 20; i += 2) input.meditation[key(i)] = 10;
+    const [first] = insights(input, TODAY);
+    expect(first).toMatchObject({ id: 'meditated', diff: 2, withDays: 10 });
   });
 
   it('leaves out a factor with too few days on one side', () => {

@@ -4,7 +4,7 @@ import type { BodyGoal, Habit, HabitCategory, HabitType, Section, Sections } fro
 /**
  * The habits the first-run setup suggests. Each is an ordinary habit once added — the
  * setup only saves typing it — and uses a photo and unit the app already knows, so the
- * study, training and journal ones link to their pages the way any such habit would.
+ * study, training, meditation and journal ones link to their pages the way any such habit would.
  *
  * Names are not here: a habit's name is recorded as typed, so it is written in the
  * language the setup is in (`preset.<id>` in `src/i18n`) at the moment it is added.
@@ -90,14 +90,10 @@ export const PRESETS: Record<PresetId, Preset> = {
     step: 1,
     section: 'mood',
   },
-    type: 'check',
-    unit: '',
-    target: 1,
-    step: 1,
-  },
 };
 
 /** Ticked to begin with: the everyday basics, and the page-linked ones for pages in use. */
+const TICKED: readonly PresetId[] = ['walk', 'water', 'read', 'study', 'train'];
 
 export type Suggestion = { preset: Preset; ticked: boolean };
 

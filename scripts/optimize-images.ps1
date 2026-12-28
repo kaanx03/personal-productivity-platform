@@ -39,6 +39,7 @@ $CardQuality = 72
 $ThumbWidth = 128
 $ThumbQuality = 70
 
+# The meditation strip on Today is a wide band. The full 3:2 hero frame would
 # decode several times the pixels it draws, but crop it too hard and the subject gets
 # pushed off the edge once `object-cover` trims the sides again — 5:1 keeps enough frame
 # either side of centre for that second crop to have something to take.
@@ -73,6 +74,14 @@ $CaloriesHero = [ordered]@{
 }
 $CaloriesAspect = 2.4
 $CaloriesFocus = @{ calories = 0.56 }
+
+# The Meditation page's hero, from the same picture as the meditation habit's card but large
+# enough for the page: cut to the same band, around the one sitting in the middle of it.
+$MeditationHero = [ordered]@{
+    meditation = @('meditation', 'meditate')
+}
+$MeditationAspect = 2.4
+$MeditationFocus = @{ meditation = 0.56 }
 
 # A photograph per thing given up, for the tiles on the Quit sheet: about 125px wide and
 # 4:3, so 320px covers a 2x screen. Named quit-<kind> so none can be taken for a habit's.
@@ -178,6 +187,7 @@ function Convert-Image {
         $h = [int][Math]::Round($source.Height * $scale)
 
         # `Aspect` (width / height) crops a band out of the middle instead of squashing.
+        # The strip on Today is a long letterbox; shipping the full 3:2 frame for it would
         # decode four times the pixels it ever draws.
         $srcX = 0; $srcY = 0
         $srcW = $source.Width; $srcH = $source.Height
@@ -278,6 +288,7 @@ $null = Build-Set 'thumbs' $Categories (Join-Path $OutDir 'thumbs') $ThumbWidth 
 $null = Build-Set 'strips' $Heroes (Join-Path $OutDir 'strips') $StripWidth $StripQuality $StripAspect $StripFocus
 $null = Build-Set 'welcome' $Welcome (Join-Path $OutDir 'welcome') $HeroWidth $HeroQuality
 $null = Build-Set 'calories' $CaloriesHero (Join-Path $OutDir 'calories') $HeroWidth $HeroQuality $CaloriesAspect $CaloriesFocus
+$null = Build-Set 'meditation' $MeditationHero (Join-Path $OutDir 'meditation') $HeroWidth $HeroQuality $MeditationAspect $MeditationFocus
 $null = Build-Set 'quits' $Quits (Join-Path $OutDir 'quits') $QuitWidth $QuitQuality $QuitAspect $QuitFocus
 $null = Build-Set 'quit-cards' $Quits (Join-Path $OutDir 'quit-cards') $QuitCardWidth $QuitCardQuality $QuitAspect $QuitFocus
 

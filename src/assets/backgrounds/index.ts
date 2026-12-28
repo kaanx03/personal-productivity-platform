@@ -33,6 +33,7 @@ const thumbs = import.meta.glob<string>('./thumbs/*.jpg', {
 });
 
 /**
+ * The hero photos cut to a letterbox band, for the meditation strip on Today.
  *
  * Same reason as `thumbs`: the strip is never taller than about 180px, so the full 3:2
  * frame would decode four times the pixels it ever draws.
@@ -81,6 +82,13 @@ const calories = import.meta.glob<string>('./calories/*.jpg', {
   import: 'default',
 });
 
+/** The Meditation page's hero (`images/meditation.jpeg`), cut to a 2.4:1 band at 1920px. */
+const meditation = import.meta.glob<string>('./meditation/*.jpg', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+
 /** The first-run welcome's photograph, if one has been added (`images/welcome.jpg`). */
 const welcome = import.meta.glob<string>('./welcome/*.jpg', {
   eager: true,
@@ -102,8 +110,6 @@ export function welcomePhoto(): { src: string; position: string } | undefined {
   return lake ? { src: lake, position: '72% 60%' } : undefined;
 }
 
-export const heroImage = (time: TimeOfDay): string | undefined => byName(heroes, 'heroes', time);
-
 /**
  * The Calories hero: its own photograph, else the habits' nutrition one. Its own, so a food
  * habit's card keeps the picture it had.
@@ -111,6 +117,11 @@ export const heroImage = (time: TimeOfDay): string | undefined => byName(heroes,
 export const caloriesHero = (): string | undefined =>
   byName(calories, 'calories', 'calories') ?? categoryImage('nutrition');
 
+/** The Meditation hero, else the photograph a meditation habit's card has. */
+export const meditationHero = (): string | undefined =>
+  byName(meditation, 'meditation', 'meditation') ?? categoryImage('meditate');
+
+/** The photograph for the hour, cut to the strip's band. */
 export const stripImage = (time: TimeOfDay): string | undefined => byName(strips, 'strips', time);
 
 /** Falls back to `default.jpg` for categories whose photo has not been added yet. */

@@ -1,3 +1,4 @@
+import { cleanLength, DEFAULT_LENGTH } from './meditation';
 import { DEFAULT_TIMER, clampSettings } from './pomodoro';
 import type { Prefs, ThemeMode } from './types';
 
@@ -13,6 +14,8 @@ export const readMode = (raw: unknown): ThemeMode =>
 
 export const DEFAULT_PREFS: Prefs = {
   haptics: true,
+  bell: true,
+  meditationMinutes: DEFAULT_LENGTH,
   theme: 'system',
   timer: DEFAULT_TIMER,
   studyPicture: null,
@@ -32,6 +35,8 @@ export function normalizePrefs(raw: unknown): Prefs {
   const t = isObject(p.timer) ? p.timer : {};
   return {
     haptics: typeof p.haptics === 'boolean' ? p.haptics : DEFAULT_PREFS.haptics,
+    bell: typeof p.bell === 'boolean' ? p.bell : DEFAULT_PREFS.bell,
+    meditationMinutes: cleanLength(p.meditationMinutes),
     theme: readMode(p.theme),
     // Clamped, not trusted: a phase of nought minutes is a timer that never ends.
     timer: clampSettings({

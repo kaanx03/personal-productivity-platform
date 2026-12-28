@@ -12,6 +12,8 @@ import { CaloriesPage } from '../features/calories/CaloriesPage';
 import { CyclePage } from '../features/cycle/CyclePage';
 import { JournalPanel } from '../features/mood/JournalPanel';
 import { MoodPage } from '../features/mood/MoodPage';
+import { MeditationPage } from '../features/meditation/MeditationPage';
+import { MeditationSession } from '../features/meditation/MeditationSession';
 import { SettingsPanel } from '../features/settings/SettingsPanel';
 import { QuitPage } from '../features/quit/QuitPage';
 import { SetupFlow } from '../features/setup/SetupFlow';
@@ -78,6 +80,7 @@ export function App() {
   useEffect(() => {
     if (window.scrollY > 0) window.scrollTo({ top: 0 });
   }, [view]);
+  const openMeditation = useCallback(() => navigate('meditation'), [navigate]);
 
   /**
    * Dark mode (`themePref`) is the night theme on every page, the Gym included. The theme
@@ -166,6 +169,9 @@ export function App() {
 
   /**
    * The page remounts when the date rolls over, so every section re-reads "today" at
+   * midnight: the habit wall and the day's figures start the new day empty. The focus timer
+   * and a meditation are not in any page's state (`timerStore`, `meditation/session`), so
+   * either carries on across it.
    */
   const pageKey = `${view}:${dayKey}`;
 
@@ -176,9 +182,12 @@ export function App() {
         <TodayPage
           onAddHabit={openNewHabit}
           onEditHabit={openHabit}
+          onOpenMeditation={openMeditation}
           onCloseDay={openJournal}
           onNavigate={navigate}
         />
+      ) : v === 'meditation' ? (
+        <MeditationPage />
       ) : v === 'study' ? (
         <StudyPage />
       ) : v === 'gym' ? (
@@ -192,6 +201,7 @@ export function App() {
       ) : (
         <QuitPage />
       ),
+    [openNewHabit, openHabit, openMeditation, openJournal, navigate],
   );
   // A swipe on a phone ends with the page it pulled in already built and on screen: it
   // takes the page's place at once, no transition.
@@ -379,6 +389,9 @@ export function App() {
               ) : null}
             </AnimatePresence>
 
+            {/* A meditation covers the window while it is under way, begun on Today or on its
+                page; above the pages, so it survives any of them changing. */}
+            <MeditationSession />
           </motion.div>
         )}
       </AnimatePresence>

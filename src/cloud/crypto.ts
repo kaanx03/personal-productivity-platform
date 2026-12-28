@@ -1,4 +1,4 @@
-import { TABLES, keyOf, type Row, type Table } from '../db/rows';
+import { TABLES, isKnownRow, keyOf, type Row, type Table } from '../db/rows';
 
 /**
  * End-to-end encryption of the record (October 2026). Everything is locked on the device
@@ -213,14 +213,18 @@ export async function sealRow(
   return { id, data: await sealText(keys.seal, JSON.stringify({ t: table, r: row }), id) };
 }
 
+/** A row that opened, of a table this version does not have: a page since removed. */
+export class UnknownRowError extends Error {}
+
 export async function openRow(
   keys: RecordKeys,
   id: string,
   data: string,
 ): Promise<{ table: Table; row: Row }> {
   const parsed = JSON.parse(await openText(keys.seal, data, id)) as { t?: unknown; r?: unknown };
-  if (!isTable(parsed.t) || typeof parsed.r !== 'object' || parsed.r === null) {
-    throw new Error('Not a row Aura knows.');
+  if (typeof parsed.r !== 'object' || parsed.r === null) throw new Error('Not a row.');
+  if (!isTable(parsed.t) || !isKnownRow(parsed.t, parsed.r as Row)) {
+    throw new UnknownRowError('Not a row Aura knows.');
   }
   return { table: parsed.t, row: parsed.r as Row };
 }

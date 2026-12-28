@@ -107,6 +107,7 @@ export function Progress({ lifts, exercises }: { lifts: LiftMap; exercises: Exer
                 {tx.t(`muscle.${m}`)}
               </span>
               <span className={`font-ui text-meta ${on ? 'text-on-action/75' : 'text-ink-3'}`}>
+                {count ? tx.tn('count.lift', count) : tx.t('gym.noneYet')}
               </span>
             </button>
           );

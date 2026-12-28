@@ -2,7 +2,7 @@ import { isCloud } from '../cloud/config';
 
 /**
  * Where the app keeps the few small things that belong to one device rather than to the
- * being typed, the focus timer's running session.
+ * record: a journal entry being typed, the focus timer's running session.
  *
  * Without an account (the desktop app on its own file, a browser in development) that is
  * the browser's storage, as before, so they survive a restart. With the record in the
@@ -53,6 +53,8 @@ const LEFT_BEHIND = [
   'aura.data.backup',
   'aura.data.before-sample',
   'aura.timetable',
+  'aura.reminded',
+  'aura.remind',
   'aura.timer.session',
   'aura.lastBackupDay',
   'aura.profile',

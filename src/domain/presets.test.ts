@@ -18,6 +18,7 @@ describe('the presets', () => {
     expect(linkOf(PRESETS.train)).toBe('gym');
     expect(linkOf(PRESETS.journal)).toBe('journal');
     expect(linkOf(PRESETS.walk)).toBe('steps');
+    expect(linkOf(PRESETS.meditate)).toBe('meditation');
     expect(linkOf(PRESETS.water)).toBeNull();
   });
 });
@@ -33,11 +34,6 @@ describe('suggestions', () => {
       'study',
       'train',
     ]);
-  });
-
-    const had = suggestions({
-      ...base,
-    });
   });
 
   it('leaves out what a section turned off would leave unread', () => {

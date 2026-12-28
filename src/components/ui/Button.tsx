@@ -35,6 +35,7 @@ type ButtonProps = Base & {
   /** Swaps the label for a spinner and blocks input, without changing width. */
   loading?: boolean;
   block?: boolean;
+  /** No give under the press: the meditation screen's controls, where the owner wanted none. */
   still?: boolean;
   children?: ReactNode;
 };
@@ -220,6 +221,7 @@ export const IconButton = forwardRef<
  * The first press arms it — the button turns red and says what the second press will do —
  * and a second press within four seconds does it. Otherwise it quietly disarms. That is
  * the whole confirmation: no dialog to read, but no one-click loss of a day's program or a
+ * habit's history either (Nielsen's "error prevention"). Pass `icon` and `label` for the
  * small icon-only form; it arms into a compact labelled button in the same place.
  *
  * Each state pops in where the other was — it used to cut, and the red appeared from

@@ -16,7 +16,7 @@ import {
   type Change,
   type Mirror,
 } from './mirror';
-import { fetchTables, opFromRecordChange, sendOps } from './record';
+import { fetchTables, opFromRecordChange, removeLeftovers, sendOps } from './record';
 import { cloud } from './supabase';
 
 /**
@@ -109,6 +109,9 @@ export async function saveNow(): Promise<boolean> {
   await flush();
   return !unsaved();
 }
+
+/** Removes what is left of pages the app no longer has; throws when it cannot. */
+export const forgetLeftovers = (): Promise<void> => removeLeftovers(owner);
 
 // ── In ──────────────────────────────────────────────────────────────────
 

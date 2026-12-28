@@ -33,6 +33,7 @@ export const TABLES = [
   'quits',
   'quit_resets',
   'steps',
+  'meditation_log',
   'meta',
 ] as const;
 
@@ -56,6 +57,7 @@ export const PRIMARY_KEY: Record<Table, string[]> = {
   quits: ['id'],
   quit_resets: ['id'],
   steps: ['date'],
+  meditation_log: ['date'],
   meta: ['key'],
 };
 
@@ -120,24 +122,6 @@ const SLICES: Slice[] = [
     pick: (s) => s.focus,
     keyed: true,
     rowsFor: (date, minutes: number) => (typeof minutes === 'number' ? [{ date, minutes }] : []),
-  },
-  {
-    keyed: true,
-  },
-  {
-    keyed: true,
-  },
-  {
-      ds.map((d, sort) => ({
-        id: d.id,
-        name: d.name,
-        target: d.target,
-        created: d.created,
-        sort,
-        category: d.category,
-        days: json(d.days),
-        note: d.note,
-      })),
   },
   {
     table: 'topics',
@@ -221,13 +205,6 @@ const SLICES: Slice[] = [
       d ? [{ date, rating: d.rating, text: d.text, closed_at: d.closedAt }] : [],
   },
   {
-      ),
-    ],
-  },
-  {
-      ks.map((k, i) => ({ number: i + 1, started: k.started, finished: k.finished })),
-  },
-  {
     table: 'cycle_log',
     pick: (s) => s.cycle,
     keyed: true,
@@ -260,6 +237,12 @@ const SLICES: Slice[] = [
     keyed: true,
     rowsFor: (date, count: number) => (typeof count === 'number' ? [{ date, count }] : []),
   },
+  {
+    table: 'meditation_log',
+    pick: (s) => s.meditation,
+    keyed: true,
+    rowsFor: (date, minutes: number) => (typeof minutes === 'number' ? [{ date, minutes }] : []),
+  },
 ];
 
 /** The single values, as `meta` rows. Each is compared on its own. */
@@ -276,6 +259,14 @@ const META: { key: string; pick: (s: AppState) => unknown }[] = [
   { key: 'currency', pick: (s) => s.currency },
   { key: 'prefs', pick: (s) => s.prefs },
 ];
+
+/** Whether the app still reads a row: its table, and for a `meta` row its key, are known. */
+export const isKnownRow = (table: string, row: Row): boolean =>
+  (TABLES as readonly string[]).includes(table) &&
+  (table !== 'meta' || META.some((m) => m.key === row.key));
+
+/** The `meta` keys in use, for clearing the ones that are not (`clearLeftovers`). */
+export const META_KEYS: readonly string[] = META.map((m) => m.key);
 
 const metaRows = (s: AppState): Row[] => META.map((m) => ({ key: m.key, value: json(m.pick(s)) }));
 
@@ -406,13 +397,6 @@ export function rowsToState(t: Partial<Tables>): AppState {
   const logs: Record<string, Record<string, number>> = {};
   for (const r of rows('habit_logs')) (logs[str(r.date)] ??= {})[str(r.habit_id)] = n(r.value);
 
-    .sort((a, b) => n(a.number) - n(b.number))
-    .map((k) => ({
-      started: str(k.started),
-      finished: str(k.finished),
-      ),
-    }));
-
   const raw = {
     v: meta.v ?? 3,
     sample: meta.sample ?? false,
@@ -444,17 +428,6 @@ export function rowsToState(t: Partial<Tables>): AppState {
       label: str(r.label),
       kcal: n(r.kcal),
     })),
-      id: str(r.id),
-      kind: str(r.kind),
-    })),
-      id: str(d.id),
-      name: str(d.name),
-      target: n(d.target),
-      created: str(d.created),
-      category: d.category ?? undefined,
-      days: parse(d.days ?? null, []),
-      note: d.note ?? '',
-    })),
     topics: [...rows('topics')].sort(bySort).map((x) => ({
       id: str(x.id),
       subject: str(x.subject),
@@ -485,8 +458,6 @@ export function rowsToState(t: Partial<Tables>): AppState {
         { rating: n(d.rating), text: str(d.text), closedAt: n(d.closed_at) },
       ]),
     ),
-      ),
-    },
     since: meta.since,
     lastBackup: meta.lastBackup ?? null,
     profile: meta.profile,
@@ -515,6 +486,7 @@ export function rowsToState(t: Partial<Tables>): AppState {
       ended: str(r.ended),
     })),
     steps: Object.fromEntries(rows('steps').map((r) => [str(r.date), n(r.count)])),
+    meditation: Object.fromEntries(rows('meditation_log').map((r) => [str(r.date), n(r.minutes)])),
   };
   return normalizeState(raw);
 }

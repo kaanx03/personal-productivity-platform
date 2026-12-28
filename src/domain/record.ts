@@ -5,6 +5,7 @@ const none = (m: object): boolean => Object.keys(m).length === 0;
 /**
  * Whether a record holds nothing a person put there: the setup not done, no name, and
  * nothing entered on any page. The exercise library comes with every record, so it does
+ * not count.
  *
  * A copy of such a record is a trap. The first start of a fresh install used to make its
  * daily backup at once, before the setup: a copy with nothing in it, listed as "Daily copy"
@@ -29,5 +30,6 @@ export function isBlankRecord(s: AppState): boolean {
     none(s.cycle) &&
     s.quits.length === 0 &&
     none(s.steps) &&
+    none(s.meditation)
   );
 }

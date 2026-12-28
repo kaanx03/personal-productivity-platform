@@ -101,6 +101,9 @@ export function WeightCard() {
       <div className="flex items-center justify-between gap-3 -my-1">
         <h2 className="font-sans text-title-md text-ink">{tx.t('weight.title')}</h2>
         <span className="flex items-center gap-1">
+          <span className="font-ui text-meta text-ink-3">
+            {tx.t('weight.lastDays', { n: WINDOW })}
+          </span>
           <IconButton
             icon={editing ? 'close' : 'edit'}
             label={editing ? tx.t('correct.cancel') : tx.t('weight.correct')}

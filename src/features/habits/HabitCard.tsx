@@ -122,6 +122,7 @@ export function HabitCard({
   const timeUnit = isTimeUnit(habit.unit);
   const figure = timeUnit ? duration : num;
   const byPage = done && linkDone && link !== null && onOpenLink !== undefined;
+  // A journal habit is done by writing the journal, so its button opens it.
   const journal = link === 'journal' && habit.type === 'check';
   const z = SIZE[size];
   const xs = size === 'xs';
@@ -293,16 +294,7 @@ export function HabitCard({
                 transition={snappy}
               >
                 <Icon
-                  name={
-                    byPage
-                      ? 'arrow_forward'
-                      : done
-                        ? 'undo'
-                        : journal
-                          ? 'edit_note'
-                            ? 'play_arrow'
-                            : 'check'
-                  }
+                  name={byPage ? 'arrow_forward' : done ? 'undo' : journal ? 'edit_note' : 'check'}
                   className="text-[17px]"
                 />
                 {byPage && link
@@ -311,7 +303,7 @@ export function HabitCard({
                     ? t('card.undo')
                     : journal
                       ? t('card.writeJournal')
-                        : t('card.markDone')}
+                      : t('card.markDone')}
               </motion.button>
             ) : (
               <motion.div

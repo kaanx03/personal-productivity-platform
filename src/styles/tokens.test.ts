@@ -45,6 +45,7 @@ describe('palette contrast', () => {
     });
   }
 
+  // A white pane over a photograph (Mark done) is white in both themes, so
   // its text must not follow ink — at night ink is bone-white, and it read white on white.
   it('text on a white pane stays dark in both themes', () => {
     expect(themes.night['on-white']).toBeUndefined();

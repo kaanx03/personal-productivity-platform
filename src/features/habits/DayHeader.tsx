@@ -7,6 +7,7 @@ import { scaleColor } from '../../domain/scale';
 import { smooth, snappy } from '../../lib/motion';
 import { useI18n } from '../../i18n';
 import { useAppStore } from '../../store/useAppStore';
+import { useMinute } from '../../lib/useMinute';
 import { useHabitLogs } from './useHabitLogs';
 
 /**

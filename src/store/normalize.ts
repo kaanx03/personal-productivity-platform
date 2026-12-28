@@ -1,4 +1,5 @@
 import { mergeLibrary, workoutsFromLifts } from '../domain/gym';
+import { normalizeMeditation } from '../domain/meditation';
 import { normalizePrefs } from '../domain/prefs';
 import {
   normalizeCurrency,
@@ -11,6 +12,14 @@ import {
 } from '../domain/profile';
 import { normalizeSteps } from '../domain/steps';
 import { studiedTopic } from '../domain/study';
+import {
+  CATEGORIES,
+  type AppState,
+  type Habit,
+  type LiftMap,
+  type Workout,
+  type WorkoutDraft,
+} from '../domain/types';
 import { emptyState } from './seed';
 
 /**
@@ -40,6 +49,13 @@ const isDraft = (v: unknown): v is WorkoutDraft =>
   isRecord(v) && typeof v.date === 'string' && typeof v.name === 'string' && hasExercises(v);
 
 /**
+ * A habit whose photograph the app no longer has takes the plain one. A habit that needs
+ * nothing keeps its own object, so what did not change is not written again.
+ */
+const withPhoto = (h: Habit): Habit =>
+  (CATEGORIES as readonly string[]).includes(h.category) ? h : { ...h, category: 'default' };
+
+/**
  * Whatever came back from storage, made whole.
  *
  * Every field added after the first save is filled with its empty value, so an older save
@@ -60,7 +76,7 @@ export function normalizeState(raw: unknown): AppState {
   return {
     v: 3,
     sample: Boolean(s.sample),
-    habits: arr(s.habits, base.habits),
+    habits: arr(s.habits, base.habits).map(withPhoto),
     logs: obj(s.logs, base.logs),
     focus: obj(s.focus, base.focus),
     meals: obj(s.meals, base.meals),
@@ -88,6 +104,7 @@ export function normalizeState(raw: unknown): AppState {
     quits: normalizeQuits(s.quits),
     quitResets: normalizeQuitResets(s.quitResets),
     steps: normalizeSteps(s.steps),
+    meditation: normalizeMeditation(s.meditation),
     prefs: normalizePrefs(s.prefs),
   };
 }

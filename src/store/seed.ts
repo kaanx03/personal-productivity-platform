@@ -22,6 +22,7 @@ import type {
   LiftMap,
   LogMap,
   MealMap,
+  MeditationMap,
   Program,
   Topic,
   Weekday,
@@ -118,6 +119,7 @@ const HABITS: SeedHabit[] = [
     category: 'water',
   },
   {
+    // Filled by the Meditation page.
     id: 'med',
     name: 'Meditation',
     type: 'check',
@@ -126,13 +128,6 @@ const HABITS: SeedHabit[] = [
     step: 1,
     days: ALL,
     category: 'meditate',
-  },
-  {
-    type: 'check',
-    target: 1,
-    unit: '',
-    step: 1,
-    days: ALL,
   },
   {
     // Filled by closing the day.
@@ -196,7 +191,7 @@ export function seed(): AppState {
     for (const h of habits) {
       if (!h.days.includes(d.getDay() as Weekday)) continue;
       // A linked habit's days come from its page — the workouts, the focus time, the
-      // journal — not from invented manual entries.
+      // minutes meditated, the journal — not from invented manual entries.
       if (linkOf(h)) continue;
       const x = r();
       if (x < p) {
@@ -215,9 +210,6 @@ export function seed(): AppState {
       logs[todayKey][h.id] = PARTIAL[h.id];
     }
   }
-  if (habits.some((h) => h.id === 'med' && h.days.includes(t.getDay() as Weekday))) {
-    logs[todayKey].med = 1;
-  }
 
   // Focus time for the week so far, so the timer's week has something in it on first run.
   // Only the days that have already happened — a seeded Friday on a Tuesday would be a lie.
@@ -231,12 +223,12 @@ export function seed(): AppState {
     focus[dkey(d)] = 25 * (1 + Math.floor(x * 9));
   }
 
-  // states on first open, and the days before it are uneven — a demo week of five out of
-  // five every day would set an expectation the app has no business setting.
-  const weekFirst = weekStart(t);
-  for (let i = 0; i < 7; i++) {
-    const d = addDays(weekFirst, i);
-    if (d.getTime() >= t.getTime()) break;
+  // A month of meditation, most days and a few lengths; today's ten minutes are sat already,
+  // which is the one habit the sample shows finished by its page.
+  const meditation: MeditationMap = { [dkey(t)]: 10 };
+  for (let i = 1; i < 30; i++) {
+    if (r() < 0.3) continue;
+    meditation[dkey(addDays(t, -i))] = [5, 10, 10, 15, 20][Math.floor(r() * 5)];
   }
 
   // A morning and a lunch weighed out, food by food, and a snack added as calories alone.
@@ -312,29 +304,6 @@ export function seed(): AppState {
     [dkey(t)]: [{ id: 'b1', label: 'Gym', kcal: 380 }],
     [dkey(addDays(t, -1))]: [{ id: 'b2', label: 'Evening walk', kcal: 210 }],
   };
-
-  for (let i = 1; i < 30; i++) {
-    if (r() < 0.5) continue;
-    ];
-  }
-
-  // Any day the week above did not reach — on a Monday that is all of them.
-  for (let i = 1; i < 30; i++) {
-  }
-
-    id,
-    name,
-    target,
-    created,
-    category: 'daily',
-    days: [],
-    note: '',
-    ...more,
-  });
-      category: 'evening',
-      note: 'Morning and evening, a hundred times.',
-    }),
-  ];
 
   const topics: Topic[] = [
     {
@@ -444,6 +413,7 @@ export function seed(): AppState {
   }
 
   const LINES = [
+    'Woke up early and sat for ten quiet minutes, which set the tone for everything after it.',
     'Spent most of the afternoon on Java generics; the wildcard rules finally started to make sense.',
     'Training went well, the bench moved faster than last week and nothing hurt.',
     'Lost an hour to my phone in the evening and I want that hour back tomorrow.',
@@ -537,6 +507,7 @@ export function seed(): AppState {
     quitResets,
     currency: 'TRY',
     steps,
+    meditation,
     prefs: DEFAULT_PREFS,
   };
 }
@@ -568,5 +539,6 @@ export const emptyState = (): AppState => ({
   quitResets: [],
   currency: 'TRY',
   steps: {},
+  meditation: {},
   prefs: DEFAULT_PREFS,
 });

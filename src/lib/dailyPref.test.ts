@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DAILY, clampDaily, resolveLocation } from './dailyPref';
+import { clampDaily } from './dailyPref';
 
 describe('clampDaily', () => {
-  });
-
-  });
-
-  });
-
   it('clamps the calorie targets', () => {
     expect(clampDaily({ eatTarget: 50 }).eatTarget).toBe(800);
     expect(clampDaily({ eatTarget: NaN }).eatTarget).toBe(2200);

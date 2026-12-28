@@ -4,16 +4,13 @@ import { BURN_LIMITS, EAT_LIMITS } from '../domain/profile';
 const KEY = 'aura.daily';
 
 /**
- * Where you are and what you are aiming for.
+ * What you are aiming for, as earlier versions kept it.
  *
  * Device preferences, like the timer settings: they describe the setup, not what has been
  * done, so they live in `localStorage` rather than in `AppState`. Everything read back is
+ * checked: storage is editable.
  */
 export type DailyPref = {
-  /**
-   *
-   * There used to be an "auto" mode that followed the machine's time zone, plus free
-   */
   /**
    * Calories to eat in a day — a goal to reach, not a ceiling. It used to be one target
    * that the burn was netted against; the owner wanted eating and burning as two goals.
@@ -32,15 +29,14 @@ const clampNumber = (n: number, min: number, max: number, fallback: number): num
   Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 
 /**
+ * An older copy of this preference had a single calorie target, `kcalTarget`, which becomes
+ * the eating target.
  */
 type Stored = Partial<DailyPref> & {
-  lat?: number;
-  lng?: number;
   kcalTarget?: number;
 };
 
 export function clampDaily(p: Stored): DailyPref {
-      : undefined;
   return {
     eatTarget: Math.round(
       clampNumber(
@@ -54,13 +50,6 @@ export function clampDaily(p: Stored): DailyPref {
       clampNumber(p.burnTarget ?? NaN, BURN_LIMITS.min, BURN_LIMITS.max, DEFAULT_DAILY.burnTarget),
     ),
   };
-}
-
-export type ResolvedLocation = { lat: number; lng: number; label: string };
-
-/** Where the app thinks you are. */
-export function resolveLocation(pref: DailyPref): ResolvedLocation {
-  return { lat: c.lat, lng: c.lng, label: c.label };
 }
 
 const read = (): DailyPref => {

@@ -15,17 +15,19 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import org.json.JSONException;
 
 /**
+ * A meditation's vibration as it begins and ends (src/lib/haptics.ts, through src/lib/android.ts).
  *
  * Capacitor's own Haptics vibrates without saying what for, and Android takes a short
  * vibration like that for touch feedback: nothing is felt while the phone's touch vibration
  * is off or battery saver is on, and some phones (the owner's Xiaomi, October 2026) mute it
  * in silent mode as well. Here it is played as an alarm's vibration, which Android lets
- * counter's own switch (prefs.haptics) is how it is turned off.
+ * through all of those: a meditation is sat with the phone on silent and the eyes closed.
+ * Its own switch (prefs.haptics) is how it is turned off.
  */
 @CapacitorPlugin(name = "Vibration")
 public class VibrationPlugin extends Plugin {
 
-    /** The longest a pulse or a pause may be: a count is felt, never a buzzing phone. */
+    /** The longest a pulse or a pause may be: it is felt, never a buzzing phone. */
     private static final long MAX_STEP_MS = 1000;
 
     private Vibrator vibrator;

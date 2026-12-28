@@ -31,6 +31,7 @@ describe('normalizeState', () => {
     expect(s.days).toEqual({});
     expect(s.workouts).toEqual([]);
     expect(s.workoutDraft).toBeNull();
+    expect(s.meditation).toEqual({});
     expect(s.activeTopic).toBeNull();
     expect(s.since).toBe('2025-01-01');
   });
@@ -41,6 +42,13 @@ describe('normalizeState', () => {
     expect(s.days).toEqual({});
     expect(s.since).toBe(k());
     expect(s.activeTopic).toBeNull();
+  });
+
+  it('gives a habit whose photograph is gone the plain one, and leaves the rest alone', () => {
+    const habit = { id: 'a', name: 'A', category: 'reading' };
+    const s = normalizeState({ habits: [habit, { id: 'b', name: 'B', category: 'gone' }] });
+    expect(s.habits[0]).toBe(habit);
+    expect(s.habits[1]).toMatchObject({ id: 'b', name: 'B', category: 'default' });
   });
 
   it('turns an older save’s logged sets into saved workouts', () => {
@@ -138,33 +146,48 @@ describe('focus and topics', () => {
   });
 });
 
-  const input = {
-    target: 33,
-    category: 'morning' as const,
-    days: [],
-    note: '',
+describe('meditation', () => {
+  const sit = {
+    id: 'm',
+    name: 'Meditate',
+    type: 'count' as const,
+    target: 10,
+    unit: 'time',
+    step: 5,
+    days: [0, 1, 2, 3, 4, 5, 6] as Habit['days'],
+    created: '2026-01-01',
+    category: 'meditate' as const,
   };
+  const tick = { ...sit, id: 't', type: 'check' as const, target: 1, unit: '' };
+  const data = () => useAppStore.getState().data;
 
-  it('keeps what is said and when, checked, and writes no count', () => {
+  it('adds what was sat to the day, and to the day it began', () => {
     const st = useAppStore.getState();
-    expect(d.id).toBe(id);
-    expect(d.category).toBe('morning');
+    st.logMeditation(10);
+    st.logMeditation(5);
+    expect(data().meditation[k()]).toBe(15);
+    st.logMeditation(20, '2026-01-05');
+    expect(data().meditation['2026-01-05']).toBe(20);
+    st.logMeditation(0);
+    st.logMeditation(Number.NaN);
+    expect(data().meditation[k()]).toBe(15);
   });
 
-  it('changes one, and reorders a time of day in its own places', () => {
+  it('sets a day outright, and zero clears it', () => {
     const st = useAppStore.getState();
-    expect(b2.name).toBe('B2');
-    expect(b2.days).toEqual([]);
+    st.setMeditation(12.4);
+    expect(data().meditation[k()]).toBe(12);
+    st.setMeditation(0);
+    expect(k() in data().meditation).toBe(false);
   });
 
-    const st = useAppStore.getState();
-    expect(Object.values(week.counts)).toEqual([40]);
-    // The same count again writes nothing.
-  });
-
-    const st = useAppStore.getState();
-    expect(day.counts[y]).toBe(2);
-    // The same count again writes nothing.
+  it("counts on from a timed habit's own entry, and leaves a tick made by hand", () => {
+    useAppStore.setState({
+      data: { ...emptyState(), habits: [sit, tick], logs: { [k()]: { m: 10, t: 1 } } },
+    });
+    useAppStore.getState().logMeditation(5);
+    expect(data().meditation[k()]).toBe(15);
+    expect(data().logs[k()]).toEqual({ m: 0, t: 1 });
   });
 
   it('keeps the vibration choice with the record', () => {
@@ -292,14 +315,17 @@ describe('quits', () => {
   });
 });
 
+describe('the person, sections and goals', () => {
   it('sets each through the same checks the record is read with', () => {
     const st = useAppStore.getState();
     st.setProfile({ firstName: '  Ayşe ', heightCm: 20, sex: 'female' });
+    st.setSections({ meditation: false, cycle: true });
     st.setGoals({ eat: 100 });
     const d = useAppStore.getState().data;
     expect(d.profile.firstName).toBe('Ayşe');
     expect(d.profile.heightCm).toBeNull();
     expect(d.profile.sex).toBe('female');
+    expect(d.sections).toMatchObject({ meditation: false, study: true, cycle: true, quit: false });
     expect(d.goals.eat).toBe(800);
   });
 

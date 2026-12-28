@@ -3,6 +3,7 @@ import type { MessageKey } from '../i18n';
 
 export const VIEWS = [
   'today',
+  'meditation',
   'study',
   'gym',
   'calories',
@@ -14,13 +15,14 @@ export const VIEWS = [
 export type View = (typeof VIEWS)[number];
 
 /**
- * The pages, in the order the day uses them: what you meant to do, what the clock asks
- * and — last — how the day went. Settings is not a page; it is a control in the header.
+ * The pages, in the order the day uses them: what you meant to do, a quiet moment, what
+ * you are learning, how you train and what you eat, and — last — how the day went. Settings is not a page; it is a control in the header.
  */
 export type NavItem = { view: View; label: MessageKey; icon: string };
 
 export const NAV: NavItem[] = [
   { view: 'today', label: 'nav.today', icon: 'today' },
+  { view: 'meditation', label: 'nav.meditation', icon: 'self_improvement' },
   { view: 'study', label: 'nav.study', icon: 'menu_book' },
   { view: 'gym', label: 'nav.gym', icon: 'fitness_center' },
   { view: 'calories', label: 'nav.calories', icon: 'local_fire_department' },

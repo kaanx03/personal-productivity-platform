@@ -36,6 +36,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { NAV } from '../../app/nav';
 import { Intro } from './Intro';
 
+type Step = 'name' | 'sections' | 'goal' | 'body' | 'activity' | 'plan';
 
 /** A goal about weight, or none — then nothing about the body is asked. */
 type GoalChoice = BodyGoal | 'none';
@@ -44,14 +45,11 @@ const GOAL_CHOICES: readonly GoalChoice[] = [...BODY_GOALS, 'none'];
 /**
  * The steps, from the answers so far. What will be used comes straight after the name,
  * because it decides what else is asked (the owner's order, September 2026): a goal only
- * for Gym or Calories, the body and the activity only for a goal about weight — the
- * come or go, so the step being answered never moves.
+ * for Gym or Calories, the body and the activity only for a goal about weight, since
+ * the calorie plan is built from them. Only later steps ever come or go, so the step being
+ * answered never moves.
  */
-function stepsFor(
-  mode: 'first' | 'edit',
-  asksGoal: boolean,
-  weightGoal: boolean,
-): Step[] {
+function stepsFor(mode: 'first' | 'edit', asksGoal: boolean, weightGoal: boolean): Step[] {
   return [
     ...(mode === 'first' ? (['name'] as const) : []),
     'sections',
@@ -63,6 +61,7 @@ function stepsFor(
 
 /** The sections the setup offers, in header order. The cycle is not offered to a man. */
 const SECTION_CHOICES = [
+  'meditation',
   'study',
   'gym',
   'calories',
@@ -88,14 +87,15 @@ const defaultTarget = (goal: BodyGoal | null, weight: number): number =>
  * the answers decide what the app will be — which pages, which goals, which habits. One
  * question per step, each answered in place; Back never loses an answer. Nothing is asked
  * that the answers so far make pointless: no goal without Gym or Calories, no body without
- * of these" is the way past the goal; with Calories a goal is needed, since the page is
- * planned from it.
+ * a goal about weight. There is no Skip — with the Gym alone, "None of these" is the way
+ * past the goal; with Calories a goal is needed, since the page is planned from it.
  *
  * The buttons sit in a bar pinned to the bottom of the window, each at one width: they
  * used to follow the question, so every step moved them up or down, and Skip appearing
  * and going pushed Continue sideways.
  *
  * Nothing is written until the last step. Finishing records the person, the calorie goals
+ * from the plan, the sections, the weight (as today's reading, if it is new) and
  * the habits left ticked — skipping any that already exist, so running it again on a full
  * record adds nothing twice.
  */
@@ -148,6 +148,7 @@ export function SetupFlow({
   const bodyGoal: BodyGoal | null = weightGoal ? goal : null;
   // Without a goal about weight the body is not asked, and what was given before stands.
   const knownSex = weightGoal ? sex : profile.sex;
+  const steps = stepsFor(mode, asksGoal, weightGoal);
   const step = steps[Math.min(index, steps.length - 1)];
   const last = step === 'plan';
 
@@ -461,7 +462,6 @@ export function SetupFlow({
                     )}
                   </div>
                 </Question>
-                </Question>
               ) : weightGoal ? (
                 <Question title={tx.t('setup.planTitle')}>
                   <PlanSummary plan={plan} targetKg={targetKg} targetWeeks={targetWeeks} tx={tx} />
@@ -605,6 +605,7 @@ const dateWithYear = (d: Date, today: Date, tx: I18n): string =>
  * Where in the setup this is — ink, not the ramp: it is a position, not progress on a goal.
  *
  * The steps follow the answers, so their number changes while one is being answered (a
+ * goal about weight adds two). Each segment is the step it stands
  * for: one that comes grows in where it belongs and one that goes shrinks away, the rest
  * making room; the count under them rolls to its new figure. Nothing is added or taken
  * away in one frame.

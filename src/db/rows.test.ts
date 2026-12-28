@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seed, emptyState } from '../store/seed';
 import { normalizeState } from '../store/normalize';
-import { PRIMARY_KEY, diffRows, isEmpty, rowsToState, stateToRows } from './rows';
+import { PRIMARY_KEY, diffRows, isEmpty, isKnownRow, rowsToState, stateToRows } from './rows';
 
 describe('stateToRows / rowsToState', () => {
   it('round-trips the sample data unchanged', () => {
@@ -10,6 +10,7 @@ describe('stateToRows / rowsToState', () => {
     expect(back).toEqual(s);
   });
 
+  it('round-trips the new fields: weekly, archived, meditation', () => {
     const s = normalizeState({
       ...emptyState(),
       habits: [
@@ -38,12 +39,14 @@ describe('stateToRows / rowsToState', () => {
           archived: true,
         },
       ],
-      },
+      meditation: { '2026-12-27': 10, '2026-12-28': 25 },
     });
     const back = rowsToState(stateToRows(s));
     expect(back.habits).toEqual(s.habits);
+    expect(back.meditation).toEqual({ '2026-12-27': 10, '2026-12-28': 25 });
   });
 
+  it('round-trips the person, sections, goals, cycle and quits', () => {
     const s = normalizeState({
       ...emptyState(),
       profile: {
@@ -57,6 +60,7 @@ describe('stateToRows / rowsToState', () => {
         targetKg: 61.5,
         setupDone: true,
       },
+      sections: { meditation: false, study: true, gym: true, mood: true, cycle: true, quit: true },
       goals: { eat: 1750, burn: 400 },
       cycle: {
         '2026-09-01': { flow: 3, symptoms: ['cramps', 'fatigue'] },
@@ -93,10 +97,10 @@ describe('stateToRows / rowsToState', () => {
 
   it('reads a database from before the person was added with the defaults', () => {
     const old = stateToRows(normalizeState(emptyState()));
-    old.meta = old.meta.filter(
-    );
+    old.meta = old.meta.filter((r) => !['profile', 'sections', 'goals'].includes(String(r.key)));
     const back = rowsToState({ ...old, cycle_log: [], quits: [], quit_resets: [] });
     expect(back.profile.setupDone).toBe(false);
+    expect(back.sections.meditation).toBe(true);
     expect(back.sections.cycle).toBe(false);
     expect(back.goals).toEqual({ eat: 2200, burn: 500 });
   });
@@ -104,8 +108,18 @@ describe('stateToRows / rowsToState', () => {
   it('reads an empty database as a clean state', () => {
     const back = rowsToState({});
     expect(back.habits).toEqual([]);
+    expect(back.meditation).toEqual({});
     expect(isEmpty({})).toBe(true);
     expect(isEmpty(stateToRows(back))).toBe(false);
+  });
+});
+
+describe('isKnownRow', () => {
+  it('knows the tables and the single values in use, and nothing else', () => {
+    expect(isKnownRow('meditation_log', { date: '2026-12-28', minutes: 10 })).toBe(true);
+    expect(isKnownRow('meta', { key: 'since', value: '""' })).toBe(true);
+    expect(isKnownRow('meta', { key: 'gone', value: '""' })).toBe(false);
+    expect(isKnownRow('gone_log', { date: '2026-12-28' })).toBe(false);
   });
 });
 
@@ -161,6 +175,7 @@ describe('diffRows', () => {
   it('writes a changed section as the sections row, and a cycle day as its own row', () => {
     const next = {
       ...base,
+      sections: { ...base.sections, meditation: false },
       cycle: { ...base.cycle, '2026-09-29': { flow: 2 as const, symptoms: ['cramps'] } },
     };
     expect(diffRows(base, next)).toEqual([
@@ -182,6 +197,7 @@ describe('diffRows', () => {
       ...base,
       habits: base.habits.slice(1),
       weights: { ...base.weights, '2026-12-31': 70 },
+      meditation: { ...base.meditation, '2026-12-31': 15 },
     });
     const tables = stateToRows(base);
     for (const op of diffRows(base, next)) {

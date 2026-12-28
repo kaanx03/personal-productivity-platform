@@ -14,11 +14,16 @@ describe('prefs', () => {
       theme: 'purple',
       timer: { focus: 0, short: 'x', long: 20, interval: 99 },
       studyPicture: '../../etc',
+      bell: false,
+      meditationMinutes: 7,
     });
     expect(p.haptics).toBe(false);
     expect(p.theme).toBe('system');
     expect(p.timer).toEqual({ ...DEFAULT_TIMER, focus: 1, long: 20, interval: 12 });
     expect(p.studyPicture).toBeNull();
+    expect(p.bell).toBe(false);
+    expect(p.meditationMinutes).toBe(DEFAULT_PREFS.meditationMinutes);
+    expect(normalizePrefs({ meditationMinutes: 20 }).meditationMinutes).toBe(20);
     expect(normalizePrefs({ studyPicture: 'own-ab12' }).studyPicture).toBe('own-ab12');
   });
 
@@ -28,7 +33,9 @@ describe('prefs', () => {
   });
 
   it('fills what the record lacks from the device, and never overrides the record', () => {
+    const p = withDevicePrefs({ haptics: false, theme: 'light' }, { theme: 'dark', bell: false });
     expect(p.theme).toBe('light');
+    expect(p.bell).toBe(false);
     expect(p.haptics).toBe(false);
   });
 });

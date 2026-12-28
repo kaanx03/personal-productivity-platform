@@ -8,6 +8,7 @@ import type { DayRating } from '../../domain/types';
 import { useI18n } from '../../i18n';
 import { smooth } from '../../lib/motion';
 import { useAppStore } from '../../store/useAppStore';
+import { useMinute } from '../../lib/useMinute';
 import { RatingPicker } from './RatingPicker';
 
 /**

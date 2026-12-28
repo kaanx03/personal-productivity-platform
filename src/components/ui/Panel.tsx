@@ -69,6 +69,7 @@ export function Panel({
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
+      // Only the dialog on top answers: a meditation may cover a sheet.
       if (!panelRef.current || !onTop(panelRef.current)) return;
       if (e.key === 'Escape') {
         e.stopPropagation();

@@ -1,5 +1,5 @@
 import { TABLES, pickKey, type Op, type Row, type Table, type Tables } from '../db/rows';
-import { openRow, rowId, sealRow, type RecordKeys } from './crypto';
+import { UnknownRowError, openRow, rowId, sealRow, type RecordKeys } from './crypto';
 import type { Change } from './mirror';
 import { cloud } from './supabase';
 
@@ -14,11 +14,18 @@ import { cloud } from './supabase';
 let keys: RecordKeys | null = null;
 /** Which row each name on the server is: a delete over Realtime carries the name alone. */
 const names = new Map<string, { table: Table; key: Row }>();
+/**
+ * Rows of pages the app no longer has. They stay as they are, unread, until the person
+ * starts over (`removeLeftovers`): taking a page away is no reason to delete what was kept
+ * on it, and starting over is a promise that nothing is left.
+ */
+const leftovers = new Set<string>();
 
 /** The keys the record is sealed with, once it is opened (`vault.ts`); null when locked. */
 export function setRecordKeys(next: RecordKeys | null): void {
   keys = next;
   names.clear();
+  leftovers.clear();
 }
 
 export const recordKeysNow = (): RecordKeys | null => keys;
@@ -53,7 +60,11 @@ export async function fetchTables(): Promise<Tables> {
       rows.map((r) =>
         openRow(k, r.id, r.data).then(
           (o) => ({ id: r.id, ...o }),
-          () => null,
+          (e: unknown) => {
+            if (!(e instanceof UnknownRowError)) return null;
+            leftovers.add(r.id);
+            return 'leftover' as const;
+          },
         ),
       ),
     );
@@ -63,6 +74,7 @@ export async function fetchTables(): Promise<Tables> {
         failed++;
         continue;
       }
+      if (o === 'leftover') continue;
       out[o.table].push(o.row);
       names.set(o.id, { table: o.table, key: pickKey(o.table, o.row) });
     }
@@ -110,16 +122,26 @@ export async function sendOps(ops: Op[], owner: string): Promise<void> {
       const ids = await Promise.all(
         run.map((op) => rowId(k, op.table, (op as Extract<Op, { kind: 'delete' }>).key)),
       );
-      for (let j = 0; j < ids.length; j += DELETE_BATCH) {
-        const { error } = await cloud()
-          .from('records')
-          .delete()
-          .eq('user_id', owner)
-          .in('id', ids.slice(j, j + DELETE_BATCH));
-        if (error) throw error;
-      }
+      await removeRows(ids, owner);
     }
   }
+}
+
+async function removeRows(ids: string[], owner: string): Promise<void> {
+  for (let j = 0; j < ids.length; j += DELETE_BATCH) {
+    const { error } = await cloud()
+      .from('records')
+      .delete()
+      .eq('user_id', owner)
+      .in('id', ids.slice(j, j + DELETE_BATCH));
+    if (error) throw error;
+  }
+}
+
+/** What is left of pages the app no longer has, gone: for starting over. */
+export async function removeLeftovers(owner: string): Promise<void> {
+  await removeRows([...leftovers], owner);
+  leftovers.clear();
 }
 
 /**

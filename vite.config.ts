@@ -14,9 +14,10 @@ const host = process.env.TAURI_DEV_HOST;
  * `TAURI_ENV_PLATFORM` for its build command, and that page already has Tauri's. Should it
  * ever be there too, the IPC hosts are allowed, so the desktop app still works.
  *
- * nothing else, so a script that got in could not send the record anywhere. Inline scripts
- * are allowed: on an older Android WebView, Capacitor puts its bridge into the page as one.
- * Inline styles are Motion's.
+ * What it holds is where data may go: the account, Open Food Facts, and nothing else, so a
+ * script that got in could not send the record anywhere. Inline scripts are allowed: on an
+ * older Android WebView, Capacitor puts its bridge into the page as one. Inline styles are
+ * Motion's.
  */
 function androidCsp(supabaseUrl: string): Plugin {
   // `trim` takes a byte-order mark too (one once came in from a Windows pipe).

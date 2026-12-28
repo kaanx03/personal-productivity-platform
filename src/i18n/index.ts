@@ -68,5 +68,5 @@ const TEXT: I18n = {
 /** The text and formatting, for a component. */
 export const useI18n = (): I18n => TEXT;
 
-/** The same, outside a component — a toast, a notification. */
+/** The same, outside a component — a toast. */
 export const i18n = (): I18n => TEXT;

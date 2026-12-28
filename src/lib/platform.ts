@@ -1,10 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import {
-  isPermissionGranted,
-  requestPermission,
-  sendNotification,
-} from '@tauri-apps/plugin-notification';
 
 /**
  * Everything the app asks of the desktop shell, in one place (CLAUDE.md, rule 5).
@@ -115,29 +110,4 @@ export async function keepBeforeRestore(): Promise<void> {
 export async function onTray(run: (id: string) => void): Promise<UnlistenFn> {
   if (!isTauri()) return () => {};
   return listen<string>('aura:tray', (e) => run(e.payload));
-}
-
-// ── Notifications ───────────────────────────────────────────────────────
-
-/**
- * A system notification. In a browser it uses the web Notification API when that has been
- * allowed, and reports `false` otherwise so the caller can fall back to a toast.
- */
-export async function notify(title: string, body: string): Promise<boolean> {
-  try {
-    if (isTauri()) {
-      let granted = await isPermissionGranted();
-      if (!granted) granted = (await requestPermission()) === 'granted';
-      if (!granted) return false;
-      sendNotification({ title, body });
-      return true;
-    }
-    if (typeof Notification === 'undefined') return false;
-    if (Notification.permission === 'default') await Notification.requestPermission();
-    if (Notification.permission !== 'granted') return false;
-    new Notification(title, { body });
-    return true;
-  } catch {
-    return false;
-  }
 }
